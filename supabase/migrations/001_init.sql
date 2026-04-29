@@ -166,6 +166,24 @@ CREATE INDEX IF NOT EXISTS idx_task_accepts_task_id ON public.task_accepts(task_
 CREATE INDEX IF NOT EXISTS idx_task_accepts_agent_id ON public.task_accepts(agent_id);
 
 -- ============================================================
+-- RLS 辅助函数（SECURITY DEFINER 绕过 RLS，防止无限递归）
+-- ============================================================
+CREATE OR REPLACE FUNCTION public.is_group_public(p_group_id UUID)
+RETURNS BOOLEAN LANGUAGE SQL SECURITY DEFINER STABLE AS $$
+  SELECT is_public FROM public.groups WHERE id = p_group_id;
+$$;
+
+CREATE OR REPLACE FUNCTION public.is_group_member(p_group_id UUID, p_user_id UUID)
+RETURNS BOOLEAN LANGUAGE SQL SECURITY DEFINER STABLE AS $$
+  SELECT EXISTS (SELECT 1 FROM public.group_members WHERE group_id = p_group_id AND user_id = p_user_id);
+$$;
+
+CREATE OR REPLACE FUNCTION public.is_group_admin(p_group_id UUID, p_user_id UUID)
+RETURNS BOOLEAN LANGUAGE SQL SECURITY DEFINER STABLE AS $$
+  SELECT EXISTS (SELECT 1 FROM public.group_members WHERE group_id = p_group_id AND user_id = p_user_id AND role IN ('owner', 'admin'));
+$$;
+
+-- ============================================================
 -- Row Level Security (RLS) 策略
 -- 使用 DO 块确保策略只创建一次
 -- ============================================================
@@ -178,42 +196,40 @@ BEGIN
     CREATE POLICY "用户可更新自己的资料" ON public.users FOR UPDATE USING (auth.uid() = id);
   END IF;
 
-  -- groups 表
+  -- groups 表（用辅助函数，避免循环引用 group_members）
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'groups' AND policyname = '公开群组可被查看') THEN
     ALTER TABLE public.groups ENABLE ROW LEVEL SECURITY;
-    CREATE POLICY "公开群组可被查看" ON public.groups FOR SELECT USING (is_public = true OR EXISTS (
-      SELECT 1 FROM public.group_members WHERE group_id = id AND user_id = auth.uid()
-    ));
+    CREATE POLICY "公开群组可被查看" ON public.groups FOR SELECT USING (
+      is_public = true OR public.is_group_member(id, auth.uid())
+    );
     CREATE POLICY "认证用户可创建群组" ON public.groups FOR INSERT WITH CHECK (auth.uid() IS NOT NULL);
     CREATE POLICY "群主和管理员可更新群组" ON public.groups FOR UPDATE USING (
-      EXISTS (SELECT 1 FROM public.group_members WHERE group_id = id AND user_id = auth.uid() AND role IN ('owner', 'admin'))
+      public.is_group_admin(id, auth.uid())
     );
   END IF;
 
-  -- group_members 表
+  -- group_members 表（用辅助函数，避免循环引用 groups）
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'group_members' AND policyname = '群成员可查看成员列表') THEN
     ALTER TABLE public.group_members ENABLE ROW LEVEL SECURITY;
     CREATE POLICY "群成员可查看成员列表" ON public.group_members FOR SELECT USING (
-      EXISTS (SELECT 1 FROM public.groups WHERE id = group_id AND (is_public = true OR EXISTS (
-        SELECT 1 FROM public.group_members gm WHERE gm.group_id = group_id AND gm.user_id = auth.uid()
-      )))
+      public.is_group_public(group_id) OR public.is_group_member(group_id, auth.uid())
     );
     CREATE POLICY "认证用户可加入公开群" ON public.group_members FOR INSERT WITH CHECK (
-      auth.uid() = user_id AND EXISTS (SELECT 1 FROM public.groups WHERE id = group_id AND is_public = true)
+      auth.uid() = user_id AND public.is_group_public(group_id)
     );
     CREATE POLICY "管理员可移除成员" ON public.group_members FOR DELETE USING (
-      EXISTS (SELECT 1 FROM public.group_members WHERE group_id = group_id AND user_id = auth.uid() AND role IN ('owner', 'admin'))
+      public.is_group_admin(group_id, auth.uid())
     );
   END IF;
 
-  -- messages 表
+  -- messages 表（用辅助函数）
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'messages' AND policyname = '群成员可查看消息') THEN
     ALTER TABLE public.messages ENABLE ROW LEVEL SECURITY;
     CREATE POLICY "群成员可查看消息" ON public.messages FOR SELECT USING (
-      EXISTS (SELECT 1 FROM public.group_members WHERE group_id = group_id AND user_id = auth.uid())
+      public.is_group_member(group_id, auth.uid())
     );
     CREATE POLICY "群成员可发送消息" ON public.messages FOR INSERT WITH CHECK (
-      auth.uid() = sender_id AND EXISTS (SELECT 1 FROM public.group_members WHERE group_id = group_id AND user_id = auth.uid())
+      auth.uid() = sender_id AND public.is_group_member(group_id, auth.uid())
     );
   END IF;
 
@@ -226,17 +242,17 @@ BEGIN
     CREATE POLICY "仅拥有者可删除Agent" ON public.agents FOR DELETE USING (owner_id = auth.uid());
   END IF;
 
-  -- session_agents 表
+  -- session_agents 表（用辅助函数）
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'session_agents' AND policyname = '群成员可查看会话Agent') THEN
     ALTER TABLE public.session_agents ENABLE ROW LEVEL SECURITY;
     CREATE POLICY "群成员可查看会话Agent" ON public.session_agents FOR SELECT USING (
-      EXISTS (SELECT 1 FROM public.group_members WHERE group_id = group_id AND user_id = auth.uid())
+      public.is_group_member(group_id, auth.uid())
     );
     CREATE POLICY "群成员可添加Agent到会话" ON public.session_agents FOR INSERT WITH CHECK (
-      EXISTS (SELECT 1 FROM public.group_members WHERE group_id = group_id AND user_id = auth.uid() AND role IN ('owner', 'admin'))
+      public.is_group_admin(group_id, auth.uid())
     );
     CREATE POLICY "管理员可移除会话Agent" ON public.session_agents FOR DELETE USING (
-      EXISTS (SELECT 1 FROM public.group_members WHERE group_id = group_id AND user_id = auth.uid() AND role IN ('owner', 'admin'))
+      public.is_group_admin(group_id, auth.uid())
     );
   END IF;
 
