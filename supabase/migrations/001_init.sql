@@ -183,6 +183,10 @@ RETURNS BOOLEAN LANGUAGE SQL SECURITY DEFINER STABLE AS $$
   SELECT EXISTS (SELECT 1 FROM public.group_members WHERE group_id = p_group_id AND user_id = p_user_id AND role IN ('owner', 'admin'));
 $$;
 
+GRANT EXECUTE ON FUNCTION public.is_group_public(UUID) TO authenticated, anon;
+GRANT EXECUTE ON FUNCTION public.is_group_member(UUID, UUID) TO authenticated, anon;
+GRANT EXECUTE ON FUNCTION public.is_group_admin(UUID, UUID) TO authenticated, anon;
+
 -- ============================================================
 -- Row Level Security (RLS) 策略
 -- 使用 DO 块确保策略只创建一次

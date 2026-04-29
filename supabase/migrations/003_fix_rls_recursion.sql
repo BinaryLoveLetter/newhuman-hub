@@ -35,6 +35,10 @@ AS $$
   );
 $$;
 
+GRANT EXECUTE ON FUNCTION public.is_group_public(UUID) TO authenticated, anon;
+GRANT EXECUTE ON FUNCTION public.is_group_member(UUID, UUID) TO authenticated, anon;
+GRANT EXECUTE ON FUNCTION public.is_group_admin(UUID, UUID) TO authenticated, anon;
+
 -- 2. 删除旧策略
 DROP POLICY IF EXISTS "公开群组可被查看" ON public.groups;
 DROP POLICY IF EXISTS "群主和管理员可更新群组" ON public.groups;
