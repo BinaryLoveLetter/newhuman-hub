@@ -39,6 +39,22 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
+-- ============================================================
+-- 表权限授予（authenticated/anon 需要 SELECT/INSERT/UPDATE/DELETE 才能通过 RLS）
+-- ============================================================
+DO $$
+DECLARE
+  r RECORD;
+BEGIN
+  FOR r IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' LOOP
+    EXECUTE format('GRANT SELECT ON public.%I TO authenticated, anon', r.tablename);
+    EXECUTE format('GRANT INSERT ON public.%I TO authenticated', r.tablename);
+    EXECUTE format('GRANT UPDATE ON public.%I TO authenticated', r.tablename);
+    EXECUTE format('GRANT DELETE ON public.%I TO authenticated', r.tablename);
+  END LOOP;
+END;
+$$;
+
 DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 CREATE TRIGGER on_auth_user_created
   AFTER INSERT ON auth.users
