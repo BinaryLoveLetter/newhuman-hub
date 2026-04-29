@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,10 +20,9 @@ export default function GroupsPage() {
   const [newGroupDesc, setNewGroupDesc] = useState("");
   const [createError, setCreateError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
-  const supabaseRef = useCallback(() => createClient(), []);
+  const supabase = createClient();
 
   useEffect(() => {
-    const supabase = supabaseRef();
 
     async function loadData() {
       try {
@@ -61,14 +60,13 @@ export default function GroupsPage() {
     }
 
     loadData();
-  }, [supabaseRef]);
+  }, [supabase]);
 
   async function handleCreateGroup(e: React.FormEvent) {
     e.preventDefault();
     setCreateError(null);
     setCreating(true);
     try {
-      const supabase = supabaseRef();
       const { data: { user: authUser } } = await supabase.auth.getUser();
       if (!authUser) {
         setCreateError("未登录，请重新登录");

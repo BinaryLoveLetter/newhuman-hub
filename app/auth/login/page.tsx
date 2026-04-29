@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useCallback } from "react";
+import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,7 +8,6 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Bot } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 
 export default function LoginPage() {
   const [isLogin, setIsLogin] = useState(true);
@@ -18,15 +17,6 @@ export default function LoginPage() {
   const [displayName, setDisplayName] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const router = useRouter();
-  const supabaseRef = useRef<ReturnType<typeof createClient> | null>(null);
-
-  const getSupabase = useCallback(() => {
-    if (!supabaseRef.current) {
-      supabaseRef.current = createClient();
-    }
-    return supabaseRef.current;
-  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -34,7 +24,7 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      const supabase = getSupabase();
+      const supabase = createClient();
 
       if (isLogin) {
         const { error: authError } = await supabase.auth.signInWithPassword({
@@ -58,6 +48,7 @@ export default function LoginPage() {
         window.location.href = "/groups";
       }
     } catch (err) {
+      console.error("登录/注册错误:", err);
       setError(err instanceof Error ? err.message : "操作失败");
     } finally {
       setLoading(false);

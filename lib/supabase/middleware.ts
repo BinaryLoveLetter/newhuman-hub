@@ -14,8 +14,9 @@ export async function updateSession(request: NextRequest) {
   const isStaticAsset =
     request.nextUrl.pathname.startsWith("/_next/") ||
     request.nextUrl.pathname.includes(".");
+  const isRscRequest = request.nextUrl.searchParams.has("_rsc");
 
-  if (isStaticAsset || isApiRoute) {
+  if (isStaticAsset || isApiRoute || isRscRequest) {
     return NextResponse.next({ request });
   }
 

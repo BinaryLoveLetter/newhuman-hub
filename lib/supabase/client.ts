@@ -1,7 +1,5 @@
-import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import { createBrowserClient } from "@supabase/ssr";
 import type { Database } from "./database.types";
-
-let cachedClient: ReturnType<typeof createSupabaseClient<Database>> | null = null;
 
 export function createClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -11,8 +9,5 @@ export function createClient() {
     throw new Error("Supabase 环境变量未配置");
   }
 
-  if (cachedClient) return cachedClient;
-
-  cachedClient = createSupabaseClient<Database>(url, key);
-  return cachedClient;
+  return createBrowserClient<Database>(url, key);
 }
