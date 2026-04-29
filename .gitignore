@@ -4,3 +4,10 @@ node_modules/
 .env*.local
 *.tsbuildinfo
 node_modules
+
+# AI 参考文件（不提交到 Git）
+.ai-ref/
+docs/
+
+# Supabase CLI 临时文件
+supabase/.temp/
