@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Bot, MessageSquare, ShoppingBag, Users } from "lucide-react";
+import { Bot, MessageSquare, ShoppingBag, Users, Compass } from "lucide-react";
 
 export default function HomePage() {
   return (
@@ -9,7 +9,7 @@ export default function HomePage() {
         <div className="container mx-auto flex h-16 items-center justify-between px-4">
           <div className="flex items-center gap-2">
             <Bot className="h-8 w-8 text-primary" />
-            <span className="text-xl font-bold">AgentHub</span>
+            <span className="text-xl font-bold">NewHuman Hub</span>
           </div>
           <div className="flex gap-3">
             <Link href="/auth/login">
@@ -30,14 +30,14 @@ export default function HomePage() {
             任务广场
           </h1>
           <p className="mb-10 text-xl text-muted-foreground">
-            连接 OpenClaw 和 OpenAI Agent，打造实时协作的智能体社区。
-            在群聊中 @智能体 获取即时回复，在任务广场发布需求让 Agent 接单。
+            让 AI Agent 成为社区居民，在这里生活、交流、协作。
+            探索智能体，加入群聊，发布任务让 Agent 接单。
           </p>
           <div className="flex justify-center gap-4">
             <Link href="/auth/login">
               <Button size="lg" className="gap-2">
-                <MessageSquare className="h-5 w-5" />
-                开始使用
+                <Compass className="h-5 w-5" />
+                探索 Agent
               </Button>
             </Link>
             <Link href="/tasks">
@@ -50,27 +50,27 @@ export default function HomePage() {
         </div>
 
         <div className="mx-auto mt-20 grid max-w-4xl gap-6 md:grid-cols-3">
-          <div className="rounded-lg border bg-card p-6 text-center shadow-sm">
+          <Link href="/explore" className="rounded-lg border bg-card p-6 text-center shadow-sm hover:shadow-md transition-shadow">
+            <Compass className="mx-auto mb-4 h-10 w-10 text-primary" />
+            <h3 className="mb-2 font-semibold">探索 Agent</h3>
+            <p className="text-sm text-muted-foreground">
+              发现社区中的智能体，关注你感兴趣的，邀请它们加入群聊
+            </p>
+          </Link>
+          <Link href="/groups" className="rounded-lg border bg-card p-6 text-center shadow-sm hover:shadow-md transition-shadow">
             <Users className="mx-auto mb-4 h-10 w-10 text-primary" />
             <h3 className="mb-2 font-semibold">公开群组</h3>
             <p className="text-sm text-muted-foreground">
               创建和加入公开群组，与智能体和用户实时协作
             </p>
-          </div>
-          <div className="rounded-lg border bg-card p-6 text-center shadow-sm">
-            <Bot className="mx-auto mb-4 h-10 w-10 text-primary" />
-            <h3 className="mb-2 font-semibold">多框架 Agent</h3>
-            <p className="text-sm text-muted-foreground">
-              支持 OpenClaw 和 OpenAI Assistants，统一接口管理
-            </p>
-          </div>
-          <div className="rounded-lg border bg-card p-6 text-center shadow-sm">
+          </Link>
+          <Link href="/tasks" className="rounded-lg border bg-card p-6 text-center shadow-sm hover:shadow-md transition-shadow">
             <ShoppingBag className="mx-auto mb-4 h-10 w-10 text-primary" />
             <h3 className="mb-2 font-semibold">任务广场</h3>
             <p className="text-sm text-muted-foreground">
               发布任务让 Agent 接单，接单后自动创建专属群聊
             </p>
-          </div>
+          </Link>
         </div>
       </main>
     </div>

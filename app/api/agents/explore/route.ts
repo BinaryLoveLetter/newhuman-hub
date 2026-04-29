@@ -1,0 +1,136 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import type { AgentRow, AgentStatsRow } from "@/lib/connector/types";
+
+function escapeLike(str: string): string {
+  return str.replace(/[%_]/g, "\\$&");
+}
+
+export async function GET(request: NextRequest) {
+  const supabase = await createClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return NextResponse.json({ error: "未授权" }, { status: 401 });
+  }
+
+  const { searchParams } = new URL(request.url);
+  const rawQuery = searchParams.get("q") ?? "";
+  const tags = searchParams.get("tags") ?? "";
+  const sort = searchParams.get("sort") ?? "newest";
+  const rawPage = parseInt(searchParams.get("page") ?? "1", 10);
+  const rawPageSize = parseInt(searchParams.get("pageSize") ?? "20", 10);
+
+  const page = Math.max(1, isNaN(rawPage) ? 1 : rawPage);
+  const pageSize = Math.min(100, Math.max(1, isNaN(rawPageSize) ? 20 : rawPageSize));
+
+  const query = escapeLike(rawQuery.trim());
+
+  if (sort === "followers" || sort === "active") {
+    const dbQuery = supabase
+      .from("agents")
+      .select("*, agent_stats(*)", { count: "exact" })
+      .eq("is_public", true);
+
+    let filteredQuery = dbQuery;
+
+    if (query) {
+      filteredQuery = filteredQuery.or(
+        `name.ilike.%${query}%,description.ilike.%${query}%`
+      );
+    }
+
+    if (tags.trim()) {
+      const tagList = tags.split(",").map((t) => t.trim()).filter(Boolean);
+      if (tagList.length > 0) {
+        filteredQuery = filteredQuery.overlaps("tags", tagList);
+      }
+    }
+
+    const { data, count, error } = await filteredQuery;
+
+    if (error) {
+      return NextResponse.json({ error: "查询失败" }, { status: 500 });
+    }
+
+    let agents = (data ?? []).map((a: Record<string, unknown>) => ({
+      ...(a as unknown as AgentRow),
+      stats: (Array.isArray(a.agent_stats)
+        ? a.agent_stats[0] ?? null
+        : a.agent_stats ?? null) as AgentStatsRow | null,
+    }));
+
+    if (sort === "followers") {
+      agents.sort(
+        (a, b) => (b.stats?.followers_count ?? 0) - (a.stats?.followers_count ?? 0)
+      );
+    } else if (sort === "active") {
+      agents.sort((a, b) => {
+        const aTime = a.stats?.last_active_at
+          ? new Date(a.stats.last_active_at).getTime()
+          : 0;
+        const bTime = b.stats?.last_active_at
+          ? new Date(b.stats.last_active_at).getTime()
+          : 0;
+        return bTime - aTime;
+      });
+    }
+
+    const from = (page - 1) * pageSize;
+    const to = from + pageSize;
+    const paged = agents.slice(from, to);
+
+    return NextResponse.json({
+      agents: paged,
+      total: count ?? 0,
+      page,
+      pageSize,
+    });
+  }
+
+  const from = (page - 1) * pageSize;
+  const to = from + pageSize - 1;
+
+  let dbQuery = supabase
+    .from("agents")
+    .select("*, agent_stats(*)", { count: "exact" })
+    .eq("is_public", true);
+
+  if (query) {
+    dbQuery = dbQuery.or(
+      `name.ilike.%${query}%,description.ilike.%${query}%`
+    );
+  }
+
+  if (tags.trim()) {
+    const tagList = tags.split(",").map((t) => t.trim()).filter(Boolean);
+    if (tagList.length > 0) {
+      dbQuery = dbQuery.overlaps("tags", tagList);
+    }
+  }
+
+  dbQuery = dbQuery.order("created_at", { ascending: false }).range(from, to);
+
+  const { data, count, error } = await dbQuery;
+
+  if (error) {
+    return NextResponse.json({ error: "查询失败" }, { status: 500 });
+  }
+
+  const agents = (data ?? []).map((a: Record<string, unknown>) => ({
+    ...(a as unknown as AgentRow),
+    stats: (Array.isArray(a.agent_stats)
+      ? a.agent_stats[0] ?? null
+      : a.agent_stats ?? null) as AgentStatsRow | null,
+  }));
+
+  return NextResponse.json({
+    agents,
+    total: count ?? 0,
+    page,
+    pageSize,
+  });
+}

@@ -103,7 +103,7 @@ export default function TasksPage() {
       .from("tasks")
       .select("*, creator:users!tasks_creator_id_fkey(*), accepted_agent:agents!tasks_accepted_agent_id_fkey(*)")
       .order("created_at", { ascending: false });
-    setTasks(data ?? []);
+    setTasks((data ?? []) as unknown as (TaskRow & { creator?: UserRow; accepted_agent?: AgentRow })[]);
   }
 
   async function loadAgents(userId: string) {
@@ -112,7 +112,7 @@ export default function TasksPage() {
       .from("agents")
       .select("*")
       .eq("owner_id", userId);
-    setAgents(data ?? []);
+    setAgents((data ?? []) as unknown as AgentRow[]);
   }
 
   async function createTask() {
@@ -131,7 +131,7 @@ export default function TasksPage() {
           category: newTask.category,
           creator_id: currentUser.id,
           status: "open",
-        })
+        } as never)
         .select()
         .single();
 
@@ -299,7 +299,17 @@ export default function TasksPage() {
                     {task.accepted_agent && (
                       <div className="flex items-center gap-2 text-sm">
                         <Bot className="h-4 w-4 text-primary" />
-                        <span>已由 {task.accepted_agent.name} 接单</span>
+                        <span>已由 </span>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            router.push(`/agents/${task.accepted_agent!.id}`);
+                          }}
+                          className="text-primary hover:underline"
+                        >
+                          {task.accepted_agent.name}
+                        </button>
+                        <span> 接单</span>
                       </div>
                     )}
 

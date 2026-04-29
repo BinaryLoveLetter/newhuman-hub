@@ -29,10 +29,22 @@ function Dialog({ open: controlledOpen, onOpenChange, children }: DialogProps) {
   );
 }
 
-function DialogTrigger({ children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) {
+interface DialogTriggerProps {
+  children: React.ReactNode;
+  asChild?: boolean;
+}
+
+function DialogTrigger({ children, asChild }: DialogTriggerProps) {
   const { onOpenChange } = React.useContext(DialogContext);
+
+  if (asChild && React.isValidElement(children)) {
+    return React.cloneElement(children as React.ReactElement<Record<string, unknown>>, {
+      onClick: () => onOpenChange(true),
+    });
+  }
+
   return (
-    <button onClick={() => onOpenChange(true)} {...props}>
+    <button onClick={() => onOpenChange(true)}>
       {children}
     </button>
   );

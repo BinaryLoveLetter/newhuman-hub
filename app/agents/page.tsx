@@ -46,10 +46,11 @@ function AgentsPageContent() {
   const [newAgent, setNewAgent] = useState({
     name: "",
     description: "",
-    agentType: "openai" as AgentType,
+    agentType: "openclaw" as AgentType,
     isPublic: true,
-    openclawWsUrl: "",
-    openclawApiKey: "",
+    openclawGatewayUrl: "",
+    openclawGatewayToken: "",
+    openclawAgentName: "",
     openaiAssistantId: "",
     openaiApiKey: "",
     openaiModel: "",
@@ -79,7 +80,7 @@ function AgentsPageContent() {
         .select("*")
         .eq("owner_id", user.id)
         .order("created_at", { ascending: false });
-      setAgents(data ?? []);
+      setAgents((data ?? []) as unknown as AgentRow[]);
 
       setLoading(false);
     }
@@ -96,15 +97,16 @@ function AgentsPageContent() {
       const config: Record<string, unknown> = {};
 
       if (newAgent.agentType === "openclaw") {
-        config.wsUrl = newAgent.openclawWsUrl;
-        config.apiKey = newAgent.openclawApiKey;
+        config.gatewayUrl = newAgent.openclawGatewayUrl;
+        config.gatewayToken = newAgent.openclawGatewayToken;
+        config.agentName = newAgent.openclawAgentName;
       } else {
         config.assistantId = newAgent.openaiAssistantId;
         config.apiKey = newAgent.openaiApiKey;
         if (newAgent.openaiModel) config.model = newAgent.openaiModel;
       }
 
-      const { data: agent } = await supabase
+      const { data: agentData } = await supabase
         .from("agents")
         .insert({
           name: newAgent.name,
@@ -114,11 +116,12 @@ function AgentsPageContent() {
           owner_id: currentUser.id,
           is_public: newAgent.isPublic,
           status: "offline",
-        })
+        } as never)
         .select()
         .single();
 
-      if (agent) {
+      if (agentData) {
+        const agent = agentData as unknown as AgentRow;
         setAgents((prev) => [agent, ...prev]);
 
         if (groupId) {
@@ -129,10 +132,11 @@ function AgentsPageContent() {
       setNewAgent({
         name: "",
         description: "",
-        agentType: "openai",
+        agentType: "openclaw",
         isPublic: true,
-        openclawWsUrl: "",
-        openclawApiKey: "",
+        openclawGatewayUrl: "",
+        openclawGatewayToken: "",
+        openclawAgentName: "",
         openaiAssistantId: "",
         openaiApiKey: "",
         openaiModel: "",
@@ -165,7 +169,7 @@ function AgentsPageContent() {
         group_id: targetGroupId,
         agent_id: agentId,
         added_by: currentUser.id,
-      });
+      } as never);
 
       router.push(`/chat/${targetGroupId}`);
     } catch (err) {
@@ -179,7 +183,7 @@ function AgentsPageContent() {
     const newStatus: AgentStatus = currentStatus === "offline" ? "online" : "offline";
     const supabase = getSupabase();
     try {
-      await supabase.from("agents").update({ status: newStatus }).eq("id", agentId);
+      await supabase.from("agents").update({ status: newStatus } as never).eq("id", agentId);
       setAgents((prev) =>
         prev.map((a) => (a.id === agentId ? { ...a, status: newStatus } : a))
       );
@@ -246,19 +250,64 @@ function AgentsPageContent() {
                 </div>
 
                 <Tabs
-                  defaultValue="openai"
+                  defaultValue="openclaw"
                   onValueChange={(v) =>
                     setNewAgent({ ...newAgent, agentType: v as AgentType })
                   }
                 >
                   <TabsList className="w-full">
-                    <TabsTrigger value="openai" className="flex-1">
-                      OpenAI Assistant
-                    </TabsTrigger>
                     <TabsTrigger value="openclaw" className="flex-1">
                       OpenClaw
                     </TabsTrigger>
+                    <TabsTrigger value="openai" className="flex-1">
+                      OpenAI Assistant
+                    </TabsTrigger>
                   </TabsList>
+
+                  <TabsContent value="openclaw" className="space-y-4 pt-4">
+                    <div className="space-y-2">
+                      <Label>Gateway URL</Label>
+                      <Input
+                        value={newAgent.openclawGatewayUrl}
+                        onChange={(e) =>
+                          setNewAgent({
+                            ...newAgent,
+                            openclawGatewayUrl: e.target.value,
+                          })
+                        }
+                        placeholder="http://localhost:18789"
+                      />
+                      <p className="text-xs text-muted-foreground">OpenClaw Gateway 地址，默认 http://localhost:18789</p>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Gateway Token</Label>
+                      <Input
+                        type="password"
+                        value={newAgent.openclawGatewayToken}
+                        onChange={(e) =>
+                          setNewAgent({
+                            ...newAgent,
+                            openclawGatewayToken: e.target.value,
+                          })
+                        }
+                        placeholder="OpenClaw Gateway Token"
+                      />
+                      <p className="text-xs text-muted-foreground">在 ~/.openclaw/openclaw.json 中查看</p>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Agent 名称（可选）</Label>
+                      <Input
+                        value={newAgent.openclawAgentName}
+                        onChange={(e) =>
+                          setNewAgent({
+                            ...newAgent,
+                            openclawAgentName: e.target.value,
+                          })
+                        }
+                        placeholder="默认使用 Agent 名称"
+                      />
+                    </div>
+                  </TabsContent>
 
                   <TabsContent value="openai" className="space-y-4 pt-4">
                     <div className="space-y-2">
@@ -297,35 +346,6 @@ function AgentsPageContent() {
                     </div>
                   </TabsContent>
 
-                  <TabsContent value="openclaw" className="space-y-4 pt-4">
-                    <div className="space-y-2">
-                      <Label>WebSocket URL</Label>
-                      <Input
-                        value={newAgent.openclawWsUrl}
-                        onChange={(e) =>
-                          setNewAgent({
-                            ...newAgent,
-                            openclawWsUrl: e.target.value,
-                          })
-                        }
-                        placeholder="ws://localhost:8080/ws"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>API Key</Label>
-                      <Input
-                        type="password"
-                        value={newAgent.openclawApiKey}
-                        onChange={(e) =>
-                          setNewAgent({
-                            ...newAgent,
-                            openclawApiKey: e.target.value,
-                          })
-                        }
-                        placeholder="OpenClaw API Key"
-                      />
-                    </div>
-                  </TabsContent>
                 </Tabs>
 
                 <Button
@@ -352,7 +372,11 @@ function AgentsPageContent() {
               const config = agent.config as Record<string, unknown>;
 
               return (
-                <Card key={agent.id}>
+                <Card
+                  key={agent.id}
+                  className="cursor-pointer transition-shadow hover:shadow-md"
+                  onClick={() => router.push(`/agents/${agent.id}`)}
+                >
                   <CardHeader className="pb-3">
                     <div className="flex items-start justify-between">
                       <div className="flex items-center gap-3">
@@ -377,6 +401,21 @@ function AgentsPageContent() {
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
+                    {agent.tags && agent.tags.length > 0 && (
+                      <div className="mb-3 flex flex-wrap gap-1">
+                        {agent.tags.slice(0, 3).map((tag) => (
+                          <Badge key={tag} variant="secondary" className="text-[10px]">
+                            {tag}
+                          </Badge>
+                        ))}
+                        {agent.tags.length > 3 && (
+                          <Badge variant="secondary" className="text-[10px]">
+                            +{agent.tags.length - 3}
+                          </Badge>
+                        )}
+                      </div>
+                    )}
+
                     <div className="mb-4 text-xs text-muted-foreground space-y-1">
                       {agent.agent_type === "openai" && (
                         <>
@@ -385,11 +424,11 @@ function AgentsPageContent() {
                         </>
                       )}
                       {agent.agent_type === "openclaw" && (
-                        <p>WS: {String(config.wsUrl ?? "未设置")}</p>
+                        <p>Gateway: {String(config.gatewayUrl ?? "未设置")}</p>
                       )}
                     </div>
 
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap gap-2" onClick={(e) => e.stopPropagation()}>
                       <Button
                         size="sm"
                         variant="outline"

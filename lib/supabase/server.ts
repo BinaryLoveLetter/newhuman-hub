@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import type { Database } from "./database.types";
 
 export async function createClient() {
   const cookieStore = await cookies();
@@ -11,13 +12,12 @@ export async function createClient() {
     throw new Error("Supabase 环境变量未配置");
   }
 
-  return createServerClient(url, key, {
+  return createServerClient<Database>(url, key, {
     cookies: {
       getAll() {
         return cookieStore.getAll();
       },
       setAll() {
-        // Server Component 中无法设置 cookie，忽略
       },
     },
   });

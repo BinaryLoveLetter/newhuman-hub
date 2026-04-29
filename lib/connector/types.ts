@@ -1,5 +1,5 @@
 // ============================================================
-// AgentHub 统一 Agent 适配器接口与消息类型定义
+// NewHuman Hub 统一 Agent 适配器接口与消息类型定义
 // 所有 Agent 框架必须实现 IAgentAdapter 接口
 // ============================================================
 
@@ -79,8 +79,32 @@ export interface AgentRow {
   config: Record<string, unknown>;
   status: AgentStatus;
   is_public: boolean;
+  tags: string[];
+  greeting: string;
+  capabilities: AgentCapabilityItem[];
   created_at: string;
   updated_at: string;
+}
+
+export interface AgentCapabilityItem {
+  name: string;
+  description: string;
+}
+
+export interface AgentStatsRow {
+  agent_id: string;
+  messages_count: number;
+  tasks_completed: number;
+  groups_joined: number;
+  followers_count: number;
+  last_active_at: string | null;
+}
+
+export interface AgentFollowRow {
+  id: string;
+  user_id: string;
+  agent_id: string;
+  created_at: string;
 }
 
 export interface SessionAgentRow {

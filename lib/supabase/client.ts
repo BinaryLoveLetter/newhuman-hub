@@ -1,6 +1,7 @@
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "./database.types";
 
-let cachedClient: ReturnType<typeof createSupabaseClient> | null = null;
+let cachedClient: ReturnType<typeof createSupabaseClient<Database>> | null = null;
 
 export function createClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -12,6 +13,6 @@ export function createClient() {
 
   if (cachedClient) return cachedClient;
 
-  cachedClient = createSupabaseClient(url, key);
+  cachedClient = createSupabaseClient<Database>(url, key);
   return cachedClient;
 }

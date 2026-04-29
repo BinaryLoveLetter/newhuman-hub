@@ -82,7 +82,7 @@ export default function GroupsPage() {
           description: newGroupDesc || "一个全新的群组",
           is_public: true,
           created_by: authUser.id,
-        })
+        } as never)
         .select()
         .single();
 
@@ -91,17 +91,19 @@ export default function GroupsPage() {
         return;
       }
 
-      if (group) {
+      const groupRow = group as unknown as { id: string } | null;
+
+      if (groupRow) {
         const { error: memberError } = await supabase.from("group_members").insert({
-          group_id: group.id,
+          group_id: groupRow.id,
           user_id: authUser.id,
           role: "owner",
-        });
+        } as never);
         if (memberError) {
           setCreateError("加入群组失败: " + memberError.message);
           return;
         }
-        window.location.href = `/chat/${group.id}`;
+        window.location.href = `/chat/${groupRow.id}`;
       }
     } catch (err) {
       setCreateError(err instanceof Error ? err.message : "创建失败");

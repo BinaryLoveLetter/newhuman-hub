@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Bot, Users, ShoppingBag, Settings, LogOut } from "lucide-react";
+import { Bot, Users, ShoppingBag, Settings, LogOut, Compass } from "lucide-react";
 import type { UserRow } from "@/lib/connector/types";
 
 interface NavBarProps {
@@ -24,9 +24,16 @@ export function NavBar({ user }: NavBarProps) {
         <div className="flex items-center gap-6">
           <Link href="/groups" className="flex items-center gap-2">
             <Bot className="h-6 w-6 text-primary" />
-            <span className="text-lg font-bold">AgentHub</span>
+            <span className="text-lg font-bold">NewHuman Hub</span>
           </Link>
           <nav className="hidden md:flex items-center gap-4">
+            <Link
+              href="/explore"
+              className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <Compass className="h-4 w-4" />
+              探索
+            </Link>
             <Link
               href="/groups"
               className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"

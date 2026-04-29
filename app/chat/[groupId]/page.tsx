@@ -63,22 +63,22 @@ export default function ChatPage() {
         .select("name")
         .eq("id", groupId)
         .single();
-      if (groupData) setGroupName(groupData.name);
+      if (groupData) setGroupName((groupData as Record<string, unknown>).name as string);
 
       const { data: msgs } = await supabase
         .from("messages")
         .select("*, sender:users!messages_sender_id_fkey(*)")
         .eq("group_id", groupId)
         .order("created_at", { ascending: true });
-      setMessages(msgs ?? []);
+      setMessages((msgs ?? []) as unknown as MessageWithSender[]);
 
       const { data: agents } = await supabase
         .from("session_agents")
         .select("*, agent:agents(*)")
         .eq("group_id", groupId);
       setGroupAgents(
-        (agents ?? [])
-          .map((sa: SessionAgentRow & { agent: AgentRow }) => sa.agent)
+        ((agents ?? []) as unknown as (SessionAgentRow & { agent: AgentRow })[])
+          .map((sa) => sa.agent)
           .filter(Boolean)
       );
 
@@ -143,7 +143,7 @@ export default function ChatPage() {
         sender_type: "user",
         content,
         message_type: "text",
-      });
+      } as never);
 
       if (error) throw error;
 
@@ -213,25 +213,32 @@ export default function ChatPage() {
             ) : (
               <div className="space-y-2">
                 {groupAgents.map((agent) => (
-                  <button
+                  <div
                     key={agent.id}
-                    onClick={() => insertAgentMention(agent.id)}
-                    className="flex w-full items-center gap-2 rounded-md p-2 text-left hover:bg-accent transition-colors"
+                    className="flex w-full items-center gap-2 rounded-md p-2 hover:bg-accent transition-colors group"
                   >
-                    <Avatar className="h-8 w-8">
+                    <Avatar
+                      className="h-8 w-8 cursor-pointer"
+                      onClick={() => router.push(`/agents/${agent.id}`)}
+                    >
                       <AvatarFallback className="bg-primary/10 text-primary text-xs">
                         <Bot className="h-4 w-4" />
                       </AvatarFallback>
                     </Avatar>
                     <div className="flex-1 min-w-0">
-                      <p className="truncate text-sm font-medium">{agent.name}</p>
+                      <p
+                        className="truncate text-sm font-medium cursor-pointer hover:text-primary transition-colors"
+                        onClick={() => router.push(`/agents/${agent.id}`)}
+                      >
+                        {agent.name}
+                      </p>
                       <Badge
                         variant={
                           agent.status === "online"
                             ? "success"
                             : agent.status === "busy"
                               ? "warning"
-                              : "secondary"
+                            : "secondary"
                         }
                         className="text-[10px]"
                       >
@@ -242,7 +249,14 @@ export default function ChatPage() {
                             : "离线"}
                       </Badge>
                     </div>
-                  </button>
+                    <button
+                      onClick={() => insertAgentMention(agent.id)}
+                      className="opacity-0 group-hover:opacity-100 transition-opacity text-xs text-muted-foreground hover:text-foreground shrink-0"
+                      title="@提及此 Agent"
+                    >
+                      @
+                    </button>
+                  </div>
                 ))}
               </div>
             )}

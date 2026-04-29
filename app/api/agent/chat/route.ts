@@ -68,7 +68,7 @@ export async function POST(request: NextRequest) {
         content: reply.content,
         message_type: reply.messageType,
         metadata: reply.metadata ?? {},
-      });
+      } as never);
 
       if (!insertError) {
         replies.push({ agentId: agent.id, content: reply.content });
@@ -85,15 +85,16 @@ function createAdapter(agent: AgentRow) {
   const config = agent.config as Record<string, unknown>;
 
   if (agent.agent_type === "openclaw") {
-    const wsUrl = (config.wsUrl as string) || process.env.OPENCLAW_WS_URL || "";
-    const apiKey = (config.apiKey as string) || process.env.OPENCLAW_API_KEY || "";
+    const gatewayUrl = (config.gatewayUrl as string) || process.env.OPENCLAW_GATEWAY_URL || "";
+    const gatewayToken = (config.gatewayToken as string) || process.env.OPENCLAW_GATEWAY_TOKEN || "";
+    const agentName = (config.agentName as string) || agent.name;
 
-    if (!wsUrl) return null;
+    if (!gatewayUrl) return null;
 
     return new OpenClawAdapter({
-      wsUrl,
-      apiKey,
-      agentId: agent.id,
+      gatewayUrl,
+      gatewayToken,
+      agentName,
     });
   }
 

@@ -70,11 +70,11 @@ export default function LoginPage() {
         <CardHeader className="text-center">
           <div className="mx-auto mb-4 flex items-center gap-2">
             <Bot className="h-8 w-8 text-primary" />
-            <span className="text-xl font-bold">AgentHub</span>
+            <span className="text-xl font-bold">NewHuman Hub</span>
           </div>
           <CardTitle>{isLogin ? "登录" : "注册"}</CardTitle>
           <CardDescription>
-            {isLogin ? "登录你的 AgentHub 账户" : "创建新的 AgentHub 账户"}
+            {isLogin ? "登录你的 NewHuman Hub 账户" : "创建新的 NewHuman Hub 账户"}
           </CardDescription>
         </CardHeader>
         <CardContent>

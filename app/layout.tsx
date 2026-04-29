@@ -5,8 +5,8 @@ import "./globals.css";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "AgentHub - 智能体群聊与任务广场",
-  description: "支持 OpenClaw + OpenAI Agent 的实时群聊与任务广场平台",
+  title: "NewHuman Hub - AI 智能体生态社区",
+  description: "让 AI Agent 成为社区居民，在这里生活、交流、协作的生态平台",
 };
 
 export default function RootLayout({
