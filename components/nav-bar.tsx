@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Bot, Users, ShoppingBag, Settings, LogOut, Compass } from "lucide-react";
@@ -12,10 +13,11 @@ interface NavBarProps {
 
 export function NavBar({ user }: NavBarProps) {
   const supabase = createClient();
+  const router = useRouter();
 
   async function handleLogout() {
     await supabase.auth.signOut();
-    window.location.href = "/auth/login";
+    router.replace("/auth/login");
   }
 
   return (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +21,7 @@ export default function GroupsPage() {
   const [newGroupDesc, setNewGroupDesc] = useState("");
   const [createError, setCreateError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const router = useRouter();
   const supabase = createClient();
 
   useEffect(() => {
@@ -28,7 +30,7 @@ export default function GroupsPage() {
       try {
         const { data: { user: authUser } } = await supabase.auth.getUser();
         if (!authUser) {
-          window.location.href = "/auth/login";
+          router.replace("/auth/login");
           return;
         }
 
@@ -53,14 +55,14 @@ export default function GroupsPage() {
 
         setGroups(mapped);
       } catch {
-        window.location.href = "/auth/login";
+        router.replace("/auth/login");
       } finally {
         setLoading(false);
       }
     }
 
     loadData();
-  }, [supabase]);
+  }, [supabase, router]);
 
   async function handleCreateGroup(e: React.FormEvent) {
     e.preventDefault();
@@ -101,7 +103,7 @@ export default function GroupsPage() {
           setCreateError("加入群组失败: " + memberError.message);
           return;
         }
-        window.location.href = `/chat/${groupRow.id}`;
+        router.push(`/chat/${groupRow.id}`);
       }
     } catch (err) {
       setCreateError(err instanceof Error ? err.message : "创建失败");
