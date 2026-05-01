@@ -159,9 +159,9 @@ export class MemoryManager {
     const supabase = await createClient();
     const { data, error } = await supabase.rpc("search_memories_fts" as never, {
       p_agent_id: agentId,
+      p_query: query,
       p_user_id: userId || null,
       p_group_id: groupId || null,
-      p_query: query,
       p_match_limit: 10,
     } as never);
 

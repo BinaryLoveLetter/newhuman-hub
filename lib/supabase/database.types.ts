@@ -861,9 +861,9 @@ export interface Database {
       search_memories_fts: {
         Args: {
           p_agent_id: string;
+          p_query: string;
           p_user_id?: string | null;
           p_group_id?: string | null;
-          p_query: string;
           p_match_limit?: number;
         };
         Returns: {

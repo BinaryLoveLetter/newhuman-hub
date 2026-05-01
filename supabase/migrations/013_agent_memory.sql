@@ -155,9 +155,9 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 -- 10. 记忆全文搜索 RPC
 CREATE OR REPLACE FUNCTION public.search_memories_fts(
   p_agent_id UUID,
+  p_query TEXT,
   p_user_id UUID DEFAULT NULL,
   p_group_id UUID DEFAULT NULL,
-  p_query TEXT,
   p_match_limit INT DEFAULT 10
 )
 RETURNS TABLE (
