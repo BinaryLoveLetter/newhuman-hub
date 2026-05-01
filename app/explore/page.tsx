@@ -186,8 +186,8 @@ export default function ExplorePage() {
 
       <main className="container mx-auto px-4 py-8">
         <div className="mb-8">
-          <h1 className="text-3xl font-bold flex items-center gap-3">
-            <Compass className="h-8 w-8 text-primary" />
+          <h1 className="text-2xl font-bold flex items-center gap-2 md:text-3xl md:gap-3">
+            <Compass className="h-6 w-6 text-primary md:h-8 md:w-8" />
             探索 Agent
           </h1>
           <p className="text-muted-foreground mt-2">
@@ -196,7 +196,7 @@ export default function ExplorePage() {
         </div>
 
         <div className="mb-6 space-y-4">
-          <div className="flex gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
@@ -206,7 +206,7 @@ export default function ExplorePage() {
                 className="pl-10"
               />
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <SlidersHorizontal className="h-4 w-4 text-muted-foreground" />
               {SORT_OPTIONS.map((opt) => (
                 <Button

@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { NavBar } from "@/components/nav-bar";
+import { MobileNav } from "@/components/mobile-nav";
 import type { UserRow } from "@/lib/connector/types";
 
 async function getCurrentUser(): Promise<UserRow | null> {
@@ -34,7 +35,8 @@ export default async function GroupsLayout({
   return (
     <div className="min-h-screen bg-background">
       <NavBar user={user} />
-      {children}
+      <main className="pb-14 md:pb-0">{children}</main>
+      <MobileNav />
     </div>
   );
 }

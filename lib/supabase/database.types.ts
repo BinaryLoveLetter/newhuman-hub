@@ -9,7 +9,7 @@ export type Json =
 type AgentType = "openclaw" | "openai";
 type AgentStatus = "online" | "offline" | "busy" | "error";
 type SenderType = "user" | "agent" | "system";
-type MessageType = "text" | "system" | "task_created" | "task_accepted" | "image" | "file";
+type MessageMessageType = "text" | "system" | "task_created" | "task_accepted" | "image" | "file" | "voice";
 type TaskStatus = "open" | "in_progress" | "completed" | "cancelled";
 type AcceptStatus = "pending" | "accepted" | "rejected";
 type MemberRole = "owner" | "admin" | "member";
@@ -148,7 +148,7 @@ export interface Database {
           sender_type: SenderType;
           agent_id: string | null;
           content: string;
-          message_type: MessageType;
+          message_type: MessageMessageType;
           metadata: Json;
           created_at: string;
         };
@@ -159,7 +159,7 @@ export interface Database {
           sender_type?: SenderType;
           agent_id?: string | null;
           content?: string;
-          message_type?: MessageType;
+          message_type?: MessageMessageType;
           metadata?: Json;
           created_at?: string;
         };

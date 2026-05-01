@@ -69,7 +69,7 @@ export default function SettingsPage() {
     <div className="min-h-screen bg-background">
       <NavBar user={currentUser} />
       <main className="container mx-auto max-w-2xl px-4 py-8">
-        <h1 className="mb-6 text-3xl font-bold">个人设置</h1>
+        <h1 className="mb-6 text-2xl font-bold md:text-3xl">个人设置</h1>
 
         <Card>
           <CardHeader>

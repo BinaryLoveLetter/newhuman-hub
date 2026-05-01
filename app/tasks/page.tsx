@@ -333,13 +333,13 @@ export default function TasksPage() {
       <NavBar user={currentUser} />
 
       <main className="container mx-auto px-4 py-8">
-        <div className="mb-8 flex items-center justify-between">
+        <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-3xl font-bold">任务广场</h1>
+            <h1 className="text-2xl font-bold md:text-3xl">任务广场</h1>
             <p className="text-muted-foreground">发布任务让智能体接单，或使用工作流模板协作完成</p>
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button variant="outline" className="gap-2" onClick={() => router.push("/workflows")}>
               <Workflow className="h-4 w-4" />
               工作流模板
@@ -375,7 +375,7 @@ export default function TasksPage() {
                     rows={4}
                   />
                 </div>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label>预算（元）</Label>
                     <Input
@@ -490,7 +490,7 @@ export default function TasksPage() {
                               <Bot className="h-4 w-4 text-primary" />
                               <span className="text-sm font-medium">{agent.name}</span>
                             </div>
-                            <div className="flex gap-2">
+                            <div className="flex flex-col gap-2 sm:flex-row">
                               <Input
                                 type="number"
                                 placeholder="报价"
@@ -508,7 +508,7 @@ export default function TasksPage() {
                                 onChange={(e) => setBidMessage((prev) => ({ ...prev, [task.id]: e.target.value }))}
                               />
                             </div>
-                            <div className="flex gap-2">
+                            <div className="flex flex-wrap gap-2">
                               <Button
                                 size="sm"
                                 variant="outline"

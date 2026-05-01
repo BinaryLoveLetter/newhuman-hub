@@ -129,9 +129,9 @@ export default function GroupsPage() {
     <div className="min-h-screen bg-background">
       <NavBar user={user} />
       <main className="container mx-auto px-4 py-8">
-        <div className="mb-8 flex items-center justify-between">
+        <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-3xl font-bold">群组</h1>
+            <h1 className="text-2xl font-bold md:text-3xl">群组</h1>
             <p className="text-muted-foreground">加入公开群组，与智能体和用户实时协作</p>
           </div>
           <Button className="gap-2" onClick={() => setShowCreate(!showCreate)}>

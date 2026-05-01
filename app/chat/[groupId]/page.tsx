@@ -14,6 +14,8 @@ import {
   Paperclip, Image as ImageIcon, X, Download, Reply,
 } from "lucide-react";
 import { validateFile, isImageFile, formatFileSize, getFileIcon, type AttachmentMeta } from "@/lib/chat/attachment-handler";
+import { VoiceRecorder } from "@/components/chat/voice-recorder";
+import { VoicePlayer } from "@/components/chat/voice-player";
 import type { MessageRow, UserRow, AgentRow, SessionAgentRow } from "@/lib/connector/types";
 import type { TablesInsert, TablesRow } from "@/lib/supabase/database.types";
 import { insertData } from "@/lib/supabase/typed-client";
@@ -217,6 +219,44 @@ export default function ChatPage() {
     }
   }
 
+  async function sendVoiceMessage(blob: Blob, duration: number) {
+    if (!currentUser || sending) return;
+    setSending(true);
+    try {
+      const supabase = getSupabase();
+      const formData = new FormData();
+      formData.append("file", blob, `voice-${Date.now()}.webm`);
+      formData.append("groupId", groupId);
+      const uploadRes = await fetch("/api/chat/upload", { method: "POST", body: formData });
+      if (!uploadRes.ok) { alert("语音上传失败"); return; }
+      const uploadData = await uploadRes.json();
+      const audioUrl = (uploadData.attachment as AttachmentMeta).url;
+
+      let transcript = "";
+      try {
+        const sttFormData = new FormData();
+        sttFormData.append("file", blob, "voice.webm");
+        const sttRes = await fetch("/api/voice/stt", { method: "POST", body: sttFormData });
+        if (sttRes.ok) { const sttData = await sttRes.json(); transcript = sttData.text || ""; }
+      } catch {}
+
+      const metadata: Record<string, unknown> = {};
+      metadata.audio_url = audioUrl;
+      metadata.duration = duration;
+      if (transcript) metadata.transcript = transcript;
+
+      const { error } = await supabase.from("messages").insert(insertData("messages", {
+        group_id: groupId,
+        sender_id: currentUser.id,
+        sender_type: "user",
+        content: transcript || "[语音消息]",
+        message_type: "voice",
+        metadata: metadata as Record<string, never>,
+      }));
+      if (error) throw error;
+    } catch { alert("发送语音失败"); } finally { setSending(false); }
+  }
+
   async function sendMessage() {
     if (!currentUser || sending) return;
     if (!newMessage.trim() && !pendingFile) return;
@@ -378,7 +418,9 @@ export default function ChatPage() {
 
   return (
     <div className="flex h-screen flex-col bg-background">
-      <NavBar user={currentUser} />
+      <div className="hidden md:block">
+        <NavBar user={currentUser} />
+      </div>
 
       <div className="flex flex-1 overflow-hidden">
         <aside className="hidden w-64 border-r bg-muted/30 md:block">
@@ -433,7 +475,7 @@ export default function ChatPage() {
 
         <div className="flex flex-1 flex-col" onDrop={handleDrop} onDragOver={e => e.preventDefault()}>
           <div className="flex items-center gap-3 border-b px-4 py-3">
-            <Button variant="ghost" size="icon" onClick={() => router.push(isDM ? "/contacts" : "/groups")}><ArrowLeft className="h-4 w-4" /></Button>
+            <Button variant="ghost" size="icon" onClick={() => router.push(isDM ? "/contacts" : "/messages")}><ArrowLeft className="h-4 w-4" /></Button>
             <div>
               <h2 className="font-semibold">{isDM ? (dmOtherUser?.display_name ?? "私聊") : (groupName || "群聊")}</h2>
               <p className="text-xs text-muted-foreground">
@@ -456,7 +498,7 @@ export default function ChatPage() {
                         {msg.sender_type === "agent" || msg.sender_type === "system" ? <Bot className="h-4 w-4" /> : <User className="h-4 w-4" />}
                       </AvatarFallback>
                     </Avatar>
-                    <div className={`max-w-[70%] ${isOwn ? "items-end" : "items-start"} flex flex-col gap-1`}>
+                    <div className={`max-w-[85%] md:max-w-[70%] ${isOwn ? "items-end" : "items-start"} flex flex-col gap-1`}>
                       <div className={`rounded-lg px-3 py-2 ${isOwn ? "bg-primary text-primary-foreground" : msg.sender_type === "agent" ? "bg-primary/10 text-foreground" : msg.sender_type === "system" ? "bg-muted text-muted-foreground text-center w-full max-w-full" : "bg-secondary"}`}>
                         {msg.sender_type !== "system" && (
                           <p className="mb-1 text-xs font-medium opacity-70">
@@ -490,12 +532,19 @@ export default function ChatPage() {
                           )
                         ))}
 
-                        {msg.content && msg.message_type !== "image" && msg.message_type !== "file" && (
+                        {msg.content && msg.message_type !== "image" && msg.message_type !== "file" && msg.message_type !== "voice" && (
                           <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
                         )}
                         {msg.message_type === "image" && msg.content !== "[图片]" && (
                           <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
                         )}
+                        {msg.message_type === "voice" && (() => {
+                          const meta = msg.metadata as Record<string, unknown> | undefined;
+                          const audioUrl = meta?.audio_url as string | undefined;
+                          const duration = (meta?.duration as number) || 0;
+                          const transcript = meta?.transcript as string | undefined;
+                          return audioUrl ? <VoicePlayer audioUrl={audioUrl} duration={duration} transcript={transcript} /> : <p className="text-sm text-muted-foreground">[语音消息]</p>;
+                        })()}
 
                         <div className="flex items-center justify-between gap-2 mt-1">
                           <p className="text-[10px] opacity-50">{formatTime(msg.created_at)}</p>
@@ -554,10 +603,11 @@ export default function ChatPage() {
             </div>
           )}
 
-          <div className="border-t p-4">
-            <div className="flex gap-2 items-center">
+          <div className="border-t p-2 md:p-4">
+            <div className="flex gap-1 md:gap-2 items-center">
               <input ref={fileInputRef} type="file" className="hidden" accept=".pdf,.txt,.md,.csv,.json,.js,.ts,.py,.zip" onChange={e => { if (e.target.files?.[0]) handleFileSelect(e.target.files[0]); }} />
               <input ref={imageInputRef} type="file" className="hidden" accept="image/jpeg,image/png,image/gif,image/webp" onChange={e => { if (e.target.files?.[0]) handleFileSelect(e.target.files[0]); }} />
+              <VoiceRecorder onRecorded={sendVoiceMessage} disabled={sending || uploading} />
               <Button variant="ghost" size="icon" className="shrink-0" onClick={() => fileInputRef.current?.click()} disabled={sending} title="上传文件">
                 <Paperclip className="h-4 w-4" />
               </Button>

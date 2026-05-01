@@ -62,9 +62,9 @@ export default function ContactsPage() {
       <NavBar user={currentUser} />
 
       <div className="mx-auto w-full max-w-2xl p-4">
-        <div className="mb-4 flex items-center justify-between">
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h1 className="text-2xl font-bold">通讯录</h1>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={() => setShowRequests(!showRequests)}>
               <Users className="mr-1 h-4 w-4" />
               好友请求

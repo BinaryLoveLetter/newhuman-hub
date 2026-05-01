@@ -210,9 +210,9 @@ function AgentsPageContent() {
       <NavBar user={currentUser} />
 
       <main className="container mx-auto px-4 py-8">
-        <div className="mb-8 flex items-center justify-between">
+        <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-3xl font-bold">Agent 管理</h1>
+            <h1 className="text-2xl font-bold md:text-3xl">Agent 管理</h1>
             <p className="text-muted-foreground">
               绑定和管理你的 OpenClaw 与 OpenAI 智能体
               {groupId && (
