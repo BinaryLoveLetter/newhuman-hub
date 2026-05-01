@@ -11,6 +11,8 @@ import { NavBar } from "@/components/nav-bar";
 import { Plus, Users, MessageSquare } from "lucide-react";
 import Link from "next/link";
 import type { UserRow, GroupRow } from "@/lib/connector/types";
+import type { TablesInsert, TablesRow } from "@/lib/supabase/database.types";
+import { insertData } from "@/lib/supabase/typed-client";
 
 export default function GroupsPage() {
   const [user, setUser] = useState<UserRow | null>(null);
@@ -48,9 +50,9 @@ export default function GroupsPage() {
           .eq("is_public", true)
           .order("created_at", { ascending: false });
 
-        const mapped = (groupsData ?? []).map((g: Record<string, unknown>) => ({
+        const mapped = (groupsData ?? []).map((g: TablesRow<"groups"> & { group_members: unknown[] }) => ({
           ...g,
-          member_count: (g.group_members as unknown[])?.length ?? 0,
+          member_count: g.group_members?.length ?? 0,
         })) as (GroupRow & { member_count: number })[];
 
         setGroups(mapped);
@@ -77,12 +79,12 @@ export default function GroupsPage() {
 
       const { data: group, error: groupError } = await supabase
         .from("groups")
-        .insert({
+        .insert(insertData("groups", {
           name: newGroupName || `新群组 ${Date.now()}`,
           description: newGroupDesc || "一个全新的群组",
           is_public: true,
           created_by: authUser.id,
-        } as never)
+        }))
         .select()
         .single();
 
@@ -91,14 +93,14 @@ export default function GroupsPage() {
         return;
       }
 
-      const groupRow = group as unknown as { id: string } | null;
+      const groupRow = group as TablesRow<"groups"> | null;
 
       if (groupRow) {
-        const { error: memberError } = await supabase.from("group_members").insert({
+        const { error: memberError } = await supabase.from("group_members").insert(insertData("group_members", {
           group_id: groupRow.id,
           user_id: authUser.id,
           role: "owner",
-        } as never);
+        }));
         if (memberError) {
           setCreateError("加入群组失败: " + memberError.message);
           return;

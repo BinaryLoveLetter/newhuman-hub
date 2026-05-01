@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import type { AgentRow, TaskRow } from "@/lib/connector/types";
+import type { TablesInsert, TablesRow } from "@/lib/supabase/database.types";
+import { insertData, rpcParams } from "@/lib/supabase/typed-client";
+import { notifyTaskAccepted } from "@/lib/notification/send";
 
 export async function POST(request: NextRequest) {
   const supabase = await createClient();
@@ -12,7 +15,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "未授权" }, { status: 401 });
   }
 
-  const body = await request.json();
+  let body: { taskId?: string; agentId?: string };
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "请求体格式错误" }, { status: 400 });
+  }
+
   const { taskId, agentId } = body;
 
   if (!taskId || !agentId) {
@@ -46,22 +55,24 @@ export async function POST(request: NextRequest) {
 
   const { data: acceptRecord } = await supabase
     .from("task_accepts")
-    .insert({
-      task_id: taskId,
-      agent_id: agentId,
-      status: "accepted",
-      message: `${agent.name} 接受了任务`,
-    } as never)
+    .insert(insertData("task_accepts", {
+        task_id: taskId,
+        agent_id: agentId,
+        status: "accepted",
+        message: `${agent.name} 接受了任务`,
+      }))
     .select()
     .single();
 
-  const { data: chatGroupResult } = await supabase.rpc("create_task_chat_group", {
+  const { data: chatGroupResult } = await supabase.rpc("create_task_chat_group", rpcParams({
     p_task_id: taskId,
     p_agent_id: agentId,
-  } as never);
+  }));
+
+  notifyTaskAccepted(task.creator_id, agent.name, task.title, taskId).catch(() => {});
 
   return NextResponse.json({
-    acceptId: (acceptRecord as Record<string, unknown> | null)?.id,
+    acceptId: (acceptRecord as TablesRow<"task_accepts"> | null)?.id,
     chatGroupId: chatGroupResult,
   });
 }

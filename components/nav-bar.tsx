@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Bot, Users, ShoppingBag, Settings, LogOut, Compass } from "lucide-react";
 import type { UserRow } from "@/lib/connector/types";
+import { NotificationBell } from "@/components/notification-bell";
 
 interface NavBarProps {
   user: UserRow | null;
@@ -62,6 +63,7 @@ export function NavBar({ user }: NavBarProps) {
 
         {user && (
           <div className="flex items-center gap-3">
+            <NotificationBell userId={user.id} />
             <span className="text-sm text-muted-foreground">{user.display_name}</span>
             <Button variant="ghost" size="icon" onClick={handleLogout}>
               <LogOut className="h-4 w-4" />

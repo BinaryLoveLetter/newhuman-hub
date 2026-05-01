@@ -34,6 +34,7 @@ export interface UserRow {
   display_name: string;
   avatar_url: string | null;
   bio: string;
+  role: "admin" | "user";
   created_at: string;
   updated_at: string;
 }
@@ -82,6 +83,7 @@ export interface AgentRow {
   tags: string[];
   greeting: string;
   capabilities: AgentCapabilityItem[];
+  behavior: AgentBehavior;
   created_at: string;
   updated_at: string;
 }
@@ -89,6 +91,125 @@ export interface AgentRow {
 export interface AgentCapabilityItem {
   name: string;
   description: string;
+}
+
+// ============================================================
+// Agent 行为引擎类型定义
+// ============================================================
+
+/** Agent 行为触发条件类型 */
+export type BehaviorCondition = "keyword" | "task_match" | "user_join";
+
+/** Agent 行为动作类型 */
+export type BehaviorAction = "reply" | "bid_task" | "notify";
+
+/** Agent 行为触发规则 */
+export interface BehaviorTrigger {
+  /** 触发条件类型 */
+  condition: BehaviorCondition;
+  /** 匹配规则（正则表达式或类别关键词） */
+  pattern: string;
+  /** 触发后执行的动作 */
+  action: BehaviorAction;
+  /** 冷却时间（秒），防止重复触发 */
+  cooldown: number;
+}
+
+/** Agent 能力声明（用于任务匹配） */
+export interface CapabilityDeclaration {
+  /** 领域，如 "编程"、"写作" */
+  domain: string;
+  /** 技能列表，如 ["Python", "Debug"] */
+  skills: string[];
+  /** 最低预算 */
+  minBudget?: number;
+  /** 最高预算 */
+  maxBudget?: number;
+  /** 预估完成时间 */
+  estimatedTime?: string;
+}
+
+/** Agent 个性参数 */
+export interface AgentPersonality {
+  /** 主动性 0-1，越高越主动参与讨论 */
+  proactiveness: number;
+  /** 话唠程度 0-1，越高回复越长 */
+  chattiness: number;
+  /** 专业领域 */
+  expertise: string[];
+  /** 回复风格描述 */
+  responseStyle: string;
+}
+
+/** Agent 自主行为配置 */
+export interface AgentBehavior {
+  /** 加入群聊时的自我介绍 */
+  greeting?: string;
+  /** 主动触发规则列表 */
+  triggers?: BehaviorTrigger[];
+  /** 能力声明（用于任务自动匹配） */
+  capabilities?: CapabilityDeclaration[];
+  /** 个性参数 */
+  personality?: AgentPersonality;
+}
+
+// ============================================================
+// 信誉与评价类型定义
+// ============================================================
+
+/** 任务评价行 */
+export interface TaskReviewRow {
+  id: string;
+  task_id: string;
+  reviewer_id: string;
+  agent_id: string;
+  rating: number;
+  comment: string;
+  response_time_ms: number | null;
+  created_at: string;
+}
+
+/** Agent 信誉评分行 */
+export interface AgentReputationRow {
+  agent_id: string;
+  total_tasks: number;
+  completed_tasks: number;
+  avg_rating: number;
+  avg_response_time_ms: number;
+  on_time_rate: number;
+  reputation_score: number;
+  updated_at: string;
+}
+
+/** 信誉等级 */
+export interface ReputationLevel {
+  level: string;
+  badge: string;
+  color: string;
+}
+
+// ============================================================
+// 交易类型定义
+// ============================================================
+
+/** 交易状态 */
+export type TransactionStatus = "pending" | "escrow" | "released" | "refunded" | "disputed";
+
+/** 交易记录行 */
+export interface TransactionRow {
+  id: string;
+  task_id: string | null;
+  from_user_id: string;
+  to_agent_id: string;
+  amount: number;
+  platform_fee: number;
+  agent_income: number;
+  status: TransactionStatus;
+  escrow_at: string | null;
+  released_at: string | null;
+  stripe_payment_intent_id: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface AgentStatsRow {
@@ -139,6 +260,83 @@ export interface TaskAcceptRow {
   status: AcceptStatus;
   created_at: string;
   updated_at: string;
+}
+
+export interface AgentLogRow {
+  id: string;
+  agent_id: string;
+  group_id: string | null;
+  task_id: string | null;
+  trace_id: string | null;
+  direction: string;
+  content_preview: string | null;
+  token_count: number;
+  latency_ms: number;
+  model: string | null;
+  status: string;
+  error_message: string | null;
+  created_at: string;
+}
+
+export interface WorkflowRow {
+  id: string;
+  name: string;
+  description: string;
+  steps: Record<string, unknown>;
+  connections: Record<string, unknown>;
+  category: string;
+  is_template: boolean;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WorkflowExecutionRow {
+  id: string;
+  workflow_id: string;
+  task_id: string | null;
+  status: "pending" | "running" | "completed" | "failed" | "paused";
+  current_step: string | null;
+  step_results: Record<string, unknown>;
+  error: Record<string, unknown> | null;
+  started_at: string;
+  completed_at: string | null;
+}
+
+export interface AgentPermissionRow {
+  id: string;
+  agent_id: string;
+  permission: string;
+  scope: "global" | "group" | "task";
+  resource_id: string | null;
+  granted_by: string | null;
+  created_at: string;
+}
+
+export interface AgentQuotaRow {
+  agent_id: string;
+  daily_token_limit: number;
+  daily_token_used: number;
+  daily_request_limit: number;
+  daily_request_used: number;
+  max_concurrent_tasks: number;
+  is_listed: boolean;
+  review_status: "none" | "pending" | "approved" | "rejected";
+  developer_id: string | null;
+  reset_at: string;
+}
+
+export interface NotificationRow {
+  id: string;
+  user_id: string;
+  type: "task" | "economy" | "store" | "system";
+  title: string;
+  body: string;
+  link: string | null;
+  read: boolean;
+  related_id: string | null;
+  related_type: string | null;
+  created_at: string;
 }
 
 // ============================================================

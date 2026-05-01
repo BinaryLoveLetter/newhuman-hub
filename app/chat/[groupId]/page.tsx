@@ -11,6 +11,11 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { NavBar } from "@/components/nav-bar";
 import { Send, Bot, User, ArrowLeft, Plus, Loader2 } from "lucide-react";
 import type { MessageRow, UserRow, AgentRow, SessionAgentRow } from "@/lib/connector/types";
+import type { TablesInsert, TablesRow } from "@/lib/supabase/database.types";
+import { insertData } from "@/lib/supabase/typed-client";
+import { createLogger } from "@/lib/observability/app-logger";
+
+const log = createLogger("ChatPage");
 
 interface MessageWithSender extends MessageRow {
   sender?: UserRow | null;
@@ -63,7 +68,7 @@ export default function ChatPage() {
         .select("name")
         .eq("id", groupId)
         .single();
-      if (groupData) setGroupName((groupData as Record<string, unknown>).name as string);
+      if (groupData) setGroupName((groupData as TablesRow<"groups">).name);
 
       const { data: msgs } = await supabase
         .from("messages")
@@ -137,13 +142,13 @@ export default function ChatPage() {
     setNewMessage("");
 
     try {
-      const { error } = await supabase.from("messages").insert({
+      const { error } = await supabase.from("messages").insert(insertData("messages", {
         group_id: groupId,
         sender_id: currentUser.id,
         sender_type: "user",
         content,
         message_type: "text",
-      } as never);
+      }));
 
       if (error) throw error;
 
@@ -163,7 +168,7 @@ export default function ChatPage() {
         });
       }
     } catch (err) {
-      console.error("发送消息失败:", err);
+      log.error("发送消息失败:", err);
       setNewMessage(content);
     } finally {
       setSending(false);

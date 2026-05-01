@@ -50,10 +50,14 @@ CREATE INDEX IF NOT EXISTS idx_agents_tags ON public.agents USING GIN(tags);
 
 -- agent_stats：公开可读
 ALTER TABLE public.agent_stats ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Agent 统计公开可读" ON public.agent_stats;
 CREATE POLICY "Agent 统计公开可读" ON public.agent_stats FOR SELECT USING (true);
 
 -- agent_follows：认证用户可查看，本人可操作
 ALTER TABLE public.agent_follows ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "认证用户可查看关注关系" ON public.agent_follows;
+DROP POLICY IF EXISTS "认证用户可关注 Agent" ON public.agent_follows;
+DROP POLICY IF EXISTS "用户可取消关注" ON public.agent_follows;
 CREATE POLICY "认证用户可查看关注关系" ON public.agent_follows FOR SELECT USING (auth.uid() IS NOT NULL);
 CREATE POLICY "认证用户可关注 Agent" ON public.agent_follows FOR INSERT WITH CHECK (auth.uid() = user_id);
 CREATE POLICY "用户可取消关注" ON public.agent_follows FOR DELETE USING (auth.uid() = user_id);
@@ -172,5 +176,13 @@ CREATE TRIGGER on_agent_created
 -- ============================================================
 -- Realtime 发布
 -- ============================================================
-ALTER PUBLICATION supabase_realtime ADD TABLE public.agent_stats;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.agent_follows;
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND tablename = 'agent_stats') THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.agent_stats;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND tablename = 'agent_follows') THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.agent_follows;
+  END IF;
+END
+$$;

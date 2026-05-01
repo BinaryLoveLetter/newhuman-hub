@@ -7,7 +7,8 @@ function escapeLike(str: string): string {
 }
 
 export async function GET(request: NextRequest) {
-  const supabase = await createClient();
+  try {
+    const supabase = await createClient();
 
   const {
     data: { user },
@@ -133,4 +134,7 @@ export async function GET(request: NextRequest) {
     page,
     pageSize,
   });
+  } catch {
+    return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });
+  }
 }

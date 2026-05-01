@@ -8,6 +8,9 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Bot } from "lucide-react";
 import Link from "next/link";
+import { createLogger } from "@/lib/observability/app-logger";
+
+const log = createLogger("LoginPage");
 
 export default function LoginPage() {
   const [isLogin, setIsLogin] = useState(true);
@@ -48,7 +51,7 @@ export default function LoginPage() {
         window.location.href = "/groups";
       }
     } catch (err) {
-      console.error("登录/注册错误:", err);
+      log.error("登录/注册错误:", err);
       setError(err instanceof Error ? err.message : "操作失败");
     } finally {
       setLoading(false);

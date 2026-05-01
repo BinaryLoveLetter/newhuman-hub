@@ -304,6 +304,7 @@ $$;
 
 -- ============================================================
 -- Realtime 发布（启用实时订阅）
+-- 使用 SET 一次性设置，避免 ADD 重复报错
 -- ============================================================
 ALTER PUBLICATION supabase_realtime SET TABLE public.messages, public.tasks, public.task_accepts, public.session_agents;
 

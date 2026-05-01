@@ -23,6 +23,9 @@ import {
   Zap,
   Loader2,
   Settings,
+  Star,
+  Shield,
+  Trophy,
 } from "lucide-react";
 import type {
   UserRow,
@@ -30,6 +33,11 @@ import type {
   AgentStatsRow,
   AgentStatus,
 } from "@/lib/connector/types";
+import type { TablesInsert, TablesUpdate, TablesRow } from "@/lib/supabase/database.types";
+import { insertData, updateData } from "@/lib/supabase/typed-client";
+import { createLogger } from "@/lib/observability/app-logger";
+
+const log = createLogger("AgentDetailPage");
 
 const STATUS_MAP: Record<
   AgentStatus,
@@ -48,6 +56,21 @@ interface AgentGroup {
   is_public: boolean;
 }
 
+interface AgentReview {
+  id: string;
+  rating: number;
+  comment: string;
+  reviewer_name: string;
+  created_at: string;
+}
+
+interface ReputationData {
+  average_rating: number;
+  total_reviews: number;
+  level: number;
+  badge: string;
+}
+
 export default function AgentProfilePage() {
   const params = useParams();
   const router = useRouter();
@@ -59,6 +82,8 @@ export default function AgentProfilePage() {
   const [stats, setStats] = useState<AgentStatsRow | null>(null);
   const [isFollowed, setIsFollowed] = useState(false);
   const [groups, setGroups] = useState<AgentGroup[]>([]);
+  const [reviews, setReviews] = useState<AgentReview[]>([]);
+  const [reputation, setReputation] = useState<ReputationData | null>(null);
   const [loading, setLoading] = useState(true);
   const [followLoading, setFollowLoading] = useState(false);
   const [statusLoading, setStatusLoading] = useState(false);
@@ -94,7 +119,7 @@ export default function AgentProfilePage() {
     }
 
     setAgent(agentData as unknown as AgentRow);
-    setIsOwner((agentData as Record<string, unknown>).owner_id === user.id);
+    setIsOwner((agentData as TablesRow<"agents">).owner_id === user.id);
 
     const { data: statsData } = await supabase
       .from("agent_stats")
@@ -118,9 +143,47 @@ export default function AgentProfilePage() {
 
     if (sessionAgents) {
       const mapped = sessionAgents
-        .map((sa: Record<string, unknown>) => sa.groups as AgentGroup | null)
+        .map((sa: TablesRow<"session_agents"> & { groups: AgentGroup | null }) => sa.groups)
         .filter((g): g is AgentGroup => g !== null && g.is_public);
       setGroups(mapped);
+    }
+
+    const { data: repData } = await supabase
+      .from("agent_reputation")
+      .select("*")
+      .eq("agent_id", agentId)
+      .single();
+
+    if (repData) {
+      const rep = repData as Record<string, unknown>;
+      const avgRating = Number(rep.average_rating ?? 0);
+      const totalReviews = Number(rep.total_reviews ?? 0);
+      const level = avgRating >= 4.5 ? 5 : avgRating >= 4.0 ? 4 : avgRating >= 3.5 ? 3 : avgRating >= 3.0 ? 2 : 1;
+      const badges = ["新手", "进阶", "熟练", "专家", "大师"];
+      setReputation({
+        average_rating: avgRating,
+        total_reviews: totalReviews,
+        level,
+        badge: badges[level - 1],
+      });
+    }
+
+    const { data: reviewData } = await supabase
+      .from("task_reviews")
+      .select("id, rating, comment, created_at, tasks(creator_id)")
+      .eq("agent_id", agentId)
+      .order("created_at", { ascending: false })
+      .limit(10);
+
+    if (reviewData) {
+      const mapped = (reviewData as Record<string, unknown>[]).map((r) => ({
+        id: r.id as string,
+        rating: Number(r.rating),
+        comment: (r.comment as string) ?? "",
+        reviewer_name: "用户",
+        created_at: r.created_at as string,
+      }));
+      setReviews(mapped);
     }
 
     setLoading(false);
@@ -144,14 +207,14 @@ export default function AgentProfilePage() {
           .eq("agent_id", agentId);
         setIsFollowed(false);
       } else {
-        await supabase.from("agent_follows").insert({
+        await supabase.from("agent_follows").insert(insertData("agent_follows", {
           user_id: currentUser.id,
           agent_id: agentId,
-        } as never);
+        }));
         setIsFollowed(true);
       }
     } catch (err) {
-      console.error("关注操作失败:", err);
+      log.error("关注操作失败:", err);
     } finally {
       setFollowLoading(false);
     }
@@ -164,10 +227,10 @@ export default function AgentProfilePage() {
     const newStatus: AgentStatus = agent.status === "offline" ? "online" : "offline";
 
     try {
-      await supabase.from("agents").update({ status: newStatus } as never).eq("id", agent.id);
+      await supabase.from("agents").update(updateData("agents", { status: newStatus })).eq("id", agent.id);
       setAgent({ ...agent, status: newStatus });
     } catch (err) {
-      console.error("切换状态失败:", err);
+      log.error("切换状态失败:", err);
     } finally {
       setStatusLoading(false);
     }
@@ -239,6 +302,18 @@ export default function AgentProfilePage() {
                 <Heart className="h-4 w-4" />
                 {stats?.followers_count ?? 0} 关注者
               </span>
+              {reputation && (
+                <span className="flex items-center gap-1">
+                  {reputation.level >= 4 ? (
+                    <Trophy className="h-4 w-4 text-yellow-500" />
+                  ) : reputation.level >= 3 ? (
+                    <Shield className="h-4 w-4 text-blue-500" />
+                  ) : (
+                    <Star className="h-4 w-4 text-muted-foreground" />
+                  )}
+                  {reputation.badge} · {reputation.average_rating.toFixed(1)} 分
+                </span>
+              )}
             </div>
           </div>
 
@@ -415,6 +490,66 @@ export default function AgentProfilePage() {
                   </button>
                 ))}
               </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {reputation && (
+          <Card className="mb-6 mt-6">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Star className="h-5 w-5 text-primary" />
+                信誉评价
+              </CardTitle>
+              <CardDescription>
+                平均 {reputation.average_rating.toFixed(1)} 分 · {reputation.total_reviews} 条评价 · {reputation.badge}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="mb-4 flex items-center gap-2">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <Star
+                    key={star}
+                    className={`h-6 w-6 ${
+                      star <= Math.round(reputation.average_rating)
+                        ? "fill-yellow-400 text-yellow-400"
+                        : "text-muted-foreground/30"
+                    }`}
+                  />
+                ))}
+                <span className="ml-2 text-lg font-bold">{reputation.average_rating.toFixed(1)}</span>
+              </div>
+              {reviews.length > 0 ? (
+                <div className="space-y-3">
+                  {reviews.map((review) => (
+                    <div key={review.id} className="rounded-lg border p-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-medium">{review.reviewer_name}</span>
+                        <div className="flex items-center gap-1">
+                          {[1, 2, 3, 4, 5].map((star) => (
+                            <Star
+                              key={star}
+                              className={`h-3 w-3 ${
+                                star <= review.rating
+                                  ? "fill-yellow-400 text-yellow-400"
+                                  : "text-muted-foreground/30"
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                      {review.comment && (
+                        <p className="mt-1 text-sm text-muted-foreground">{review.comment}</p>
+                      )}
+                      <p className="mt-1 text-[10px] text-muted-foreground">
+                        {new Date(review.created_at).toLocaleDateString("zh-CN")}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">暂无评价</p>
+              )}
             </CardContent>
           </Card>
         )}

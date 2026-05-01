@@ -14,6 +14,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { NavBar } from "@/components/nav-bar";
 import { Bot, Plus, Trash2, Settings, Wifi, WifiOff, Loader2, Link as LinkIcon } from "lucide-react";
 import type { UserRow, AgentRow, AgentType, AgentStatus } from "@/lib/connector/types";
+import type { TablesInsert, TablesUpdate, Json } from "@/lib/supabase/database.types";
+import { insertData, updateData } from "@/lib/supabase/typed-client";
+import { createLogger } from "@/lib/observability/app-logger";
+
+const log = createLogger("AgentsPage");
 
 const STATUS_MAP: Record<AgentStatus, { label: string; variant: "success" | "secondary" | "warning" | "destructive" }> = {
   online: { label: "在线", variant: "success" },
@@ -108,15 +113,15 @@ function AgentsPageContent() {
 
       const { data: agentData } = await supabase
         .from("agents")
-        .insert({
+        .insert(insertData("agents", {
           name: newAgent.name,
           description: newAgent.description,
           agent_type: newAgent.agentType,
-          config,
+          config: config as Json,
           owner_id: currentUser.id,
           is_public: newAgent.isPublic,
           status: "offline",
-        } as never)
+        }))
         .select()
         .single();
 
@@ -143,7 +148,7 @@ function AgentsPageContent() {
       });
       setShowCreate(false);
     } catch (err) {
-      console.error("创建 Agent 失败:", err);
+      log.error("创建 Agent 失败:", err);
     } finally {
       setCreating(false);
     }
@@ -155,7 +160,7 @@ function AgentsPageContent() {
       await supabase.from("agents").delete().eq("id", agentId);
       setAgents((prev) => prev.filter((a) => a.id !== agentId));
     } catch (err) {
-      console.error("删除 Agent 失败:", err);
+      log.error("删除 Agent 失败:", err);
     }
   }
 
@@ -165,15 +170,15 @@ function AgentsPageContent() {
     const supabase = getSupabase();
 
     try {
-      await supabase.from("session_agents").insert({
+      await supabase.from("session_agents").insert(insertData("session_agents", {
         group_id: targetGroupId,
         agent_id: agentId,
         added_by: currentUser.id,
-      } as never);
+      }));
 
       router.push(`/chat/${targetGroupId}`);
     } catch (err) {
-      console.error("绑定 Agent 失败:", err);
+      log.error("绑定 Agent 失败:", err);
     } finally {
       setBinding(null);
     }
@@ -183,12 +188,12 @@ function AgentsPageContent() {
     const newStatus: AgentStatus = currentStatus === "offline" ? "online" : "offline";
     const supabase = getSupabase();
     try {
-      await supabase.from("agents").update({ status: newStatus } as never).eq("id", agentId);
+      await supabase.from("agents").update(updateData("agents", { status: newStatus })).eq("id", agentId);
       setAgents((prev) =>
         prev.map((a) => (a.id === agentId ? { ...a, status: newStatus } : a))
       );
     } catch (err) {
-      console.error("切换状态失败:", err);
+      log.error("切换状态失败:", err);
     }
   }
 
@@ -369,7 +374,7 @@ function AgentsPageContent() {
           ) : (
             agents.map((agent) => {
               const statusInfo = STATUS_MAP[agent.status];
-              const config = agent.config as Record<string, unknown>;
+              const config = agent.config;
 
               return (
                 <Card

@@ -1,0 +1,186 @@
+// ============================================================
+// Agent 监控面板 API —— 提供 Agent 状态概览和调用日志
+// ============================================================
+
+import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { requireAdmin } from "@/lib/middleware/admin-auth";
+import type { TablesRow } from "@/lib/supabase/database.types";
+
+export async function GET(request: NextRequest) {
+  try {
+    const adminCheck = await requireAdmin();
+  if (!adminCheck.isAdmin && adminCheck.error) {
+    return adminCheck.error;
+  }
+
+  const supabase = await createClient();
+  const userId = adminCheck.userId;
+
+  const url = new URL(request.url);
+  const type = url.searchParams.get("type") ?? "overview";
+
+  if (type === "overview") {
+    return await getOverview(supabase, userId);
+  }
+
+  if (type === "logs") {
+    const agentId = url.searchParams.get("agentId");
+    const limit = parseInt(url.searchParams.get("limit") ?? "50", 10);
+    return await getLogs(supabase, userId, agentId, limit);
+  }
+
+  return NextResponse.json({ error: "未知的 type 参数" }, { status: 400 });
+  } catch {
+    return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });
+  }
+}
+
+async function getOverview(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string
+) {
+  const { data: agents } = await supabase
+    .from("agents")
+    .select("id, name, agent_type, status, created_at")
+    .eq("owner_id", userId);
+
+  const { data: stats } = await supabase
+    .from("agent_stats")
+    .select("*")
+    .in(
+      "agent_id",
+      (agents ?? []).map((a: { id: string }) => a.id)
+    );
+
+  const { data: reputations } = await supabase
+    .from("agent_reputation")
+    .select("*")
+    .in(
+      "agent_id",
+      (agents ?? []).map((a: { id: string }) => a.id)
+    );
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const { data: todayLogs } = await supabase
+    .from("agent_logs")
+    .select("agent_id, status, latency_ms")
+    .in(
+      "agent_id",
+      (agents ?? []).map((a: { id: string }) => a.id)
+    )
+    .gte("created_at", today.toISOString());
+
+  const agentList = (agents ?? []).map((agent: { id: string; name: string; agent_type: string; status: string; created_at: string }) => {
+    const agentStats = (stats ?? []).find(
+      (s: { agent_id: string }) => s.agent_id === agent.id
+    );
+    const reputation = (reputations ?? []).find(
+      (r: { agent_id: string }) => r.agent_id === agent.id
+    );
+    const agentTodayLogs = (todayLogs ?? []).filter(
+      (l: { agent_id: string }) => l.agent_id === agent.id
+    );
+
+    const successLogs = agentTodayLogs.filter(
+      (l: { status: string }) => l.status === "success"
+    );
+    const avgLatency =
+      successLogs.length > 0
+        ? Math.round(
+            successLogs.reduce(
+              (sum: number, l: { latency_ms: number }) => sum + l.latency_ms,
+              0
+            ) / successLogs.length
+          )
+        : 0;
+
+    return {
+      id: agent.id,
+      name: agent.name,
+      agentType: agent.agent_type,
+      status: agent.status,
+      totalMessages: ((agentStats as TablesRow<"agent_stats"> | undefined)?.messages_count) ?? 0,
+      totalTasks: (reputation as TablesRow<"agent_reputation"> | undefined)?.total_tasks ?? 0,
+      reputationScore: (reputation as TablesRow<"agent_reputation"> | undefined)?.reputation_score ?? 0,
+      avgRating: (reputation as TablesRow<"agent_reputation"> | undefined)?.avg_rating ?? 0,
+      todayCalls: agentTodayLogs.length,
+      avgLatencyMs: avgLatency,
+    };
+  });
+
+  const onlineCount = agentList.filter((a) => a.status === "online" || a.status === "busy").length;
+  const totalTodayCalls = agentList.reduce((sum, a) => sum + a.todayCalls, 0);
+  const allLatencies = agentList.filter((a) => a.avgLatencyMs > 0).map((a) => a.avgLatencyMs);
+  const globalAvgLatency =
+    allLatencies.length > 0
+      ? Math.round(allLatencies.reduce((s, v) => s + v, 0) / allLatencies.length)
+      : 0;
+
+  return NextResponse.json({
+    summary: {
+      totalAgents: agentList.length,
+      onlineAgents: onlineCount,
+      todayCalls: totalTodayCalls,
+      avgLatencyMs: globalAvgLatency,
+    },
+    agents: agentList,
+  });
+}
+
+async function getLogs(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  agentId: string | null,
+  limit: number
+) {
+  let query = supabase
+    .from("agent_logs")
+    .select("*, agents!inner(name, owner_id)")
+    .eq("agents.owner_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+
+  if (agentId) {
+    query = query.eq("agent_id", agentId);
+  }
+
+  const { data: logs } = await query;
+
+  const formattedLogs = (logs ?? []).map(
+    (log: {
+      id: string;
+      agent_id: string;
+      group_id: string | null;
+      task_id: string | null;
+      trace_id: string | null;
+      direction: string;
+      content_preview: string | null;
+      token_count: number;
+      latency_ms: number;
+      model: string | null;
+      status: string;
+      error_message: string | null;
+      created_at: string;
+      agents: { name: string };
+    }) => ({
+      id: log.id,
+      agentId: log.agent_id,
+      agentName: log.agents.name,
+      groupId: log.group_id,
+      taskId: log.task_id,
+      traceId: log.trace_id,
+      direction: log.direction,
+      contentPreview: log.content_preview,
+      tokenCount: log.token_count,
+      latencyMs: log.latency_ms,
+      model: log.model,
+      status: log.status,
+      errorMessage: log.error_message,
+      createdAt: log.created_at,
+    })
+  );
+
+  return NextResponse.json({ logs: formattedLogs });
+}

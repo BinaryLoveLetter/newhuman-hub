@@ -12,6 +12,7 @@ import {
   type AgentReply,
   type AgentCapability,
 } from "../types";
+import { AgentLogger } from "@/lib/observability/logger";
 
 interface OpenAIAdapterConfig {
   apiKey: string;
@@ -61,47 +62,70 @@ export class OpenAIAdapter implements IAgentAdapter {
 
   /** 发送消息并获取完整回复 */
   async sendMessage(message: AgentMessage): Promise<AgentReply> {
-    const threadId = await this.getOrCreateThread(message.groupId);
+    const trace = AgentLogger.startTrace();
 
-    await this.client.beta.threads.messages.create(threadId, {
-      role: "user",
-      content: this.formatMessageContent(message),
-    });
+    try {
+      const threadId = await this.getOrCreateThread(message.groupId);
 
-    const run = await this.client.beta.threads.runs.createAndPoll(threadId, {
-      assistant_id: this.config.assistantId,
-    });
+      await this.client.beta.threads.messages.create(threadId, {
+        role: "user",
+        content: this.formatMessageContent(message),
+      });
 
-    if (run.status === "failed") {
-      throw new Error(
-        `OpenAI Assistant 运行失败: ${run.last_error?.message ?? "未知错误"}`
-      );
-    }
+      const run = await this.client.beta.threads.runs.createAndPoll(threadId, {
+        assistant_id: this.config.assistantId,
+      });
 
-    const messages = await this.client.beta.threads.messages.list(threadId, {
-      limit: 1,
-      order: "desc",
-    });
+      if (run.status === "failed") {
+        throw new Error(
+          `OpenAI Assistant 运行失败: ${run.last_error?.message ?? "未知错误"}`
+        );
+      }
 
-    const assistantMessage = messages.data[0];
-    if (!assistantMessage || assistantMessage.role !== "assistant") {
+      const messages = await this.client.beta.threads.messages.list(threadId, {
+        limit: 1,
+        order: "desc",
+      });
+
+      const assistantMessage = messages.data[0];
+      if (!assistantMessage || assistantMessage.role !== "assistant") {
+        return {
+          agentId: this.agentId,
+          content: "（Agent 无回复）",
+          messageType: "text",
+        };
+      }
+
+      const content = assistantMessage.content
+        .filter((block): block is OpenAI.Beta.Threads.Messages.TextContentBlock => block.type === "text")
+        .map((block) => block.text.value)
+        .join("\n");
+
+      await AgentLogger.endTrace(trace, {
+        agentId: this.agentId,
+        groupId: message.groupId,
+        direction: "outbound",
+        contentPreview: content.slice(0, 200),
+        model: this.config.model,
+        status: "success",
+      });
+
       return {
         agentId: this.agentId,
-        content: "（Agent 无回复）",
+        content,
         messageType: "text",
       };
+    } catch (error) {
+      await AgentLogger.endTrace(trace, {
+        agentId: this.agentId,
+        groupId: message.groupId,
+        direction: "outbound",
+        model: this.config.model,
+        status: "error",
+        errorMessage: error instanceof Error ? error.message : String(error),
+      });
+      throw error;
     }
-
-    const content = assistantMessage.content
-      .filter((block): block is OpenAI.Beta.Threads.Messages.TextContentBlock => block.type === "text")
-      .map((block) => block.text.value)
-      .join("\n");
-
-    return {
-      agentId: this.agentId,
-      content,
-      messageType: "text",
-    };
   }
 
   /** 流式发送消息（使用 OpenAI Streaming） */

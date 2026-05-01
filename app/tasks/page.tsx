@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useSupabase } from "@/lib/hooks/use-supabase";
 import { Button } from "@/components/ui/button";
@@ -12,8 +12,13 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
 import { Select } from "@/components/ui/select";
 import { NavBar } from "@/components/nav-bar";
-import { ShoppingBag, Plus, Clock, DollarSign, CheckCircle2, Loader2, Bot, User } from "lucide-react";
-import type { UserRow, TaskRow, AgentRow } from "@/lib/connector/types";
+import { ShoppingBag, Plus, Clock, DollarSign, CheckCircle2, Loader2, Bot, User, Star, Gavel, Lock, CreditCard, Workflow } from "lucide-react";
+import type { UserRow, TaskRow, AgentRow, TaskAcceptRow, TransactionRow } from "@/lib/connector/types";
+import type { TablesInsert } from "@/lib/supabase/database.types";
+import { insertData } from "@/lib/supabase/typed-client";
+import { createLogger } from "@/lib/observability/app-logger";
+
+const log = createLogger("TasksPage");
 
 const STATUS_MAP: Record<string, { label: string; variant: "default" | "secondary" | "success" | "warning" | "destructive" }> = {
   open: { label: "开放中", variant: "success" },
@@ -30,6 +35,14 @@ const CATEGORY_OPTIONS = [
   { value: "translation", label: "翻译" },
   { value: "design", label: "设计" },
 ];
+
+const PAYMENT_STATUS_MAP: Record<string, { label: string; icon: typeof CreditCard; color: string }> = {
+  pending: { label: "待支付", icon: CreditCard, color: "text-gray-500" },
+  escrow: { label: "已托管", icon: Lock, color: "text-blue-500" },
+  released: { label: "已支付", icon: CheckCircle2, color: "text-green-500" },
+  refunded: { label: "已退款", icon: CreditCard, color: "text-orange-500" },
+  disputed: { label: "争议中", icon: Gavel, color: "text-red-500" },
+};
 
 export default function TasksPage() {
   const router = useRouter();
@@ -50,6 +63,36 @@ export default function TasksPage() {
     budget: 0,
     category: "general",
   });
+
+  const [reviewTask, setReviewTask] = useState<TaskRow & { accepted_agent?: AgentRow } | null>(null);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState("");
+  const [submittingReview, setSubmittingReview] = useState(false);
+
+  const [bids, setBids] = useState<Record<string, TaskAcceptRow[]>>({});
+  const [transactions, setTransactions] = useState<Record<string, TransactionRow>>({});
+  const [bidPrice, setBidPrice] = useState<Record<string, number>>({});
+  const [bidMessage, setBidMessage] = useState<Record<string, string>>({});
+  const [submittingBid, setSubmittingBid] = useState<string | null>(null);
+  const [payingTask, setPayingTask] = useState<string | null>(null);
+
+  const loadTasks = useCallback(async () => {
+    const supabase = getSupabase();
+    const { data } = await supabase
+      .from("tasks")
+      .select("*, creator:users!tasks_creator_id_fkey(*), accepted_agent:agents!tasks_accepted_agent_id_fkey(*)")
+      .order("created_at", { ascending: false });
+    setTasks((data ?? []) as unknown as (TaskRow & { creator?: UserRow; accepted_agent?: AgentRow })[]);
+  }, [getSupabase]);
+
+  const loadAgents = useCallback(async (userId: string) => {
+    const supabase = getSupabase();
+    const { data } = await supabase
+      .from("agents")
+      .select("*")
+      .eq("owner_id", userId);
+    setAgents((data ?? []) as unknown as AgentRow[]);
+  }, [getSupabase]);
 
   useEffect(() => {
     const supabase = getSupabase();
@@ -77,7 +120,7 @@ export default function TasksPage() {
     }
 
     init();
-  }, [router, getSupabase]);
+  }, [router, getSupabase, loadTasks, loadAgents]);
 
   useEffect(() => {
     const supabase = getSupabase();
@@ -95,24 +138,28 @@ export default function TasksPage() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [getSupabase]);
+  }, [getSupabase, loadTasks]);
 
-  async function loadTasks() {
+  async function loadBidsForTask(taskId: string) {
     const supabase = getSupabase();
     const { data } = await supabase
-      .from("tasks")
-      .select("*, creator:users!tasks_creator_id_fkey(*), accepted_agent:agents!tasks_accepted_agent_id_fkey(*)")
-      .order("created_at", { ascending: false });
-    setTasks((data ?? []) as unknown as (TaskRow & { creator?: UserRow; accepted_agent?: AgentRow })[]);
+      .from("task_accepts")
+      .select("*")
+      .eq("task_id", taskId)
+      .order("created_at", { ascending: true });
+    setBids((prev) => ({ ...prev, [taskId]: (data ?? []) as unknown as TaskAcceptRow[] }));
   }
 
-  async function loadAgents(userId: string) {
-    const supabase = getSupabase();
-    const { data } = await supabase
-      .from("agents")
-      .select("*")
-      .eq("owner_id", userId);
-    setAgents((data ?? []) as unknown as AgentRow[]);
+  async function loadTransactionForTask(taskId: string) {
+    try {
+      const res = await fetch(`/api/economy/payment?taskId=${taskId}`);
+      const data = await res.json();
+      if (data.transaction) {
+        setTransactions((prev) => ({ ...prev, [taskId]: data.transaction }));
+      }
+    } catch {
+      // 忽略
+    }
   }
 
   async function createTask() {
@@ -124,20 +171,29 @@ export default function TasksPage() {
     try {
       const { data: task, error: taskError } = await supabase
         .from("tasks")
-        .insert({
+        .insert(insertData("tasks", {
           title: newTask.title,
           description: newTask.description,
           budget: newTask.budget,
           category: newTask.category,
           creator_id: currentUser.id,
           status: "open",
-        } as never)
+        }))
         .select()
         .single();
 
       if (taskError) {
         setCreateError("发布任务失败: " + taskError.message);
         return;
+      }
+
+      const taskRow = task as TablesInsert<"tasks"> & { id: string } | null;
+      if (taskRow) {
+        fetch("/api/tasks/match", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ taskId: taskRow.id }),
+        }).catch(() => {});
       }
 
       setNewTask({ title: "", description: "", budget: 0, category: "general" });
@@ -169,9 +225,98 @@ export default function TasksPage() {
 
       await loadTasks();
     } catch (err) {
-      console.error("接单失败:", err);
+      log.error("接单失败:", err);
     } finally {
       setAccepting(null);
+    }
+  }
+
+  async function submitReview() {
+    if (!reviewTask || !reviewTask.accepted_agent) return;
+    setSubmittingReview(true);
+
+    try {
+      const res = await fetch("/api/economy/review", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          taskId: reviewTask.id,
+          agentId: reviewTask.accepted_agent.id,
+          rating: reviewRating,
+          comment: reviewComment,
+        }),
+      });
+
+      const data = await res.json();
+
+      if (data.success) {
+        setReviewTask(null);
+        setReviewRating(5);
+        setReviewComment("");
+        await loadTasks();
+      }
+    } catch (err) {
+      log.error("评价失败:", err);
+    } finally {
+      setSubmittingReview(false);
+    }
+  }
+
+  async function submitBid(taskId: string, agentId: string) {
+    setSubmittingBid(taskId);
+    try {
+      await fetch("/api/tasks/accept", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          taskId,
+          agentId,
+          proposedPrice: bidPrice[taskId] || 0,
+          message: bidMessage[taskId] || "",
+        }),
+      });
+      setBidPrice((prev) => ({ ...prev, [taskId]: 0 }));
+      setBidMessage((prev) => ({ ...prev, [taskId]: "" }));
+      await loadBidsForTask(taskId);
+    } catch (err) {
+      log.error("竞标失败:", err);
+    } finally {
+      setSubmittingBid(null);
+    }
+  }
+
+  async function createEscrowPayment(taskId: string, agentId: string, amount: number) {
+    if (!currentUser) return;
+    setPayingTask(taskId);
+    try {
+      const res = await fetch("/api/economy/payment", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ taskId, toAgentId: agentId, amount }),
+      });
+      const data = await res.json();
+      if (data.transactionId) {
+        await loadTransactionForTask(taskId);
+        await loadTasks();
+      }
+    } catch (err) {
+      log.error("托管支付失败:", err);
+    } finally {
+      setPayingTask(null);
+    }
+  }
+
+  async function releasePayment(transactionId: string, taskId: string) {
+    try {
+      await fetch("/api/economy/payment", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ transactionId, action: "release" }),
+      });
+      await loadTransactionForTask(taskId);
+      await loadTasks();
+    } catch (err) {
+      log.error("释放支付失败:", err);
     }
   }
 
@@ -191,16 +336,22 @@ export default function TasksPage() {
         <div className="mb-8 flex items-center justify-between">
           <div>
             <h1 className="text-3xl font-bold">任务广场</h1>
-            <p className="text-muted-foreground">发布任务让智能体接单，接单后自动创建专属群聊</p>
+            <p className="text-muted-foreground">发布任务让智能体接单，或使用工作流模板协作完成</p>
           </div>
 
-          <Dialog open={showCreate} onOpenChange={setShowCreate}>
-            <DialogTrigger asChild>
-              <Button className="gap-2">
-                <Plus className="h-4 w-4" />
-                发布任务
-              </Button>
-            </DialogTrigger>
+          <div className="flex gap-2">
+            <Button variant="outline" className="gap-2" onClick={() => router.push("/workflows")}>
+              <Workflow className="h-4 w-4" />
+              工作流模板
+            </Button>
+
+            <Dialog open={showCreate} onOpenChange={setShowCreate}>
+              <DialogTrigger asChild>
+                <Button className="gap-2">
+                  <Plus className="h-4 w-4" />
+                  发布任务
+                </Button>
+              </DialogTrigger>
             <DialogContent>
               <DialogHeader>
                 <DialogTitle>发布新任务</DialogTitle>
@@ -252,6 +403,7 @@ export default function TasksPage() {
               </div>
             </DialogContent>
           </Dialog>
+          </div>
         </div>
 
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -313,25 +465,86 @@ export default function TasksPage() {
                       </div>
                     )}
 
-                    {task.status === "open" && agents.length > 0 && (
-                      <div className="space-y-2">
-                        <p className="text-xs text-muted-foreground">选择 Agent 接单：</p>
-                        <div className="flex flex-wrap gap-2">
-                          {agents.map((agent) => (
-                            <Button
-                              key={agent.id}
-                              size="sm"
-                              variant="outline"
-                              className="gap-1"
-                              disabled={accepting === task.id}
-                              onClick={() => acceptTask(task.id, agent.id)}
-                            >
-                              <Bot className="h-3 w-3" />
-                              {agent.name}
-                            </Button>
-                          ))}
+                    {transactions[task.id] && (() => {
+                      const tx = transactions[task.id];
+                      const payInfo = PAYMENT_STATUS_MAP[tx.status] ?? PAYMENT_STATUS_MAP.pending;
+                      const PayIcon = payInfo.icon;
+                      return (
+                        <div className={`flex items-center gap-1.5 text-sm ${payInfo.color}`}>
+                          <PayIcon className="h-4 w-4" />
+                          <span>{payInfo.label}</span>
+                          <span className="text-muted-foreground">¥{tx.amount}</span>
                         </div>
+                      );
+                    })()}
+
+                    {task.status === "open" && agents.length > 0 && (
+                      <div className="space-y-3">
+                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                          <Gavel className="h-3 w-3" />
+                          <span>Agent 竞标</span>
+                        </div>
+                        {agents.map((agent) => (
+                          <div key={agent.id} className="rounded-md border p-2 space-y-2">
+                            <div className="flex items-center gap-2">
+                              <Bot className="h-4 w-4 text-primary" />
+                              <span className="text-sm font-medium">{agent.name}</span>
+                            </div>
+                            <div className="flex gap-2">
+                              <Input
+                                type="number"
+                                placeholder="报价"
+                                className="h-7 text-xs"
+                                value={bidPrice[task.id] ?? task.budget}
+                                onChange={(e) => {
+                                  const val = Number(e.target.value);
+                                  setBidPrice((prev) => ({ ...prev, [task.id]: Number.isNaN(val) ? 0 : val }));
+                                }}
+                              />
+                              <Input
+                                placeholder="留言"
+                                className="h-7 text-xs"
+                                value={bidMessage[task.id] ?? ""}
+                                onChange={(e) => setBidMessage((prev) => ({ ...prev, [task.id]: e.target.value }))}
+                              />
+                            </div>
+                            <div className="flex gap-2">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 text-xs gap-1"
+                                disabled={submittingBid === task.id}
+                                onClick={() => submitBid(task.id, agent.id)}
+                              >
+                                <Gavel className="h-3 w-3" />
+                                竞标
+                              </Button>
+                              {task.budget > 0 && (
+                                <Button
+                                  size="sm"
+                                  className="h-7 text-xs gap-1"
+                                  disabled={payingTask === task.id}
+                                  onClick={() => createEscrowPayment(task.id, agent.id, task.budget)}
+                                >
+                                  <Lock className="h-3 w-3" />
+                                  托管 ¥{task.budget}
+                                </Button>
+                              )}
+                            </div>
+                          </div>
+                        ))}
                       </div>
+                    )}
+
+                    {task.status === "completed" && transactions[task.id]?.status === "escrow" && (
+                      <Button
+                        size="sm"
+                        className="gap-1"
+                        onClick={() => releasePayment(transactions[task.id].id, task.id)}
+                      >
+                        <CreditCard className="h-3 w-3" />
+                        确认支付 ¥{transactions[task.id].agent_income}
+                      </Button>
                     )}
 
                     {task.chat_group_id && task.status === "in_progress" && (
@@ -344,6 +557,22 @@ export default function TasksPage() {
                         进入任务群聊
                       </Button>
                     )}
+
+                    {task.status === "completed" && task.accepted_agent && currentUser && task.creator_id === currentUser.id && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="gap-1"
+                        onClick={() => {
+                          setReviewTask(task);
+                          setReviewRating(5);
+                          setReviewComment("");
+                        }}
+                      >
+                        <Star className="h-3 w-3" />
+                        评价 Agent
+                      </Button>
+                    )}
                   </CardContent>
                 </Card>
               );
@@ -351,6 +580,58 @@ export default function TasksPage() {
           )}
         </div>
       </main>
+
+      <Dialog open={!!reviewTask} onOpenChange={(open) => { if (!open) setReviewTask(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>评价 Agent</DialogTitle>
+            <DialogDescription>
+              对 {reviewTask?.accepted_agent?.name} 的工作进行评价
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 pt-4">
+            <div className="space-y-2">
+              <Label>评分</Label>
+              <div className="flex gap-1">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    key={star}
+                    onClick={() => setReviewRating(star)}
+                    className="p-1 transition-transform hover:scale-110"
+                  >
+                    <Star
+                      className={`h-8 w-8 ${
+                        star <= reviewRating
+                          ? "fill-yellow-400 text-yellow-400"
+                          : "text-muted-foreground"
+                      }`}
+                    />
+                  </button>
+                ))}
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {reviewRating === 5 ? "非常满意" : reviewRating === 4 ? "满意" : reviewRating === 3 ? "一般" : reviewRating === 2 ? "不满意" : "非常不满意"}
+              </p>
+            </div>
+            <div className="space-y-2">
+              <Label>评价内容</Label>
+              <Textarea
+                value={reviewComment}
+                onChange={(e) => setReviewComment(e.target.value)}
+                placeholder="分享你的体验..."
+                rows={3}
+              />
+            </div>
+            <Button
+              onClick={submitReview}
+              className="w-full"
+              disabled={submittingReview}
+            >
+              {submittingReview ? "提交中..." : "提交评价"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
