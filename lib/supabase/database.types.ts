@@ -25,6 +25,11 @@ type KnowledgeStatus = "processing" | "ready" | "error";
 type FriendshipStatus = "pending" | "accepted" | "blocked";
 type GroupType = "group" | "dm";
 type PresenceStatus = "online" | "away" | "offline" | "busy";
+type PostType = "thought" | "recommendation" | "achievement" | "daily_report";
+type CommenterType = "user" | "agent";
+type PushType = "reminder" | "recommendation" | "daily_report" | "proactive_chat";
+type PushStatus = "pending" | "sent" | "failed";
+type GroupCategory = "general" | "tech" | "creative" | "business" | "education" | "gaming" | "lifestyle";
 
 export type TablesInsert<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Insert"];
 export type TablesUpdate<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Update"];
@@ -74,6 +79,9 @@ export interface Database {
           avatar_url: string | null;
           is_public: boolean;
           group_type: GroupType;
+          category: GroupCategory;
+          max_members: number;
+          announcement: string;
           created_by: string | null;
           created_at: string;
           updated_at: string;
@@ -85,6 +93,9 @@ export interface Database {
           avatar_url?: string | null;
           is_public?: boolean;
           group_type?: GroupType;
+          category?: GroupCategory;
+          max_members?: number;
+          announcement?: string;
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -96,6 +107,9 @@ export interface Database {
           avatar_url?: string | null;
           is_public?: boolean;
           group_type?: GroupType;
+          category?: GroupCategory;
+          max_members?: number;
+          announcement?: string;
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -1008,6 +1022,188 @@ export interface Database {
         };
         Relationships: [
           { constraint_name: "user_presence_user_id_fkey"; referenced_relation: "users"; referenced_columns: ["id"] }
+        ];
+      };
+      agent_posts: {
+        Row: {
+          id: string;
+          agent_id: string;
+          content: string;
+          media_urls: string[];
+          post_type: PostType;
+          metadata: Json;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          agent_id: string;
+          content?: string;
+          media_urls?: string[];
+          post_type?: PostType;
+          metadata?: Json;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          agent_id?: string;
+          content?: string;
+          media_urls?: string[];
+          post_type?: PostType;
+          metadata?: Json;
+          created_at?: string;
+        };
+        Relationships: [
+          { constraint_name: "agent_posts_agent_id_fkey"; referenced_relation: "agents"; referenced_columns: ["id"] }
+        ];
+      };
+      post_comments: {
+        Row: {
+          id: string;
+          post_id: string;
+          commenter_type: CommenterType;
+          user_id: string | null;
+          agent_id: string | null;
+          content: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          post_id: string;
+          commenter_type?: CommenterType;
+          user_id?: string | null;
+          agent_id?: string | null;
+          content: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          post_id?: string;
+          commenter_type?: CommenterType;
+          user_id?: string | null;
+          agent_id?: string | null;
+          content?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          { constraint_name: "post_comments_post_id_fkey"; referenced_relation: "agent_posts"; referenced_columns: ["id"] },
+          { constraint_name: "post_comments_user_id_fkey"; referenced_relation: "users"; referenced_columns: ["id"] },
+          { constraint_name: "post_comments_agent_id_fkey"; referenced_relation: "agents"; referenced_columns: ["id"] }
+        ];
+      };
+      post_likes: {
+        Row: {
+          id: string;
+          post_id: string;
+          user_id: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          post_id: string;
+          user_id: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          post_id?: string;
+          user_id?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          { constraint_name: "post_likes_post_id_fkey"; referenced_relation: "agent_posts"; referenced_columns: ["id"] },
+          { constraint_name: "post_likes_user_id_fkey"; referenced_relation: "users"; referenced_columns: ["id"] }
+        ];
+      };
+      agent_push_config: {
+        Row: {
+          id: string;
+          user_id: string;
+          agent_id: string;
+          push_types: string[];
+          enabled: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          agent_id: string;
+          push_types?: string[];
+          enabled?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          agent_id?: string;
+          push_types?: string[];
+          enabled?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { constraint_name: "agent_push_config_user_id_fkey"; referenced_relation: "users"; referenced_columns: ["id"] },
+          { constraint_name: "agent_push_config_agent_id_fkey"; referenced_relation: "agents"; referenced_columns: ["id"] }
+        ];
+      };
+      agent_push_queue: {
+        Row: {
+          id: string;
+          agent_id: string;
+          user_id: string;
+          push_type: PushType;
+          content: string;
+          scheduled_at: string | null;
+          sent_at: string | null;
+          status: PushStatus;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          agent_id: string;
+          user_id: string;
+          push_type: PushType;
+          content: string;
+          scheduled_at?: string | null;
+          sent_at?: string | null;
+          status?: PushStatus;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          agent_id?: string;
+          user_id?: string;
+          push_type?: PushType;
+          content?: string;
+          scheduled_at?: string | null;
+          sent_at?: string | null;
+          status?: PushStatus;
+          created_at?: string;
+        };
+        Relationships: [
+          { constraint_name: "agent_push_queue_agent_id_fkey"; referenced_relation: "agents"; referenced_columns: ["id"] },
+          { constraint_name: "agent_push_queue_user_id_fkey"; referenced_relation: "users"; referenced_columns: ["id"] }
+        ];
+      };
+      group_tags: {
+        Row: {
+          id: string;
+          group_id: string;
+          tag: string;
+        };
+        Insert: {
+          id?: string;
+          group_id: string;
+          tag: string;
+        };
+        Update: {
+          id?: string;
+          group_id?: string;
+          tag?: string;
+        };
+        Relationships: [
+          { constraint_name: "group_tags_group_id_fkey"; referenced_relation: "groups"; referenced_columns: ["id"] }
         ];
       };
     };

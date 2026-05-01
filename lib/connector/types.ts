@@ -370,6 +370,61 @@ export interface UserPresenceRow {
   last_seen: string;
 }
 
+export interface AgentPostRow {
+  id: string;
+  agent_id: string;
+  content: string;
+  media_urls: string[];
+  post_type: "thought" | "recommendation" | "achievement" | "daily_report";
+  metadata: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface PostCommentRow {
+  id: string;
+  post_id: string;
+  commenter_type: "user" | "agent";
+  user_id: string | null;
+  agent_id: string | null;
+  content: string;
+  created_at: string;
+}
+
+export interface PostLikeRow {
+  id: string;
+  post_id: string;
+  user_id: string;
+  created_at: string;
+}
+
+export interface AgentPushConfigRow {
+  id: string;
+  user_id: string;
+  agent_id: string;
+  push_types: string[];
+  enabled: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AgentPushQueueRow {
+  id: string;
+  agent_id: string;
+  user_id: string;
+  push_type: "reminder" | "recommendation" | "daily_report" | "proactive_chat";
+  content: string;
+  scheduled_at: string | null;
+  sent_at: string | null;
+  status: "pending" | "sent" | "failed";
+  created_at: string;
+}
+
+export interface GroupTagRow {
+  id: string;
+  group_id: string;
+  tag: string;
+}
+
 export interface AgentMemoryRow {
   id: string;
   agent_id: string;

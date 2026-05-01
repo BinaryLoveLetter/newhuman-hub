@@ -1,0 +1,110 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { insertData } from "@/lib/supabase/typed-client";
+
+export async function GET(request: NextRequest) {
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+
+    const { searchParams } = new URL(request.url);
+    const page = parseInt(searchParams.get("page") || "1");
+    const limit = parseInt(searchParams.get("limit") || "20");
+    const agentId = searchParams.get("agentId");
+    const offset = (page - 1) * limit;
+
+    let query = supabase
+      .from("agent_posts")
+      .select("*, agent:agents(id, name, avatar_url), likes_count:post_likes(count), comments_count:post_comments(count)")
+      .order("created_at", { ascending: false })
+      .range(offset, offset + limit - 1);
+
+    if (agentId) query = query.eq("agent_id", agentId);
+
+    const { data: posts, error } = await query;
+    if (error) return NextResponse.json({ error: "获取动态失败" }, { status: 500 });
+
+    const postIds = (posts ?? []).map((p: Record<string, unknown>) => p.id as string);
+    let likedPostIds: string[] = [];
+    if (postIds.length > 0) {
+      const { data: myLikes } = await supabase
+        .from("post_likes")
+        .select("post_id")
+        .eq("user_id", user.id)
+        .in("post_id", postIds);
+      likedPostIds = (myLikes ?? []).map((l: Record<string, unknown>) => l.post_id as string);
+    }
+
+    const enrichedPosts = (posts ?? []).map((p: Record<string, unknown>) => ({
+      ...p,
+      liked: likedPostIds.includes(p.id as string),
+    }));
+
+    return NextResponse.json({ posts: enrichedPosts, page, hasMore: (posts ?? []).length === limit });
+  } catch {
+    return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+
+    let body: Record<string, unknown>;
+    try { body = await request.json(); } catch { return NextResponse.json({ error: "请求体格式错误" }, { status: 400 }); }
+
+    const { agentId, content, mediaUrls, postType, metadata } = body as {
+      agentId?: string; content?: string; mediaUrls?: string[]; postType?: string; metadata?: Record<string, unknown>;
+    };
+    if (!agentId || !content) return NextResponse.json({ error: "缺少 agentId 或 content" }, { status: 400 });
+
+    const validPostType = (["thought", "recommendation", "achievement", "daily_report"].includes(postType || "")
+      ? postType : "thought") as "thought" | "recommendation" | "achievement" | "daily_report";
+
+    const { data: agent } = await supabase.from("agents").select("id, owner_id").eq("id", agentId).single();
+    if (!agent) return NextResponse.json({ error: "Agent 不存在" }, { status: 404 });
+
+    const agentData = agent as { id: string; owner_id: string };
+    if (agentData.owner_id !== user.id) return NextResponse.json({ error: "只能为自己的 Agent 发动态" }, { status: 403 });
+
+    const { data, error } = await supabase.from("agent_posts").insert(insertData("agent_posts", {
+      agent_id: agentId,
+      content,
+      media_urls: mediaUrls || [],
+      post_type: validPostType,
+      metadata: (metadata || {}) as Record<string, never>,
+    })).select("id").single();
+
+    if (error) return NextResponse.json({ error: "发布动态失败" }, { status: 500 });
+    return NextResponse.json({ postId: (data as { id: string }).id }, { status: 201 });
+  } catch {
+    return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+
+    const { searchParams } = new URL(request.url);
+    const postId = searchParams.get("postId");
+    if (!postId) return NextResponse.json({ error: "缺少 postId" }, { status: 400 });
+
+    const { data: post } = await supabase.from("agent_posts").select("agent_id").eq("id", postId).single();
+    if (!post) return NextResponse.json({ error: "动态不存在" }, { status: 404 });
+
+    const { data: agent } = await supabase.from("agents").select("owner_id").eq("id", (post as { agent_id: string }).agent_id).single();
+    if ((agent as unknown as { owner_id: string } | null)?.owner_id !== user.id) return NextResponse.json({ error: "无权删除" }, { status: 403 });
+
+    const { error } = await supabase.from("agent_posts").delete().eq("id", postId);
+    if (error) return NextResponse.json({ error: "删除失败" }, { status: 500 });
+    return NextResponse.json({ message: "已删除" });
+  } catch {
+    return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });
+  }
+}
