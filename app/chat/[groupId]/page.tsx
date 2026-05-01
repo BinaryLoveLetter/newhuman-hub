@@ -57,6 +57,8 @@ export default function ChatPage() {
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [reactions, setReactions] = useState<Record<string, ReactionInfo[]>>({});
+  const [isDM, setIsDM] = useState(false);
+  const [dmOtherUser, setDmOtherUser] = useState<UserRow | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -78,8 +80,12 @@ export default function ChatPage() {
       const { data: userData } = await supabase.from("users").select("*").eq("id", user.id).single();
       setCurrentUser(userData);
 
-      const { data: groupData } = await supabase.from("groups").select("name").eq("id", groupId).single();
-      if (groupData) setGroupName((groupData as TablesRow<"groups">).name);
+      const { data: groupData } = await supabase.from("groups").select("name, group_type").eq("id", groupId).single();
+      if (groupData) {
+        const g = groupData as { name: string; group_type: string };
+        setGroupName(g.name);
+        setIsDM(g.group_type === "dm");
+      }
 
       const { data: msgs } = await supabase
         .from("messages")
@@ -88,14 +94,28 @@ export default function ChatPage() {
         .order("created_at", { ascending: true });
       setMessages((msgs ?? []) as unknown as MessageWithSender[]);
 
-      const { data: agents } = await supabase
-        .from("session_agents")
-        .select("*, agent:agents(*)")
-        .eq("group_id", groupId);
-      setGroupAgents(
-        ((agents ?? []) as unknown as (SessionAgentRow & { agent: AgentRow })[])
-          .map(sa => sa.agent).filter(Boolean)
-      );
+      if ((groupData as unknown as { group_type: string } | null)?.group_type === "dm") {
+        const { data: dmData } = await supabase
+          .from("direct_chats")
+          .select("user1_id, user2_id")
+          .eq("group_id", groupId)
+          .single();
+        if (dmData) {
+          const dm = dmData as { user1_id: string; user2_id: string };
+          const otherId = dm.user1_id === user.id ? dm.user2_id : dm.user1_id;
+          const { data: otherUser } = await supabase.from("users").select("*").eq("id", otherId).single();
+          setDmOtherUser(otherUser as unknown as UserRow);
+        }
+      } else {
+        const { data: agents } = await supabase
+          .from("session_agents")
+          .select("*, agent:agents(*)")
+          .eq("group_id", groupId);
+        setGroupAgents(
+          ((agents ?? []) as unknown as (SessionAgentRow & { agent: AgentRow })[])
+            .map(sa => sa.agent).filter(Boolean)
+        );
+      }
 
       await loadReactions(supabase, user.id);
 
@@ -363,39 +383,62 @@ export default function ChatPage() {
       <div className="flex flex-1 overflow-hidden">
         <aside className="hidden w-64 border-r bg-muted/30 md:block">
           <div className="p-4">
-            <h3 className="mb-3 text-sm font-semibold text-muted-foreground">群内智能体</h3>
-            {groupAgents.length === 0 ? (
-              <p className="text-xs text-muted-foreground">暂无智能体</p>
-            ) : (
-              <div className="space-y-2">
-                {groupAgents.map(agent => (
-                  <div key={agent.id} className="flex w-full items-center gap-2 rounded-md p-2 hover:bg-accent transition-colors group">
-                    <Avatar className="h-8 w-8 cursor-pointer" onClick={() => router.push(`/agents/${agent.id}`)}>
-                      <AvatarFallback className="bg-primary/10 text-primary text-xs"><Bot className="h-4 w-4" /></AvatarFallback>
+            {isDM ? (
+              <>
+                <h3 className="mb-3 text-sm font-semibold text-muted-foreground">私聊对象</h3>
+                {dmOtherUser ? (
+                  <div className="flex items-center gap-3 rounded-md p-2 bg-accent/50">
+                    <Avatar className="h-10 w-10">
+                      <AvatarFallback>{dmOtherUser.display_name[0]}</AvatarFallback>
                     </Avatar>
                     <div className="flex-1 min-w-0">
-                      <p className="truncate text-sm font-medium cursor-pointer hover:text-primary transition-colors" onClick={() => router.push(`/agents/${agent.id}`)}>{agent.name}</p>
-                      <Badge variant={agent.status === "online" ? "success" : agent.status === "busy" ? "warning" : "secondary"} className="text-[10px]">
-                        {agent.status === "online" ? "在线" : agent.status === "busy" ? "忙碌" : "离线"}
-                      </Badge>
+                      <p className="truncate text-sm font-medium">{dmOtherUser.display_name}</p>
+                      <p className="text-xs text-muted-foreground">@{dmOtherUser.username}</p>
                     </div>
-                    <button onClick={() => insertAgentMention(agent.id)} className="opacity-0 group-hover:opacity-100 transition-opacity text-xs text-muted-foreground hover:text-foreground shrink-0" title="@提及此 Agent">@</button>
                   </div>
-                ))}
-              </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">加载中...</p>
+                )}
+              </>
+            ) : (
+              <>
+                <h3 className="mb-3 text-sm font-semibold text-muted-foreground">群内智能体</h3>
+                {groupAgents.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">暂无智能体</p>
+                ) : (
+                  <div className="space-y-2">
+                    {groupAgents.map(agent => (
+                      <div key={agent.id} className="flex w-full items-center gap-2 rounded-md p-2 hover:bg-accent transition-colors group">
+                        <Avatar className="h-8 w-8 cursor-pointer" onClick={() => router.push(`/agents/${agent.id}`)}>
+                          <AvatarFallback className="bg-primary/10 text-primary text-xs"><Bot className="h-4 w-4" /></AvatarFallback>
+                        </Avatar>
+                        <div className="flex-1 min-w-0">
+                          <p className="truncate text-sm font-medium cursor-pointer hover:text-primary transition-colors" onClick={() => router.push(`/agents/${agent.id}`)}>{agent.name}</p>
+                          <Badge variant={agent.status === "online" ? "success" : agent.status === "busy" ? "warning" : "secondary"} className="text-[10px]">
+                            {agent.status === "online" ? "在线" : agent.status === "busy" ? "忙碌" : "离线"}
+                          </Badge>
+                        </div>
+                        <button onClick={() => insertAgentMention(agent.id)} className="opacity-0 group-hover:opacity-100 transition-opacity text-xs text-muted-foreground hover:text-foreground shrink-0" title="@提及此 Agent">@</button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <Button variant="outline" size="sm" className="mt-4 w-full gap-1" onClick={() => router.push(`/agents?groupId=${groupId}`)}>
+                  <Plus className="h-3 w-3" /> 添加 Agent
+                </Button>
+              </>
             )}
-            <Button variant="outline" size="sm" className="mt-4 w-full gap-1" onClick={() => router.push(`/agents?groupId=${groupId}`)}>
-              <Plus className="h-3 w-3" /> 添加 Agent
-            </Button>
           </div>
         </aside>
 
         <div className="flex flex-1 flex-col" onDrop={handleDrop} onDragOver={e => e.preventDefault()}>
           <div className="flex items-center gap-3 border-b px-4 py-3">
-            <Button variant="ghost" size="icon" onClick={() => router.push("/groups")}><ArrowLeft className="h-4 w-4" /></Button>
+            <Button variant="ghost" size="icon" onClick={() => router.push(isDM ? "/contacts" : "/groups")}><ArrowLeft className="h-4 w-4" /></Button>
             <div>
-              <h2 className="font-semibold">{groupName || "群聊"}</h2>
-              <p className="text-xs text-muted-foreground">{groupAgents.length} 个智能体 · 点击侧边栏智能体可 @提及</p>
+              <h2 className="font-semibold">{isDM ? (dmOtherUser?.display_name ?? "私聊") : (groupName || "群聊")}</h2>
+              <p className="text-xs text-muted-foreground">
+                {isDM ? `@${dmOtherUser?.username ?? ""}` : `${groupAgents.length} 个智能体 · 点击侧边栏智能体可 @提及`}
+              </p>
             </div>
           </div>
 

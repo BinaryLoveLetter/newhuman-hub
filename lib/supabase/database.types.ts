@@ -18,10 +18,13 @@ type TransactionStatus = "pending" | "escrow" | "released" | "refunded" | "dispu
 type PermissionScope = "global" | "group" | "task";
 type ReviewStatus = "none" | "pending" | "approved" | "rejected";
 type UserRole = "admin" | "user";
-export type NotificationType = "task" | "economy" | "store" | "system";
+export type NotificationType = "task" | "economy" | "store" | "system" | "social";
 type MemoryType = "short_term" | "long_term";
 type KnowledgeSourceType = "text" | "file" | "url";
 type KnowledgeStatus = "processing" | "ready" | "error";
+type FriendshipStatus = "pending" | "accepted" | "blocked";
+type GroupType = "group" | "dm";
+type PresenceStatus = "online" | "away" | "offline" | "busy";
 
 export type TablesInsert<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Insert"];
 export type TablesUpdate<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Update"];
@@ -70,6 +73,7 @@ export interface Database {
           description: string;
           avatar_url: string | null;
           is_public: boolean;
+          group_type: GroupType;
           created_by: string | null;
           created_at: string;
           updated_at: string;
@@ -80,6 +84,7 @@ export interface Database {
           description?: string;
           avatar_url?: string | null;
           is_public?: boolean;
+          group_type?: GroupType;
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -90,6 +95,7 @@ export interface Database {
           description?: string;
           avatar_url?: string | null;
           is_public?: boolean;
+          group_type?: GroupType;
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -897,6 +903,111 @@ export interface Database {
         Relationships: [
           { constraint_name: "message_quotes_message_id_fkey"; referenced_relation: "messages"; referenced_columns: ["id"] },
           { constraint_name: "message_quotes_quoted_message_id_fkey"; referenced_relation: "messages"; referenced_columns: ["id"] }
+        ];
+      };
+      friendships: {
+        Row: {
+          id: string;
+          requester_id: string;
+          addressee_id: string;
+          status: FriendshipStatus;
+          message: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          requester_id: string;
+          addressee_id: string;
+          status?: FriendshipStatus;
+          message?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          requester_id?: string;
+          addressee_id?: string;
+          status?: FriendshipStatus;
+          message?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { constraint_name: "friendships_requester_id_fkey"; referenced_relation: "users"; referenced_columns: ["id"] },
+          { constraint_name: "friendships_addressee_id_fkey"; referenced_relation: "users"; referenced_columns: ["id"] }
+        ];
+      };
+      direct_chats: {
+        Row: {
+          id: string;
+          group_id: string;
+          user1_id: string;
+          user2_id: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          group_id: string;
+          user1_id: string;
+          user2_id: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          group_id?: string;
+          user1_id?: string;
+          user2_id?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          { constraint_name: "direct_chats_group_id_fkey"; referenced_relation: "groups"; referenced_columns: ["id"] },
+          { constraint_name: "direct_chats_user1_id_fkey"; referenced_relation: "users"; referenced_columns: ["id"] },
+          { constraint_name: "direct_chats_user2_id_fkey"; referenced_relation: "users"; referenced_columns: ["id"] }
+        ];
+      };
+      message_reads: {
+        Row: {
+          id: string;
+          message_id: string;
+          user_id: string;
+          read_at: string;
+        };
+        Insert: {
+          id?: string;
+          message_id: string;
+          user_id: string;
+          read_at?: string;
+        };
+        Update: {
+          id?: string;
+          message_id?: string;
+          user_id?: string;
+          read_at?: string;
+        };
+        Relationships: [
+          { constraint_name: "message_reads_message_id_fkey"; referenced_relation: "messages"; referenced_columns: ["id"] },
+          { constraint_name: "message_reads_user_id_fkey"; referenced_relation: "users"; referenced_columns: ["id"] }
+        ];
+      };
+      user_presence: {
+        Row: {
+          user_id: string;
+          status: PresenceStatus;
+          last_seen: string;
+        };
+        Insert: {
+          user_id: string;
+          status?: PresenceStatus;
+          last_seen?: string;
+        };
+        Update: {
+          user_id?: string;
+          status?: PresenceStatus;
+          last_seen?: string;
+        };
+        Relationships: [
+          { constraint_name: "user_presence_user_id_fkey"; referenced_relation: "users"; referenced_columns: ["id"] }
         ];
       };
     };

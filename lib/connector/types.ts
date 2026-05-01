@@ -329,7 +329,7 @@ export interface AgentQuotaRow {
 export interface NotificationRow {
   id: string;
   user_id: string;
-  type: "task" | "economy" | "store" | "system";
+  type: "task" | "economy" | "store" | "system" | "social";
   title: string;
   body: string;
   link: string | null;
@@ -337,6 +337,37 @@ export interface NotificationRow {
   related_id: string | null;
   related_type: string | null;
   created_at: string;
+}
+
+export interface FriendshipRow {
+  id: string;
+  requester_id: string;
+  addressee_id: string;
+  status: "pending" | "accepted" | "blocked";
+  message: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DirectChatRow {
+  id: string;
+  group_id: string;
+  user1_id: string;
+  user2_id: string;
+  created_at: string;
+}
+
+export interface MessageReadRow {
+  id: string;
+  message_id: string;
+  user_id: string;
+  read_at: string;
+}
+
+export interface UserPresenceRow {
+  user_id: string;
+  status: "online" | "away" | "offline" | "busy";
+  last_seen: string;
 }
 
 export interface AgentMemoryRow {

@@ -1,7 +1,8 @@
 const fs = require('fs');
 const https = require('https');
 
-const sql = fs.readFileSync('supabase/migrations/014_chat_multimodal.sql', 'utf8');
+const file = process.argv[2] || '014_chat_multimodal.sql';
+const sql = fs.readFileSync(`supabase/migrations/${file}`, 'utf8');
 const body = JSON.stringify({ query: sql });
 
 const options = {
