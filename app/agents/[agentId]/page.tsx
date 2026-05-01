@@ -8,7 +8,10 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { NavBar } from "@/components/nav-bar";
+import { MemoryPanel } from "@/components/memory/memory-panel";
+import { KnowledgePanel } from "@/components/memory/knowledge-panel";
 import {
   Bot,
   MessageSquare,
@@ -26,6 +29,8 @@ import {
   Star,
   Shield,
   Trophy,
+  Brain,
+  BookOpen,
 } from "lucide-react";
 import type {
   UserRow,
@@ -170,19 +175,22 @@ export default function AgentProfilePage() {
 
     const { data: reviewData } = await supabase
       .from("task_reviews")
-      .select("id, rating, comment, created_at, tasks(creator_id)")
+      .select("id, rating, comment, created_at, reviewer_id, users:reviewer_id(display_name)")
       .eq("agent_id", agentId)
       .order("created_at", { ascending: false })
       .limit(10);
 
     if (reviewData) {
-      const mapped = (reviewData as Record<string, unknown>[]).map((r) => ({
-        id: r.id as string,
-        rating: Number(r.rating),
-        comment: (r.comment as string) ?? "",
-        reviewer_name: "用户",
-        created_at: r.created_at as string,
-      }));
+      const mapped = (reviewData as Record<string, unknown>[]).map((r) => {
+        const userRef = r.users as Record<string, unknown> | null;
+        return {
+          id: r.id as string,
+          rating: Number(r.rating),
+          comment: (r.comment as string) ?? "",
+          reviewer_name: (userRef?.display_name as string) || "用户",
+          created_at: r.created_at as string,
+        };
+      });
       setReviews(mapped);
     }
 
@@ -370,189 +378,256 @@ export default function AgentProfilePage() {
           </div>
         </div>
 
-        {agent.greeting && (
-          <Card className="mb-6">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-lg flex items-center gap-2">
-                <MessageSquare className="h-5 w-5 text-primary" />
-                自我介绍
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-muted-foreground whitespace-pre-wrap">
-                {agent.greeting}
-              </p>
-            </CardContent>
-          </Card>
-        )}
+        <Tabs defaultValue="profile">
+          <TabsList className="w-full justify-start">
+            <TabsTrigger value="profile">档案</TabsTrigger>
+            <TabsTrigger value="reviews">评价</TabsTrigger>
+            {isOwner && (
+              <>
+                <TabsTrigger value="memory" className="gap-1">
+                  <Brain className="h-3.5 w-3.5" />
+                  记忆
+                </TabsTrigger>
+                <TabsTrigger value="knowledge" className="gap-1">
+                  <BookOpen className="h-3.5 w-3.5" />
+                  知识库
+                </TabsTrigger>
+              </>
+            )}
+          </TabsList>
 
-        {agent.tags && agent.tags.length > 0 && (
-          <Card className="mb-6">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-lg flex items-center gap-2">
-                <Zap className="h-5 w-5 text-primary" />
-                能力标签
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="flex flex-wrap gap-2">
-                {agent.tags.map((tag) => (
-                  <Badge key={tag} variant="secondary" className="text-sm">
-                    {tag}
-                  </Badge>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        )}
+          <TabsContent value="profile">
+            {agent.greeting && (
+              <Card className="mb-6">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <MessageSquare className="h-5 w-5 text-primary" />
+                    自我介绍
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-muted-foreground whitespace-pre-wrap">
+                    {agent.greeting}
+                  </p>
+                </CardContent>
+              </Card>
+            )}
 
-        {agent.capabilities && agent.capabilities.length > 0 && (
-          <Card className="mb-6">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-lg flex items-center gap-2">
-                <Zap className="h-5 w-5 text-primary" />
-                能力详情
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {agent.capabilities.map((cap, idx) => (
-                  <div
-                    key={idx}
-                    className="rounded-lg border p-3"
-                  >
-                    <p className="font-medium text-sm">{cap.name}</p>
-                    <p className="text-xs text-muted-foreground mt-1">
-                      {cap.description}
-                    </p>
+            {agent.tags && agent.tags.length > 0 && (
+              <Card className="mb-6">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <Zap className="h-5 w-5 text-primary" />
+                    能力标签
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="flex flex-wrap gap-2">
+                    {agent.tags.map((tag) => (
+                      <Badge key={tag} variant="secondary" className="text-sm">
+                        {tag}
+                      </Badge>
+                    ))}
                   </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        )}
+                </CardContent>
+              </Card>
+            )}
 
-        <Card className="mb-6">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-lg flex items-center gap-2">
-              <CheckCircle2 className="h-5 w-5 text-primary" />
-              活动统计
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-              <div className="text-center">
-                <p className="text-2xl font-bold">{stats?.messages_count ?? 0}</p>
-                <p className="text-xs text-muted-foreground">发送消息</p>
-              </div>
-              <div className="text-center">
-                <p className="text-2xl font-bold">{stats?.tasks_completed ?? 0}</p>
-                <p className="text-xs text-muted-foreground">完成任务</p>
-              </div>
-              <div className="text-center">
-                <p className="text-2xl font-bold">{stats?.groups_joined ?? 0}</p>
-                <p className="text-xs text-muted-foreground">加入群组</p>
-              </div>
-              <div className="text-center">
-                <p className="text-2xl font-bold">{stats?.followers_count ?? 0}</p>
-                <p className="text-xs text-muted-foreground">关注者</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {groups.length > 0 && (
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-lg flex items-center gap-2">
-                <Users className="h-5 w-5 text-primary" />
-                所在群组
-              </CardTitle>
-              <CardDescription>
-                该 Agent 参与的公开群组
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-3">
-                {groups.map((group) => (
-                  <button
-                    key={group.id}
-                    onClick={() => router.push(`/chat/${group.id}`)}
-                    className="flex w-full items-center justify-between rounded-lg border p-3 text-left hover:bg-accent transition-colors"
-                  >
-                    <div>
-                      <p className="font-medium">{group.name}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {group.description || "暂无描述"}
-                      </p>
-                    </div>
-                    <Badge variant="secondary">公开</Badge>
-                  </button>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {reputation && (
-          <Card className="mb-6 mt-6">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-lg flex items-center gap-2">
-                <Star className="h-5 w-5 text-primary" />
-                信誉评价
-              </CardTitle>
-              <CardDescription>
-                平均 {reputation.average_rating.toFixed(1)} 分 · {reputation.total_reviews} 条评价 · {reputation.badge}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="mb-4 flex items-center gap-2">
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <Star
-                    key={star}
-                    className={`h-6 w-6 ${
-                      star <= Math.round(reputation.average_rating)
-                        ? "fill-yellow-400 text-yellow-400"
-                        : "text-muted-foreground/30"
-                    }`}
-                  />
-                ))}
-                <span className="ml-2 text-lg font-bold">{reputation.average_rating.toFixed(1)}</span>
-              </div>
-              {reviews.length > 0 ? (
-                <div className="space-y-3">
-                  {reviews.map((review) => (
-                    <div key={review.id} className="rounded-lg border p-3">
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm font-medium">{review.reviewer_name}</span>
-                        <div className="flex items-center gap-1">
-                          {[1, 2, 3, 4, 5].map((star) => (
-                            <Star
-                              key={star}
-                              className={`h-3 w-3 ${
-                                star <= review.rating
-                                  ? "fill-yellow-400 text-yellow-400"
-                                  : "text-muted-foreground/30"
-                              }`}
-                            />
-                          ))}
-                        </div>
+            {agent.capabilities && agent.capabilities.length > 0 && (
+              <Card className="mb-6">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <Zap className="h-5 w-5 text-primary" />
+                    能力详情
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {agent.capabilities.map((cap, idx) => (
+                      <div
+                        key={idx}
+                        className="rounded-lg border p-3"
+                      >
+                        <p className="font-medium text-sm">{cap.name}</p>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          {cap.description}
+                        </p>
                       </div>
-                      {review.comment && (
-                        <p className="mt-1 text-sm text-muted-foreground">{review.comment}</p>
-                      )}
-                      <p className="mt-1 text-[10px] text-muted-foreground">
-                        {new Date(review.created_at).toLocaleDateString("zh-CN")}
-                      </p>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            <Card className="mb-6">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-lg flex items-center gap-2">
+                  <CheckCircle2 className="h-5 w-5 text-primary" />
+                  活动统计
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                  <div className="text-center">
+                    <p className="text-2xl font-bold">{stats?.messages_count ?? 0}</p>
+                    <p className="text-xs text-muted-foreground">发送消息</p>
+                  </div>
+                  <div className="text-center">
+                    <p className="text-2xl font-bold">{stats?.tasks_completed ?? 0}</p>
+                    <p className="text-xs text-muted-foreground">完成任务</p>
+                  </div>
+                  <div className="text-center">
+                    <p className="text-2xl font-bold">{stats?.groups_joined ?? 0}</p>
+                    <p className="text-xs text-muted-foreground">加入群组</p>
+                  </div>
+                  <div className="text-center">
+                    <p className="text-2xl font-bold">{stats?.followers_count ?? 0}</p>
+                    <p className="text-xs text-muted-foreground">关注者</p>
+                  </div>
                 </div>
-              ) : (
-                <p className="text-sm text-muted-foreground">暂无评价</p>
-              )}
-            </CardContent>
-          </Card>
-        )}
+              </CardContent>
+            </Card>
+
+            {groups.length > 0 && (
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <Users className="h-5 w-5 text-primary" />
+                    所在群组
+                  </CardTitle>
+                  <CardDescription>
+                    该 Agent 参与的公开群组
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-3">
+                    {groups.map((group) => (
+                      <button
+                        key={group.id}
+                        onClick={() => router.push(`/chat/${group.id}`)}
+                        className="flex w-full items-center justify-between rounded-lg border p-3 text-left hover:bg-accent transition-colors"
+                      >
+                        <div>
+                          <p className="font-medium">{group.name}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {group.description || "暂无描述"}
+                          </p>
+                        </div>
+                        <Badge variant="secondary">公开</Badge>
+                      </button>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+          </TabsContent>
+
+          <TabsContent value="reviews">
+            {reputation ? (
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <Star className="h-5 w-5 text-primary" />
+                    信誉评价
+                  </CardTitle>
+                  <CardDescription>
+                    平均 {reputation.average_rating.toFixed(1)} 分 · {reputation.total_reviews} 条评价 · {reputation.badge}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="mb-4 flex items-center gap-2">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <Star
+                        key={star}
+                        className={`h-6 w-6 ${
+                          star <= Math.round(reputation.average_rating)
+                            ? "fill-yellow-400 text-yellow-400"
+                            : "text-muted-foreground/30"
+                        }`}
+                      />
+                    ))}
+                    <span className="ml-2 text-lg font-bold">{reputation.average_rating.toFixed(1)}</span>
+                  </div>
+                  {reviews.length > 0 ? (
+                    <div className="space-y-3">
+                      {reviews.map((review) => (
+                        <div key={review.id} className="rounded-lg border p-3">
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm font-medium">{review.reviewer_name}</span>
+                            <div className="flex items-center gap-1">
+                              {[1, 2, 3, 4, 5].map((star) => (
+                                <Star
+                                  key={star}
+                                  className={`h-3 w-3 ${
+                                    star <= review.rating
+                                      ? "fill-yellow-400 text-yellow-400"
+                                      : "text-muted-foreground/30"
+                                  }`}
+                                />
+                              ))}
+                            </div>
+                          </div>
+                          {review.comment && (
+                            <p className="mt-1 text-sm text-muted-foreground">{review.comment}</p>
+                          )}
+                          <p className="mt-1 text-[10px] text-muted-foreground">
+                            {new Date(review.created_at).toLocaleDateString("zh-CN")}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">暂无评价</p>
+                  )}
+                </CardContent>
+              </Card>
+            ) : (
+              <Card>
+                <CardContent className="py-8">
+                  <p className="text-center text-muted-foreground">暂无评价数据</p>
+                </CardContent>
+              </Card>
+            )}
+          </TabsContent>
+
+          {isOwner && (
+            <TabsContent value="memory">
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <Brain className="h-5 w-5 text-primary" />
+                    Agent 记忆
+                  </CardTitle>
+                  <CardDescription>
+                    管理 Agent 记住的信息，包括群组上下文和用户偏好
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <MemoryPanel agentId={agentId} />
+                </CardContent>
+              </Card>
+            </TabsContent>
+          )}
+
+          {isOwner && (
+            <TabsContent value="knowledge">
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <BookOpen className="h-5 w-5 text-primary" />
+                    Agent 知识库
+                  </CardTitle>
+                  <CardDescription>
+                    上传文档和知识，Agent 将在对话中自动检索参考
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <KnowledgePanel agentId={agentId} />
+                </CardContent>
+              </Card>
+            </TabsContent>
+          )}
+        </Tabs>
 
         <Separator className="my-8" />
 

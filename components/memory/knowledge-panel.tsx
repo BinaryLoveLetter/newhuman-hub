@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
-import { Trash2, FileText, Link, Type, Plus, Loader2, CheckCircle, AlertCircle, Clock } from "lucide-react";
+import { useState, useEffect, useCallback, useRef } from "react";
+import { Trash2, FileText, Link, Type, Plus, Loader2, CheckCircle, AlertCircle, Clock, Upload } from "lucide-react";
 
 interface Knowledge {
   id: string;
@@ -24,9 +24,11 @@ export function KnowledgePanel({ agentId }: KnowledgePanelProps) {
   const [showAdd, setShowAdd] = useState(false);
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
-  const [sourceType, setSourceType] = useState<"text" | "url">("text");
+  const [sourceType, setSourceType] = useState<"text" | "url" | "file">("text");
   const [sourceUrl, setSourceUrl] = useState("");
   const [loading, setLoading] = useState(false);
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const fetchKnowledge = useCallback(async () => {
     const res = await fetch(`/api/knowledge?agentId=${agentId}`);
@@ -39,6 +41,9 @@ export function KnowledgePanel({ agentId }: KnowledgePanelProps) {
   useEffect(() => { fetchKnowledge(); }, [fetchKnowledge]);
 
   const addKnowledge = async () => {
+    if (sourceType === "file") {
+      return addFileKnowledge();
+    }
     if (!title.trim() || !content.trim()) return;
     setLoading(true);
     try {
@@ -54,15 +59,49 @@ export function KnowledgePanel({ agentId }: KnowledgePanelProps) {
         }),
       });
       if (res.ok) {
-        setTitle("");
-        setContent("");
-        setSourceUrl("");
-        setShowAdd(false);
+        resetForm();
         fetchKnowledge();
+      } else {
+        const data = await res.json();
+        alert(data.error || "添加失败");
       }
     } finally {
       setLoading(false);
     }
+  };
+
+  const addFileKnowledge = async () => {
+    if (!uploadFile) return;
+    setLoading(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", uploadFile);
+      formData.append("agentId", agentId);
+      if (title.trim()) formData.append("title", title);
+
+      const res = await fetch("/api/knowledge/upload", {
+        method: "POST",
+        body: formData,
+      });
+      if (res.ok) {
+        resetForm();
+        fetchKnowledge();
+      } else {
+        const data = await res.json();
+        alert(data.error || "上传失败");
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const resetForm = () => {
+    setTitle("");
+    setContent("");
+    setSourceUrl("");
+    setUploadFile(null);
+    setShowAdd(false);
+    if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   const deleteKnowledge = async (id: string) => {
@@ -105,7 +144,7 @@ export function KnowledgePanel({ agentId }: KnowledgePanelProps) {
           <input
             value={title}
             onChange={e => setTitle(e.target.value)}
-            placeholder="知识标题"
+            placeholder={sourceType === "file" ? "标题（可选，默认用文件名）" : "知识标题"}
             className="w-full border rounded px-3 py-2 text-sm"
           />
           <div className="flex gap-2">
@@ -121,7 +160,34 @@ export function KnowledgePanel({ agentId }: KnowledgePanelProps) {
             >
               URL
             </button>
+            <button
+              onClick={() => setSourceType("file")}
+              className={`px-3 py-1 rounded text-sm flex items-center gap-1 ${sourceType === "file" ? "bg-blue-600 text-white" : "bg-gray-100 text-gray-700"}`}
+            >
+              <Upload className="w-3 h-3" /> 文件
+            </button>
           </div>
+
+          {sourceType === "file" && (
+            <div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".txt,.md,.csv,.json,.pdf"
+                onChange={e => setUploadFile(e.target.files?.[0] || null)}
+                className="w-full border rounded px-3 py-2 text-sm file:mr-3 file:py-1 file:px-3 file:rounded file:border-0 file:text-sm file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+              />
+              {uploadFile && (
+                <p className="text-xs text-gray-500 mt-1">
+                  已选择：{uploadFile.name} ({(uploadFile.size / 1024).toFixed(1)} KB)
+                </p>
+              )}
+              <p className="text-xs text-gray-400 mt-1">
+                支持 .txt .md .csv .json .pdf，最大 5MB
+              </p>
+            </div>
+          )}
+
           {sourceType === "url" && (
             <input
               value={sourceUrl}
@@ -130,21 +196,25 @@ export function KnowledgePanel({ agentId }: KnowledgePanelProps) {
               className="w-full border rounded px-3 py-2 text-sm"
             />
           )}
-          <textarea
-            value={content}
-            onChange={e => setContent(e.target.value)}
-            placeholder="粘贴知识内容..."
-            className="w-full border rounded p-2 text-sm resize-none h-40"
-          />
+
+          {sourceType !== "file" && (
+            <textarea
+              value={content}
+              onChange={e => setContent(e.target.value)}
+              placeholder="粘贴知识内容..."
+              className="w-full border rounded p-2 text-sm resize-none h-40"
+            />
+          )}
+
           <div className="flex justify-end gap-2">
-            <button onClick={() => setShowAdd(false)} className="px-3 py-1 text-sm text-gray-600">取消</button>
+            <button onClick={resetForm} className="px-3 py-1 text-sm text-gray-600">取消</button>
             <button
               onClick={addKnowledge}
-              disabled={loading}
+              disabled={loading || (sourceType === "file" ? !uploadFile : !title.trim() || !content.trim())}
               className="px-3 py-1 bg-blue-600 text-white rounded text-sm hover:bg-blue-700 disabled:opacity-50 flex items-center gap-1"
             >
               {loading && <Loader2 className="w-3 h-3 animate-spin" />}
-              保存
+              {sourceType === "file" ? "上传" : "保存"}
             </button>
           </div>
         </div>
