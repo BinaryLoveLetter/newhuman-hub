@@ -1,32 +1,34 @@
-const https = require("https");
+const sql = require('fs').readFileSync('supabase/migrations/013_agent_memory.sql', 'utf8');
+const ref = 'vqihkqlyugkwwsokzbpk';
+const token = process.env.SUPABASE_ACCESS_TOKEN;
 
-const sql = [
-  "ALTER TABLE public.transactions ADD COLUMN IF NOT EXISTS stripe_payment_intent_id TEXT;",
-  "CREATE INDEX IF NOT EXISTS idx_transactions_stripe_payment_intent_id ON public.transactions(stripe_payment_intent_id) WHERE stripe_payment_intent_id IS NOT NULL;",
-].join("\n");
+if (!token) {
+  console.error('请设置环境变量 SUPABASE_ACCESS_TOKEN');
+  console.error('获取方式：Supabase Dashboard → Account → Access Tokens → Generate New Token');
+  console.error('使用方式：$env:SUPABASE_ACCESS_TOKEN="你的token"; node scripts/push-migration.js');
+  process.exit(1);
+}
 
-const data = JSON.stringify({ query: sql });
-
-const options = {
-  hostname: "api.supabase.com",
-  path: "/v1/projects/vqihkqlyugkwwsokzbpk/database/query",
-  method: "POST",
+fetch('https://api.supabase.com/v1/projects/' + ref + '/database/query', {
+  method: 'POST',
   headers: {
-    Authorization: "Bearer sbp_260e4ba71da538b24fef79910eb671f191dcebe0",
-    "Content-Type": "application/json",
-    "Content-Length": Buffer.byteLength(data),
+    'Authorization': 'Bearer ' + token,
+    'Content-Type': 'application/json',
   },
-};
-
-const req = https.request(options, (res) => {
-  let body = "";
-  res.on("data", (d) => (body += d));
-  res.on("end", () => {
-    console.log("Status:", res.statusCode);
-    console.log("Response:", body);
-  });
+  body: JSON.stringify({ query: sql }),
+})
+.then(async r => {
+  const data = await r.json();
+  if (r.ok) {
+    console.log('迁移推送成功！');
+    console.log(JSON.stringify(data, null, 2));
+  } else {
+    console.error('迁移推送失败：');
+    console.error(JSON.stringify(data, null, 2));
+    process.exit(1);
+  }
+})
+.catch(e => {
+  console.error('请求失败：', e);
+  process.exit(1);
 });
-
-req.on("error", (e) => console.error("Error:", e.message));
-req.write(data);
-req.end();
