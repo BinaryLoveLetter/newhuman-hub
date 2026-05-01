@@ -51,13 +51,19 @@
 - 更新遗留事项（如有新增）
 - 更新上线准备清单（如有新增待办）
 
+### 第 5 步：Git 提交
+
+- `git add -A` + `git commit` 提交所有变更
+- commit message 格式：`feat: Phase X — 简要描述`
+- 确保代码和文档一起提交，不留未提交的工作区变更
+
 ### 执行顺序
 
 ```
-阶段完成 → dev-log.md → progress.md → 检查数据库同步 → project-state.md
+阶段完成 → dev-log.md → progress.md → 检查数据库同步 → project-state.md → git commit
 ```
 
-**这 4 步是强制的，每完成一个阶段都必须执行，不能跳过。**
+**这 5 步是强制的，每完成一个阶段都必须执行，不能跳过。**
 
 ## 自动记录用户待办
 
