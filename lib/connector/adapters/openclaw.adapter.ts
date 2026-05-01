@@ -42,6 +42,7 @@ interface WsMessage {
     group_id?: string;
     sender_id?: string;
     sender_name?: string;
+    memory_context?: string;
   };
   task_id?: string;
   task_description?: string;
@@ -193,6 +194,7 @@ export class OpenClawAdapter implements IAgentAdapter {
         group_id: message.groupId,
         sender_id: message.senderId,
         sender_name: message.senderName,
+        memory_context: (message.metadata?.memoryContext as string) || undefined,
       },
     };
 

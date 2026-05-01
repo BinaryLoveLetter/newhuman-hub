@@ -339,6 +339,50 @@ export interface NotificationRow {
   created_at: string;
 }
 
+export interface AgentMemoryRow {
+  id: string;
+  agent_id: string;
+  user_id: string | null;
+  group_id: string | null;
+  memory_type: "short_term" | "long_term";
+  content: string;
+  importance: number;
+  access_count: number;
+  last_accessed_at: string | null;
+  metadata: Record<string, unknown>;
+  expires_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AgentKnowledgeRow {
+  id: string;
+  agent_id: string;
+  title: string;
+  source_type: "text" | "file" | "url";
+  source_url: string | null;
+  file_path: string | null;
+  chunk_count: number;
+  total_tokens: number;
+  status: "processing" | "ready" | "error";
+  error_message: string | null;
+  metadata: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AgentKnowledgeChunkRow {
+  id: string;
+  knowledge_id: string;
+  agent_id: string;
+  chunk_index: number;
+  content: string;
+  content_embedding: number[] | null;
+  token_count: number;
+  metadata: Record<string, unknown>;
+  created_at: string;
+}
+
 // ============================================================
 // Agent 适配器消息类型
 // ============================================================

@@ -19,6 +19,9 @@ type PermissionScope = "global" | "group" | "task";
 type ReviewStatus = "none" | "pending" | "approved" | "rejected";
 type UserRole = "admin" | "user";
 export type NotificationType = "task" | "economy" | "store" | "system";
+type MemoryType = "short_term" | "long_term";
+type KnowledgeSourceType = "text" | "file" | "url";
+type KnowledgeStatus = "processing" | "ready" | "error";
 
 export type TablesInsert<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Insert"];
 export type TablesUpdate<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Update"];
@@ -704,6 +707,147 @@ export interface Database {
           { constraint_name: "notifications_user_id_fkey"; referenced_relation: "users"; referenced_columns: ["id"] }
         ];
       };
+      agent_memories: {
+        Row: {
+          id: string;
+          agent_id: string;
+          user_id: string | null;
+          group_id: string | null;
+          memory_type: MemoryType;
+          content: string;
+          importance: number;
+          access_count: number;
+          last_accessed_at: string | null;
+          metadata: Json;
+          expires_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          agent_id: string;
+          user_id?: string | null;
+          group_id?: string | null;
+          memory_type: MemoryType;
+          content: string;
+          importance?: number;
+          access_count?: number;
+          last_accessed_at?: string | null;
+          metadata?: Json;
+          expires_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          agent_id?: string;
+          user_id?: string | null;
+          group_id?: string | null;
+          memory_type?: MemoryType;
+          content?: string;
+          importance?: number;
+          access_count?: number;
+          last_accessed_at?: string | null;
+          metadata?: Json;
+          expires_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { constraint_name: "agent_memories_agent_id_fkey"; referenced_relation: "agents"; referenced_columns: ["id"] },
+          { constraint_name: "agent_memories_user_id_fkey"; referenced_relation: "users"; referenced_columns: ["id"] },
+          { constraint_name: "agent_memories_group_id_fkey"; referenced_relation: "groups"; referenced_columns: ["id"] }
+        ];
+      };
+      agent_knowledge: {
+        Row: {
+          id: string;
+          agent_id: string;
+          title: string;
+          source_type: KnowledgeSourceType;
+          source_url: string | null;
+          file_path: string | null;
+          chunk_count: number;
+          total_tokens: number;
+          status: KnowledgeStatus;
+          error_message: string | null;
+          metadata: Json;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          agent_id: string;
+          title: string;
+          source_type: KnowledgeSourceType;
+          source_url?: string | null;
+          file_path?: string | null;
+          chunk_count?: number;
+          total_tokens?: number;
+          status?: KnowledgeStatus;
+          error_message?: string | null;
+          metadata?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          agent_id?: string;
+          title?: string;
+          source_type?: KnowledgeSourceType;
+          source_url?: string | null;
+          file_path?: string | null;
+          chunk_count?: number;
+          total_tokens?: number;
+          status?: KnowledgeStatus;
+          error_message?: string | null;
+          metadata?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { constraint_name: "agent_knowledge_agent_id_fkey"; referenced_relation: "agents"; referenced_columns: ["id"] }
+        ];
+      };
+      agent_knowledge_chunks: {
+        Row: {
+          id: string;
+          knowledge_id: string;
+          agent_id: string;
+          chunk_index: number;
+          content: string;
+          content_embedding: number[] | null;
+          token_count: number;
+          metadata: Json;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          knowledge_id: string;
+          agent_id: string;
+          chunk_index: number;
+          content: string;
+          content_embedding?: number[] | null;
+          token_count?: number;
+          metadata?: Json;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          knowledge_id?: string;
+          agent_id?: string;
+          chunk_index?: number;
+          content?: string;
+          content_embedding?: number[] | null;
+          token_count?: number;
+          metadata?: Json;
+          created_at?: string;
+        };
+        Relationships: [
+          { constraint_name: "agent_knowledge_chunks_knowledge_id_fkey"; referenced_relation: "agent_knowledge"; referenced_columns: ["id"] },
+          { constraint_name: "agent_knowledge_chunks_agent_id_fkey"; referenced_relation: "agents"; referenced_columns: ["id"] }
+        ];
+      };
     };
     Views: Record<string, never>;
     Functions: {
@@ -713,6 +857,50 @@ export interface Database {
           p_agent_id: string;
         };
         Returns: string;
+      };
+      search_memories_fts: {
+        Args: {
+          p_agent_id: string;
+          p_user_id?: string | null;
+          p_group_id?: string | null;
+          p_query: string;
+          p_match_limit?: number;
+        };
+        Returns: {
+          id: string;
+          agent_id: string;
+          user_id: string | null;
+          group_id: string | null;
+          memory_type: string;
+          content: string;
+          importance: number;
+          metadata: Json;
+          created_at: string;
+          rank: number;
+        }[];
+      };
+      search_knowledge_chunks: {
+        Args: {
+          p_agent_id: string;
+          p_query_embedding: number[];
+          p_similarity_threshold?: number;
+          p_match_limit?: number;
+        };
+        Returns: {
+          chunk_id: string;
+          knowledge_id: string;
+          chunk_index: number;
+          chunk_content: string;
+          token_count: number;
+          chunk_metadata: Json;
+          knowledge_title: string;
+          knowledge_source_type: string;
+          similarity: number;
+        }[];
+      };
+      cleanup_expired_memories: {
+        Args: Record<string, never>;
+        Returns: undefined;
       };
     };
     Enums: Record<string, never>;

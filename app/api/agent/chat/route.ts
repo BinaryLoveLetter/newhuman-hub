@@ -2,6 +2,7 @@
 // Agent 聊天 API —— 消息路由与 Agent 回复
 // 利用 AgentRegistry 单例管理 WebSocket 持久连接
 // 避免每次请求都创建/销毁适配器
+// 集成记忆系统：检索上下文 + 存储对话摘要
 // ============================================================
 
 import { decrypt } from "@/lib/crypto/encrypt";
@@ -13,6 +14,10 @@ import { OpenAIAdapter } from "@/lib/connector/adapters/openai.adapter";
 import { promptGuard } from "@/lib/security/prompt-guard";
 import { permissionManager, PERMISSIONS } from "@/lib/security/permission";
 import { quotaManager } from "@/lib/security/quota";
+import { memoryContextBuilder } from "@/lib/memory/context-builder";
+import { memoryManager } from "@/lib/memory/memory-manager";
+import { scoreMessageRelevance } from "@/lib/memory/relevance-scorer";
+import { detectRememberCommand, extractUserPreferences } from "@/lib/memory/preference-extractor";
 import type { AgentRow, SessionAgentRow } from "@/lib/connector/types";
 import type { TablesInsert, Json } from "@/lib/supabase/database.types";
 import { insertData } from "@/lib/supabase/typed-client";
@@ -67,6 +72,46 @@ export async function POST(request: NextRequest) {
       )
     : (sessionAgents as (SessionAgentRow & { agent: AgentRow })[]);
 
+  const currentUserId = senderId ?? user.id;
+  const currentSenderName = senderName ?? "用户";
+
+  // 记忆指令检测："记住：xxx"
+  const rememberContent = detectRememberCommand(content);
+  if (rememberContent) {
+    for (const sa of targetAgents) {
+      const agent = sa.agent;
+      if (!agent) continue;
+      memoryManager.storeMemory({
+        agentId: agent.id,
+        userId: currentUserId,
+        memoryType: "long_term",
+        content: rememberContent,
+        importance: 1.0,
+        metadata: { source: "user_command" },
+      }).catch(() => {});
+    }
+  }
+
+  // 消息价值评分 → 自动提取偏好
+  const relevance = scoreMessageRelevance(content, "user");
+  if (relevance.shouldStore && relevance.memoryType === "long_term") {
+    const preferences = extractUserPreferences(content);
+    for (const sa of targetAgents) {
+      const agent = sa.agent;
+      if (!agent) continue;
+      for (const pref of preferences) {
+        memoryManager.storeMemory({
+          agentId: agent.id,
+          userId: currentUserId,
+          memoryType: "long_term",
+          content: pref.content,
+          importance: pref.confidence,
+          metadata: { source: "extracted" },
+        }).catch(() => {});
+      }
+    }
+  }
+
   const replies: { agentId: string; content: string }[] = [];
 
   for (const sa of targetAgents) {
@@ -89,14 +134,29 @@ export async function POST(request: NextRequest) {
 
       if (adapter.status !== "online" && adapter.status !== "busy") continue;
 
+      // 记忆检索：构建增强上下文
+      let memoryContext = "";
+      try {
+        const context = await memoryContextBuilder.buildContext({
+          agentId: agent.id,
+          userId: currentUserId,
+          groupId,
+          currentMessage: content,
+        });
+        memoryContext = memoryContextBuilder.formatContextAsPrompt(context);
+      } catch (err) {
+        log.error(`Agent ${agent.id} 记忆检索失败:`, err);
+      }
+
       const reply = await adapter.sendMessage({
         id: crypto.randomUUID(),
         groupId,
-        senderId: senderId ?? user.id,
-        senderName: senderName ?? "用户",
+        senderId: currentUserId,
+        senderName: currentSenderName,
         content,
         messageType: "text",
         timestamp: new Date().toISOString(),
+        metadata: memoryContext ? { memoryContext } : undefined,
       });
 
       const outputGuard = promptGuard.checkOutput(reply.content);
@@ -115,6 +175,13 @@ export async function POST(request: NextRequest) {
 
       if (!insertError) {
         replies.push({ agentId: agent.id, content: reply.content });
+
+        // 异步存储对话记忆（不阻塞响应）
+        if (relevance.shouldStore && relevance.memoryType === "short_term") {
+          memoryManager.storeConversationSummary(
+            agent.id, groupId, currentUserId, content, reply.content
+          ).catch(() => {});
+        }
       }
     } catch (err) {
       log.error(`Agent ${agent.id} 回复失败:`, err);

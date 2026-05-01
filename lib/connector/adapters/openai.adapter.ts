@@ -247,6 +247,11 @@ export class OpenAIAdapter implements IAgentAdapter {
       parts.push("[任务消息]");
     }
 
+    if (message.metadata?.memoryContext) {
+      parts.push(message.metadata.memoryContext as string);
+      parts.push("");
+    }
+
     parts.push(message.content);
 
     return parts.join("\n");

@@ -1,0 +1,55 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { memoryManager } from "@/lib/memory/memory-manager";
+
+export async function GET(request: NextRequest) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+
+  const { searchParams } = new URL(request.url);
+  const agentId = searchParams.get("agentId");
+  if (!agentId) return NextResponse.json({ error: "缺少 agentId" }, { status: 400 });
+
+  const knowledgeList = await memoryManager.getKnowledgeList(agentId);
+  return NextResponse.json({ knowledge: knowledgeList });
+}
+
+export async function POST(request: NextRequest) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+
+  let body: {
+    agentId?: string;
+    title?: string;
+    sourceType?: "text" | "file" | "url";
+    content?: string;
+    sourceUrl?: string;
+    filePath?: string;
+  };
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "请求体格式错误" }, { status: 400 });
+  }
+
+  if (!body.agentId || !body.title || !body.sourceType || !body.content) {
+    return NextResponse.json({ error: "缺少必要参数" }, { status: 400 });
+  }
+
+  const knowledge = await memoryManager.storeKnowledge({
+    agentId: body.agentId,
+    title: body.title,
+    sourceType: body.sourceType,
+    content: body.content,
+    sourceUrl: body.sourceUrl,
+    filePath: body.filePath,
+  });
+
+  if (!knowledge) {
+    return NextResponse.json({ error: "存储失败" }, { status: 500 });
+  }
+
+  return NextResponse.json({ knowledge });
+}
