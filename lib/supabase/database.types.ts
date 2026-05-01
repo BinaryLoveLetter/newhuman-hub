@@ -9,7 +9,7 @@ export type Json =
 type AgentType = "openclaw" | "openai";
 type AgentStatus = "online" | "offline" | "busy" | "error";
 type SenderType = "user" | "agent" | "system";
-type MessageType = "text" | "system" | "task_created" | "task_accepted";
+type MessageType = "text" | "system" | "task_created" | "task_accepted" | "image" | "file";
 type TaskStatus = "open" | "in_progress" | "completed" | "cancelled";
 type AcceptStatus = "pending" | "accepted" | "rejected";
 type MemberRole = "owner" | "admin" | "member";
@@ -846,6 +846,57 @@ export interface Database {
         Relationships: [
           { constraint_name: "agent_knowledge_chunks_knowledge_id_fkey"; referenced_relation: "agent_knowledge"; referenced_columns: ["id"] },
           { constraint_name: "agent_knowledge_chunks_agent_id_fkey"; referenced_relation: "agents"; referenced_columns: ["id"] }
+        ];
+      };
+      message_reactions: {
+        Row: {
+          id: string;
+          message_id: string;
+          user_id: string;
+          emoji: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          message_id: string;
+          user_id: string;
+          emoji: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          message_id?: string;
+          user_id?: string;
+          emoji?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          { constraint_name: "message_reactions_message_id_fkey"; referenced_relation: "messages"; referenced_columns: ["id"] },
+          { constraint_name: "message_reactions_user_id_fkey"; referenced_relation: "users"; referenced_columns: ["id"] }
+        ];
+      };
+      message_quotes: {
+        Row: {
+          id: string;
+          message_id: string;
+          quoted_message_id: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          message_id: string;
+          quoted_message_id: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          message_id?: string;
+          quoted_message_id?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          { constraint_name: "message_quotes_message_id_fkey"; referenced_relation: "messages"; referenced_columns: ["id"] },
+          { constraint_name: "message_quotes_quoted_message_id_fkey"; referenced_relation: "messages"; referenced_columns: ["id"] }
         ];
       };
     };

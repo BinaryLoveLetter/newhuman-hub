@@ -13,7 +13,7 @@ export type AgentStatus = "online" | "offline" | "busy" | "error";
 export type SenderType = "user" | "agent" | "system";
 
 /** 消息内容类型 */
-export type MessageType = "text" | "system" | "task_created" | "task_accepted";
+export type MessageType = "text" | "system" | "task_created" | "task_accepted" | "image" | "file";
 
 /** 任务状态 */
 export type TaskStatus = "open" | "in_progress" | "completed" | "cancelled";

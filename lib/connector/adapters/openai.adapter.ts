@@ -67,9 +67,11 @@ export class OpenAIAdapter implements IAgentAdapter {
     try {
       const threadId = await this.getOrCreateThread(message.groupId);
 
+      const messageContent = this.buildMessageContent(message);
+
       await this.client.beta.threads.messages.create(threadId, {
         role: "user",
-        content: this.formatMessageContent(message),
+        content: messageContent,
       });
 
       const run = await this.client.beta.threads.runs.createAndPoll(threadId, {
@@ -137,7 +139,7 @@ export class OpenAIAdapter implements IAgentAdapter {
 
     await this.client.beta.threads.messages.create(threadId, {
       role: "user",
-      content: this.formatMessageContent(message),
+      content: this.buildMessageContent(message),
     });
 
     const stream = this.client.beta.threads.runs.stream(threadId, {
@@ -255,5 +257,30 @@ export class OpenAIAdapter implements IAgentAdapter {
     parts.push(message.content);
 
     return parts.join("\n");
+  }
+
+  /** 构建消息内容（支持图片 Vision） */
+  private buildMessageContent(message: AgentMessage): string | OpenAI.Beta.Threads.Messages.MessageContentPartParam[] {
+    const meta = message.metadata as Record<string, unknown> | undefined;
+    const attachments = meta?.attachments as { type: string; url: string; file_name: string }[] | undefined;
+    const imageAttachments = attachments?.filter(a => a.type === "image") || [];
+
+    if (imageAttachments.length === 0) {
+      return this.formatMessageContent(message);
+    }
+
+    const parts: OpenAI.Beta.Threads.Messages.MessageContentPartParam[] = [];
+
+    if (message.metadata?.memoryContext) {
+      parts.push({ type: "text", text: message.metadata.memoryContext as string });
+    }
+
+    parts.push({ type: "text", text: message.content });
+
+    for (const img of imageAttachments) {
+      parts.push({ type: "image_url", image_url: { url: img.url, detail: "auto" } });
+    }
+
+    return parts;
   }
 }
