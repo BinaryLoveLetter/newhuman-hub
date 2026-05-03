@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, memo } from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -19,7 +19,7 @@ interface FriendListProps {
   onRemoved?: () => void;
 }
 
-export function FriendList({ onRemoved }: FriendListProps) {
+export const FriendList = memo(function FriendList({ onRemoved }: FriendListProps) {
   const [friends, setFriends] = useState<Friend[]>([]);
   const [loading, setLoading] = useState(true);
   const [removing, setRemoving] = useState<string | null>(null);
@@ -93,4 +93,4 @@ export function FriendList({ onRemoved }: FriendListProps) {
       </div>
     </ScrollArea>
   );
-}
+});

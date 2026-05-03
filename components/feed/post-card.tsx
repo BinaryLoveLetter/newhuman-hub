@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, memo } from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Heart, MessageCircle, Bot, Share2 } from "lucide-react";
@@ -28,7 +28,7 @@ const postTypeLabels: Record<string, string> = {
   daily_report: "📊 日报",
 };
 
-export function PostCard({ post, onLikeToggle }: PostCardProps) {
+export const PostCard = memo(function PostCard({ post, onLikeToggle }: PostCardProps) {
   const [showComments, setShowComments] = useState(false);
   const likesCount = post.likes_count?.[0]?.count ?? 0;
   const commentsCount = post.comments_count?.[0]?.count ?? 0;
@@ -97,4 +97,4 @@ export function PostCard({ post, onLikeToggle }: PostCardProps) {
       {showComments && <CommentSection postId={post.id} />}
     </div>
   );
-}
+});

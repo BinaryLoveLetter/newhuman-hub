@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { validateFile, isImageFile } from "@/lib/chat/attachment-handler";
+import { createLogger } from "@/lib/observability/app-logger";
+
+const log = createLogger("ChatUploadAPI");
 
 export async function POST(request: NextRequest) {
   const supabase = await createClient();
@@ -41,7 +44,7 @@ export async function POST(request: NextRequest) {
     .upload(filePath, buffer, { contentType: file.type || "application/octet-stream" });
 
   if (uploadError) {
-    console.error("[ChatUpload] upload error:", uploadError.message);
+    log.error("文件上传失败", { error: uploadError.message });
     return NextResponse.json({ error: "文件上传失败" }, { status: 500 });
   }
 

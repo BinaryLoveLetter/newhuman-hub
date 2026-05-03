@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, memo } from "react";
 import { Play, Pause, Volume2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -10,7 +10,7 @@ interface VoicePlayerProps {
   transcript?: string;
 }
 
-export function VoicePlayer({ audioUrl, duration, transcript }: VoicePlayerProps) {
+export const VoicePlayer = memo(function VoicePlayer({ audioUrl, duration, transcript }: VoicePlayerProps) {
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const [showTranscript, setShowTranscript] = useState(false);
@@ -71,4 +71,4 @@ export function VoicePlayer({ audioUrl, duration, transcript }: VoicePlayerProps
       )}
     </div>
   );
-}
+});

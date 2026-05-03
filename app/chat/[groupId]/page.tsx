@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useSupabase } from "@/lib/hooks/use-supabase";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { NavBar } from "@/components/nav-bar";
 import {
@@ -65,6 +65,14 @@ export default function ChatPage() {
   const inputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
+
+  const virtualizer = useVirtualizer({
+    count: messages.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => 80,
+    overscan: 10,
+    getItemKey: (index) => messages[index]?.id ?? index,
+  });
 
   const scrollToBottom = useCallback(() => {
     if (scrollRef.current) {
@@ -484,101 +492,116 @@ export default function ChatPage() {
             </div>
           </div>
 
-          <ScrollArea className="flex-1 p-4" ref={scrollRef}>
-            <div className="space-y-4">
-              {messages.map(msg => {
+          <div className="flex-1 overflow-auto p-4" ref={scrollRef}>
+            <div style={{ height: `${virtualizer.getTotalSize()}px`, width: "100%", position: "relative" }}>
+              {virtualizer.getVirtualItems().map(virtualItem => {
+                const msg = messages[virtualItem.index];
+                if (!msg) return null;
                 const attachments = getAttachments(msg);
                 const quote = getQuote(msg);
                 const isOwn = msg.sender_type === "user" && msg.sender_id === currentUser?.id;
 
                 return (
-                  <div key={msg.id} className={`flex gap-3 ${isOwn ? "flex-row-reverse" : ""}`}>
-                    <Avatar className="h-8 w-8 shrink-0">
-                      <AvatarFallback className={msg.sender_type === "agent" ? "bg-primary/10 text-primary" : msg.sender_type === "system" ? "bg-muted text-muted-foreground" : "bg-secondary"}>
-                        {msg.sender_type === "agent" || msg.sender_type === "system" ? <Bot className="h-4 w-4" /> : <User className="h-4 w-4" />}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className={`max-w-[85%] md:max-w-[70%] ${isOwn ? "items-end" : "items-start"} flex flex-col gap-1`}>
-                      <div className={`rounded-lg px-3 py-2 ${isOwn ? "bg-primary text-primary-foreground" : msg.sender_type === "agent" ? "bg-primary/10 text-foreground" : msg.sender_type === "system" ? "bg-muted text-muted-foreground text-center w-full max-w-full" : "bg-secondary"}`}>
-                        {msg.sender_type !== "system" && (
-                          <p className="mb-1 text-xs font-medium opacity-70">
-                            {msg.sender_type === "agent" ? (msg.agent?.name ?? "Agent") : msg.sender?.display_name ?? "用户"}
-                          </p>
-                        )}
+                  <div
+                    key={msg.id}
+                    style={{
+                      position: "absolute",
+                      top: 0,
+                      left: 0,
+                      width: "100%",
+                      transform: `translateY(${virtualItem.start}px)`,
+                    }}
+                    data-index={virtualItem.index}
+                    ref={virtualizer.measureElement}
+                  >
+                    <div className={`flex gap-3 pb-4 ${isOwn ? "flex-row-reverse" : ""}`}>
+                      <Avatar className="h-8 w-8 shrink-0">
+                        <AvatarFallback className={msg.sender_type === "agent" ? "bg-primary/10 text-primary" : msg.sender_type === "system" ? "bg-muted text-muted-foreground" : "bg-secondary"}>
+                          {msg.sender_type === "agent" || msg.sender_type === "system" ? <Bot className="h-4 w-4" /> : <User className="h-4 w-4" />}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className={`max-w-[85%] md:max-w-[70%] ${isOwn ? "items-end" : "items-start"} flex flex-col gap-1`}>
+                        <div className={`rounded-lg px-3 py-2 ${isOwn ? "bg-primary text-primary-foreground" : msg.sender_type === "agent" ? "bg-primary/10 text-foreground" : msg.sender_type === "system" ? "bg-muted text-muted-foreground text-center w-full max-w-full" : "bg-secondary"}`}>
+                          {msg.sender_type !== "system" && (
+                            <p className="mb-1 text-xs font-medium opacity-70">
+                              {msg.sender_type === "agent" ? (msg.agent?.name ?? "Agent") : msg.sender?.display_name ?? "用户"}
+                            </p>
+                          )}
 
-                        {quote && (
-                          <div className={`mb-2 border-l-2 pl-2 text-xs opacity-70 ${isOwn ? "border-primary-foreground/30" : "border-primary/30"}`}>
-                            <p className="font-medium">{quote.sender_name}</p>
-                            <p className="truncate">{quote.content}</p>
-                          </div>
-                        )}
-
-                        {attachments.map((att, i) => (
-                          att.type === "image" ? (
-                            <div key={i} className="mb-2 cursor-pointer" onClick={() => setLightboxImage(att.url)}>
-                              <img src={att.url} alt={att.file_name} className="max-w-full max-h-64 rounded object-contain" />
+                          {quote && (
+                            <div className={`mb-2 border-l-2 pl-2 text-xs opacity-70 ${isOwn ? "border-primary-foreground/30" : "border-primary/30"}`}>
+                              <p className="font-medium">{quote.sender_name}</p>
+                              <p className="truncate">{quote.content}</p>
                             </div>
-                          ) : (
-                            <div key={i} className={`mb-2 flex items-center gap-2 rounded p-2 ${isOwn ? "bg-primary-foreground/10" : "bg-background/50"}`}>
-                              <span className="text-lg">{getFileIcon(att.mime_type)}</span>
-                              <div className="flex-1 min-w-0">
-                                <p className="text-sm font-medium truncate">{att.file_name}</p>
-                                <p className="text-xs opacity-60">{formatFileSize(att.file_size)}</p>
+                          )}
+
+                          {attachments.map((att, i) => (
+                            att.type === "image" ? (
+                              <div key={i} className="mb-2 cursor-pointer" onClick={() => setLightboxImage(att.url)}>
+                                <img src={att.url} alt={att.file_name} className="max-w-full max-h-64 rounded object-contain" />
                               </div>
-                              <a href={att.url} download target="_blank" rel="noopener noreferrer" className="shrink-0">
-                                <Download className="h-4 w-4 opacity-60 hover:opacity-100" />
-                              </a>
-                            </div>
-                          )
-                        ))}
+                            ) : (
+                              <div key={i} className={`mb-2 flex items-center gap-2 rounded p-2 ${isOwn ? "bg-primary-foreground/10" : "bg-background/50"}`}>
+                                <span className="text-lg">{getFileIcon(att.mime_type)}</span>
+                                <div className="flex-1 min-w-0">
+                                  <p className="text-sm font-medium truncate">{att.file_name}</p>
+                                  <p className="text-xs opacity-60">{formatFileSize(att.file_size)}</p>
+                                </div>
+                                <a href={att.url} download target="_blank" rel="noopener noreferrer" className="shrink-0">
+                                  <Download className="h-4 w-4 opacity-60 hover:opacity-100" />
+                                </a>
+                              </div>
+                            )
+                          ))}
 
-                        {msg.content && msg.message_type !== "image" && msg.message_type !== "file" && msg.message_type !== "voice" && (
-                          <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
-                        )}
-                        {msg.message_type === "image" && msg.content !== "[图片]" && (
-                          <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
-                        )}
-                        {msg.message_type === "voice" && (() => {
-                          const meta = msg.metadata as Record<string, unknown> | undefined;
-                          const audioUrl = meta?.audio_url as string | undefined;
-                          const duration = (meta?.duration as number) || 0;
-                          const transcript = meta?.transcript as string | undefined;
-                          return audioUrl ? <VoicePlayer audioUrl={audioUrl} duration={duration} transcript={transcript} /> : <p className="text-sm text-muted-foreground">[语音消息]</p>;
-                        })()}
+                          {msg.content && msg.message_type !== "image" && msg.message_type !== "file" && msg.message_type !== "voice" && (
+                            <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
+                          )}
+                          {msg.message_type === "image" && msg.content !== "[图片]" && (
+                            <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
+                          )}
+                          {msg.message_type === "voice" && (() => {
+                            const meta = msg.metadata as Record<string, unknown> | undefined;
+                            const audioUrl = meta?.audio_url as string | undefined;
+                            const duration = (meta?.duration as number) || 0;
+                            const transcript = meta?.transcript as string | undefined;
+                            return audioUrl ? <VoicePlayer audioUrl={audioUrl} duration={duration} transcript={transcript} /> : <p className="text-sm text-muted-foreground">[语音消息]</p>;
+                          })()}
 
-                        <div className="flex items-center justify-between gap-2 mt-1">
-                          <p className="text-[10px] opacity-50">{formatTime(msg.created_at)}</p>
-                          <button onClick={() => setReplyingTo(msg)} className="opacity-0 hover:opacity-100 transition-opacity text-xs" title="引用回复">
-                            <Reply className="h-3 w-3 opacity-40" />
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="flex gap-1 px-1">
-                        {["👍", "❤️", "😂"].map(emoji => {
-                          const msgReactions = reactions[msg.id] ?? [];
-                          const reactionInfo = msgReactions.find(r => r.emoji === emoji);
-                          return (
-                            <button
-                              key={emoji}
-                              onClick={() => toggleReaction(msg.id, emoji)}
-                              className={`text-xs rounded px-1.5 py-0.5 transition-colors ${
-                                reactionInfo?.userReacted
-                                  ? "bg-primary/20 hover:bg-primary/30"
-                                  : "hover:bg-accent"
-                              }`}
-                            >
-                              {emoji}{reactionInfo && reactionInfo.count > 1 ? ` ${reactionInfo.count}` : ""}
+                          <div className="flex items-center justify-between gap-2 mt-1">
+                            <p className="text-[10px] opacity-50">{formatTime(msg.created_at)}</p>
+                            <button onClick={() => setReplyingTo(msg)} className="opacity-0 hover:opacity-100 transition-opacity text-xs" title="引用回复">
+                              <Reply className="h-3 w-3 opacity-40" />
                             </button>
-                          );
-                        })}
+                          </div>
+                        </div>
+
+                        <div className="flex gap-1 px-1">
+                          {["👍", "❤️", "😂"].map(emoji => {
+                            const msgReactions = reactions[msg.id] ?? [];
+                            const reactionInfo = msgReactions.find(r => r.emoji === emoji);
+                            return (
+                              <button
+                                key={emoji}
+                                onClick={() => toggleReaction(msg.id, emoji)}
+                                className={`text-xs rounded px-1.5 py-0.5 transition-colors ${
+                                  reactionInfo?.userReacted
+                                    ? "bg-primary/20 hover:bg-primary/30"
+                                    : "hover:bg-accent"
+                                }`}
+                              >
+                                {emoji}{reactionInfo && reactionInfo.count > 1 ? ` ${reactionInfo.count}` : ""}
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                     </div>
                   </div>
                 );
               })}
             </div>
-          </ScrollArea>
+          </div>
 
           {(replyingTo || pendingFile) && (
             <div className="border-t px-4 py-2 bg-muted/30 flex items-center gap-2">

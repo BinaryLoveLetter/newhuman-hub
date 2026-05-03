@@ -5,7 +5,19 @@ import { updateData, insertData } from "@/lib/supabase/typed-client";
 export async function GET(request: NextRequest, { params }: { params: Promise<{ groupId: string }> }) {
   try {
     const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+
     const { groupId } = await params;
+
+    const { data: membership } = await supabase
+      .from("group_members")
+      .select("user_id")
+      .eq("group_id", groupId)
+      .eq("user_id", user.id)
+      .single();
+
+    if (!membership) return NextResponse.json({ error: "无权访问此群组" }, { status: 403 });
 
     const { data: group, error } = await supabase
       .from("groups")

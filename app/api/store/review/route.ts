@@ -10,6 +10,9 @@ import { requireAdmin } from "@/lib/middleware/admin-auth";
 import type { TablesUpdate } from "@/lib/supabase/database.types";
 import { updateData } from "@/lib/supabase/typed-client";
 import { notifyAgentApproved, notifyAgentRejected } from "@/lib/notification/send";
+import { createLogger } from "@/lib/observability/app-logger";
+
+const log = createLogger("StoreReviewAPI");
 
 export async function GET(request: NextRequest) {
   const adminCheck = await requireAdmin();
@@ -100,9 +103,11 @@ export async function PUT(request: NextRequest) {
     if (agentData) {
       const agent = agentData as { owner_id: string; name: string };
       if (action === "approve") {
-        notifyAgentApproved(agent.owner_id, agent.name, agentId).catch(() => {});
+        notifyAgentApproved(agent.owner_id, agent.name, agentId)
+          .catch(e => log.warn("通知发送失败", { error: e instanceof Error ? e.message : String(e) }));
       } else {
-        notifyAgentRejected(agent.owner_id, agent.name, agentId).catch(() => {});
+        notifyAgentRejected(agent.owner_id, agent.name, agentId)
+          .catch(e => log.warn("通知发送失败", { error: e instanceof Error ? e.message : String(e) }));
       }
     }
 

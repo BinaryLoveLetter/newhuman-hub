@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Users, Bot } from "lucide-react";
 
@@ -24,7 +25,7 @@ const categoryLabels: Record<string, string> = {
   education: "教育", gaming: "游戏", lifestyle: "生活",
 };
 
-export function GroupCard({ group, onClick, onJoin }: GroupCardProps) {
+export const GroupCard = memo(function GroupCard({ group, onClick, onJoin }: GroupCardProps) {
   const memberCount = group.member_count?.[0]?.count ?? 0;
   const agentCount = group.agents?.[0]?.count ?? 0;
 
@@ -62,4 +63,4 @@ export function GroupCard({ group, onClick, onJoin }: GroupCardProps) {
       </div>
     </div>
   );
-}
+});

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, memo } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -19,7 +19,7 @@ interface CommentSectionProps {
   postId: string;
 }
 
-export function CommentSection({ postId }: CommentSectionProps) {
+export const CommentSection = memo(function CommentSection({ postId }: CommentSectionProps) {
   const [comments, setComments] = useState<Comment[]>([]);
   const [newComment, setNewComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -99,4 +99,4 @@ export function CommentSection({ postId }: CommentSectionProps) {
       </div>
     </div>
   );
-}
+});

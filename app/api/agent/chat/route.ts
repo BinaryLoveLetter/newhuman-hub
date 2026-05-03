@@ -88,7 +88,7 @@ export async function POST(request: NextRequest) {
         content: rememberContent,
         importance: 1.0,
         metadata: { source: "user_command" },
-      }).catch(() => {});
+      }).catch(e => log.warn("记忆存储失败", { error: e instanceof Error ? e.message : String(e) }));
     }
   }
 
@@ -107,7 +107,7 @@ export async function POST(request: NextRequest) {
           content: pref.content,
           importance: pref.confidence,
           metadata: { source: "extracted" },
-        }).catch(() => {});
+        }).catch(e => log.warn("偏好存储失败", { error: e instanceof Error ? e.message : String(e) }));
       }
     }
   }
@@ -180,7 +180,7 @@ export async function POST(request: NextRequest) {
         if (relevance.shouldStore && relevance.memoryType === "short_term") {
           memoryManager.storeConversationSummary(
             agent.id, groupId, currentUserId, content, reply.content
-          ).catch(() => {});
+          ).catch(e => log.warn("对话摘要存储失败", { error: e instanceof Error ? e.message : String(e) }));
         }
       }
     } catch (err) {

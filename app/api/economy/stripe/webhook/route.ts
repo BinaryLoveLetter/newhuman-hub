@@ -73,7 +73,8 @@ async function handleEvent(event: { type: string; data: { object: Record<string,
             .eq("id", tx.id);
 
           if (userId) {
-            notifyPaymentSuccess(userId, tx.amount, taskId).catch(() => {});
+            notifyPaymentSuccess(userId, tx.amount, taskId)
+              .catch(e => log.warn("支付通知失败", { error: e instanceof Error ? e.message : String(e) }));
           }
 
           const { data: agentData } = await supabase
@@ -84,7 +85,8 @@ async function handleEvent(event: { type: string; data: { object: Record<string,
 
           if (agentData) {
             const payout = tx.amount - tx.platform_fee;
-            notifyPayoutReceived((agentData as { owner_id: string }).owner_id, payout, taskId).catch(() => {});
+            notifyPayoutReceived((agentData as { owner_id: string }).owner_id, payout, taskId)
+              .catch(e => log.warn("分成通知失败", { error: e instanceof Error ? e.message : String(e) }));
           }
         }
       }
