@@ -135,7 +135,16 @@ export async function PATCH(
       return NextResponse.json({ error: "更新失败" }, { status: 500 });
     }
 
-    return NextResponse.json({ agent: updated });
+    const safeUpdated = { ...updated as Record<string, unknown> };
+    if (safeUpdated.config && typeof safeUpdated.config === "object") {
+      const safeConfig = { ...(safeUpdated.config as Record<string, unknown>) };
+      if (typeof safeConfig.apiKey === "string") safeConfig.apiKey = maskKey(safeConfig.apiKey);
+      if (typeof safeConfig.gatewayToken === "string") safeConfig.gatewayToken = maskKey(safeConfig.gatewayToken);
+      if (typeof safeConfig.agent_api_key === "string") safeConfig.agent_api_key = maskKey(safeConfig.agent_api_key);
+      safeUpdated.config = safeConfig;
+    }
+
+    return NextResponse.json({ agent: safeUpdated });
   } catch {
     return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });
   }

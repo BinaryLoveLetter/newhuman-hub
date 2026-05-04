@@ -43,12 +43,38 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const { data: taskData } = await supabase
+    .from("tasks")
+    .select("budget, creator_id, status, accepted_agent_id")
+    .eq("id", taskId)
+    .single();
+
+  if (!taskData) {
+    return NextResponse.json({ error: "任务不存在" }, { status: 404 });
+  }
+
+  const task = taskData as unknown as { budget: number; creator_id: string; status: string; accepted_agent_id: string | null };
+
+  if (task.creator_id !== user.id) {
+    return NextResponse.json({ error: "只能为自己的任务创建托管" }, { status: 403 });
+  }
+
+  if (task.status !== "in_progress" && task.status !== "open") {
+    return NextResponse.json({ error: "任务状态不支持创建托管" }, { status: 400 });
+  }
+
+  if (task.accepted_agent_id !== toAgentId) {
+    return NextResponse.json({ error: "只能为承接任务的 Agent 创建托管" }, { status: 400 });
+  }
+
+  const verifiedAmount = task.budget > 0 ? task.budget : amount;
+
   try {
     const result = await escrowPayment.createEscrow({
       taskId,
       fromUserId: user.id,
       toAgentId,
-      amount,
+      amount: verifiedAmount,
     });
 
     return NextResponse.json(result);
@@ -96,10 +122,12 @@ export async function PUT(request: NextRequest) {
       .eq("id", transactionId)
       .single();
 
-    if (txData && (action === "release" || action === "dispute" || action === "refund")) {
-      if ((txData as TablesRow<"transactions">).from_user_id !== user.id) {
-        return NextResponse.json({ error: "无权操作此交易" }, { status: 403 });
-      }
+    if (!txData) {
+      return NextResponse.json({ error: "交易不存在" }, { status: 404 });
+    }
+
+    if ((txData as TablesRow<"transactions">).from_user_id !== user.id) {
+      return NextResponse.json({ error: "无权操作此交易" }, { status: 403 });
     }
 
     let result;
@@ -144,11 +172,31 @@ export async function GET(request: NextRequest) {
 
   try {
     if (taskId) {
+      const { data: taskData } = await supabase
+        .from("tasks")
+        .select("creator_id")
+        .eq("id", taskId)
+        .single();
+
+      if (!taskData || (taskData as unknown as { creator_id: string }).creator_id !== user.id) {
+        return NextResponse.json({ error: "无权查看此任务交易" }, { status: 403 });
+      }
+
       const transaction = await escrowPayment.getTaskTransaction(taskId);
       return NextResponse.json({ transaction });
     }
 
     if (agentId) {
+      const { data: agentData } = await supabase
+        .from("agents")
+        .select("owner_id")
+        .eq("id", agentId)
+        .single();
+
+      if (!agentData || (agentData as unknown as { owner_id: string }).owner_id !== user.id) {
+        return NextResponse.json({ error: "无权查看此 Agent 收入" }, { status: 403 });
+      }
+
       const transactions = await escrowPayment.getAgentIncome(agentId);
       return NextResponse.json({ transactions, total: transactions.length });
     }

@@ -130,8 +130,8 @@ export class EscrowPayment {
 
     const transaction = existing as unknown as TransactionRow;
 
-    if (transaction.status !== "escrow") {
-      throw new Error(`交易状态不是 escrow，无法释放: ${transaction.status}`);
+    if (transaction.status !== "escrow" && transaction.status !== "funded") {
+      throw new Error(`交易状态不是 escrow/funded，无法释放: ${transaction.status}`);
     }
 
     const { error } = await supabase
@@ -140,7 +140,8 @@ export class EscrowPayment {
         status: "released",
         released_at: new Date().toISOString(),
       }))
-      .eq("id", transactionId);
+      .eq("id", transactionId)
+      .in("status", ["escrow", "funded"]);
 
     if (error) {
       throw new Error(`释放支付失败: ${error.message}`);
@@ -181,7 +182,7 @@ export class EscrowPayment {
 
     const transaction = existing as unknown as TransactionRow;
 
-    if (transaction.status !== "escrow" && transaction.status !== "disputed") {
+    if (transaction.status !== "escrow" && transaction.status !== "funded" && transaction.status !== "disputed") {
       throw new Error(`交易状态 ${transaction.status} 不支持退款`);
     }
 
@@ -190,7 +191,8 @@ export class EscrowPayment {
       .update(updateData("transactions", {
         status: "refunded",
       }))
-      .eq("id", transactionId);
+      .eq("id", transactionId)
+      .in("status", ["escrow", "funded", "disputed"]);
 
     if (error) {
       throw new Error(`退款失败: ${error.message}`);
@@ -231,8 +233,8 @@ export class EscrowPayment {
 
     const transaction = existing as unknown as TransactionRow;
 
-    if (transaction.status !== "escrow") {
-      throw new Error(`只有 escrow 状态的交易可以发起争议`);
+    if (transaction.status !== "escrow" && transaction.status !== "funded") {
+      throw new Error(`只有 escrow/funded 状态的交易可以发起争议`);
     }
 
     const { error } = await supabase
@@ -240,7 +242,8 @@ export class EscrowPayment {
       .update(updateData("transactions", {
         status: "disputed",
       }))
-      .eq("id", transactionId);
+      .eq("id", transactionId)
+      .in("status", ["escrow", "funded"]);
 
     if (error) {
       throw new Error(`发起争议失败: ${error.message}`);

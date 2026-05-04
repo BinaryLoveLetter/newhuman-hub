@@ -19,6 +19,7 @@ import { memoryManager } from "@/lib/memory/memory-manager";
 import { scoreMessageRelevance } from "@/lib/memory/relevance-scorer";
 import { detectRememberCommand, extractUserPreferences } from "@/lib/memory/preference-extractor";
 import { moderateContent, getSensitiveWords, shouldBlockContent } from "@/lib/moderation/content-filter";
+import { sanitizeWsUrl, sanitizeUrl } from "@/lib/security/input-sanitizer";
 import type { AgentRow, SessionAgentRow } from "@/lib/connector/types";
 import type { Json } from "@/lib/supabase/database.types";
 import { insertData } from "@/lib/supabase/typed-client";
@@ -251,10 +252,11 @@ function createAdapter(agent: AgentRow) {
   const config = agent.config;
 
   if (agent.agent_type === "openclaw") {
-    const wsUrl = (config.wsUrl as string)
+    const rawWsUrl = (config.wsUrl as string)
       || (config.gatewayUrl as string)
       || process.env.OPENCLAW_GATEWAY_URL
       || "";
+    const wsUrl = sanitizeWsUrl(rawWsUrl) || sanitizeUrl(rawWsUrl);
     const gatewayToken = decrypt((config.gatewayToken as string) || "") || process.env.OPENCLAW_GATEWAY_TOKEN || "";
     const agentName = (config.agentName as string) || agent.name;
 

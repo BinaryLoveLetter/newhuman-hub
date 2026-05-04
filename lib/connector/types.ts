@@ -193,7 +193,7 @@ export interface ReputationLevel {
 // ============================================================
 
 /** 交易状态 */
-export type TransactionStatus = "pending" | "escrow" | "released" | "refunded" | "disputed";
+export type TransactionStatus = "pending" | "escrow" | "funded" | "released" | "refunded" | "disputed";
 
 /** 交易记录行 */
 export interface TransactionRow {

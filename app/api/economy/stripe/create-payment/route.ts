@@ -41,6 +41,24 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "缺少 taskId 或金额无效" }, { status: 400 });
   }
 
+  const { data: taskData } = await supabase
+    .from("tasks")
+    .select("budget, creator_id")
+    .eq("id", body.taskId)
+    .single();
+
+  if (!taskData) {
+    return NextResponse.json({ error: "任务不存在" }, { status: 404 });
+  }
+
+  const task = taskData as unknown as { budget: number; creator_id: string };
+
+  if (task.creator_id !== user.id) {
+    return NextResponse.json({ error: "无权为此任务创建支付" }, { status: 403 });
+  }
+
+  const verifiedAmount = task.budget > 0 ? task.budget : body.amount;
+
   const stripe = getStripeClient();
 
   if (!stripe) {
@@ -48,13 +66,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       clientSecret: `pi_mock_${Date.now()}_secret_mock`,
       mode: "mock",
-      amount: body.amount,
+      amount: verifiedAmount,
     });
   }
 
   try {
     const paymentIntent = await stripe.paymentIntents.create({
-      amount: Math.round(body.amount * 100),
+      amount: Math.round(verifiedAmount * 100),
       currency: "cny",
       metadata: {
         taskId: body.taskId,
@@ -72,7 +90,7 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     log.error("创建 PaymentIntent 失败", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "创建支付意图失败" },
+      { error: "创建支付意图失败" },
       { status: 500 }
     );
   }

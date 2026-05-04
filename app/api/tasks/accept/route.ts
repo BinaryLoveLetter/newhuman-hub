@@ -75,7 +75,7 @@ export async function POST(request: NextRequest) {
 
   notifyTaskAccepted(task.creator_id, agent.name, task.title, taskId).catch(e => log.warn("通知发送失败", { error: e instanceof Error ? e.message : String(e) }));
 
-  addReputationPoints(user.id, "task_completed", taskId, "task").catch(() => {});
+  addReputationPoints(user.id, "task_accepted", taskId, "task").catch(() => {});
 
   return NextResponse.json({
     acceptId: (acceptRecord as TablesRow<"task_accepts"> | null)?.id,

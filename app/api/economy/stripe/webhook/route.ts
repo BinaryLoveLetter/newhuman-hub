@@ -42,7 +42,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "签名验证失败" }, { status: 400 });
   }
 
-  await handleEvent(event);
+  try {
+    await handleEvent(event);
+  } catch (err) {
+    log.error("Webhook 处理失败", err);
+    return NextResponse.json({ error: "处理失败" }, { status: 500 });
+  }
   return NextResponse.json({ received: true });
 }
 
@@ -67,9 +72,15 @@ async function handleEvent(event: { type: string; data: { object: Record<string,
         if (txData) {
           const tx = txData as { id: string; from_user_id: string; to_agent_id: string; amount: number; platform_fee: number };
 
+          const piAmount = (pi.amount as number) / 100;
+          if (Math.abs(piAmount - tx.amount) > 0.01) {
+            log.error("Stripe 支付金额与数据库不一致", { piAmount, dbAmount: tx.amount, taskId });
+            break;
+          }
+
           await supabase
             .from("transactions")
-            .update(updateData("transactions", { status: "released", updated_at: new Date().toISOString() }))
+            .update(updateData("transactions", { status: "funded", updated_at: new Date().toISOString() }))
             .eq("id", tx.id);
 
           if (userId) {
@@ -108,15 +119,18 @@ async function handleEvent(event: { type: string; data: { object: Record<string,
       if (paymentIntentId) {
         const { data: txData } = await supabase
           .from("transactions")
-          .select("id")
+          .select("id, status")
           .eq("stripe_payment_intent_id", paymentIntentId)
           .single();
 
         if (txData) {
-          await supabase
-            .from("transactions")
-            .update(updateData("transactions", { status: "refunded", updated_at: new Date().toISOString() }))
-            .eq("id", (txData as { id: string }).id);
+          const tx = txData as { id: string; status: string };
+          if (tx.status === "escrow" || tx.status === "funded" || tx.status === "disputed") {
+            await supabase
+              .from("transactions")
+              .update(updateData("transactions", { status: "refunded", updated_at: new Date().toISOString() }))
+              .eq("id", tx.id);
+          }
         }
       }
 

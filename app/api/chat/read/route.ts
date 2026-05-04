@@ -42,6 +42,17 @@ export async function GET(request: NextRequest) {
     const groupId = searchParams.get("groupId");
     if (!groupId) return NextResponse.json({ error: "缺少 groupId" }, { status: 400 });
 
+    const { data: membership } = await supabase
+      .from("group_members")
+      .select("user_id")
+      .eq("group_id", groupId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (!membership) {
+      return NextResponse.json({ error: "无权访问此群组" }, { status: 403 });
+    }
+
     const { data: messages } = await supabase
       .from("messages")
       .select("id")

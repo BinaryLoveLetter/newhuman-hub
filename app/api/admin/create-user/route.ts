@@ -76,13 +76,13 @@ export async function POST(request: NextRequest) {
     const data = await res.json();
 
     if (!res.ok) {
-      return NextResponse.json({ error: data }, { status: res.status });
+      return NextResponse.json({ error: "创建用户失败" }, { status: res.status });
     }
 
-    return NextResponse.json({ success: true, user: data });
-  } catch (err) {
+    return NextResponse.json({ success: true });
+  } catch {
     return NextResponse.json(
-      { error: String(err) },
+      { error: "创建用户失败" },
       { status: 500 }
     );
   }

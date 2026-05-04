@@ -35,7 +35,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "缺少必填字段" }, { status: 400 });
     }
 
-    const config = { ...(body.config ?? {}) };
+    const ALLOWED_CONFIG_KEYS = new Set([
+      "apiKey", "gatewayToken", "assistantId", "model", "wsUrl", "gatewayUrl",
+      "agentName", "baseUrl", "maxTokens", "temperature", "systemPrompt",
+    ]);
+
+    const rawConfig = body.config ?? {};
+    const config: Record<string, unknown> = {};
+    for (const key of Object.keys(rawConfig)) {
+      if (ALLOWED_CONFIG_KEYS.has(key)) {
+        config[key] = rawConfig[key];
+      }
+    }
 
     if (typeof config.apiKey === "string" && config.apiKey && !isEncrypted(config.apiKey)) {
       config.apiKey = encrypt(config.apiKey);

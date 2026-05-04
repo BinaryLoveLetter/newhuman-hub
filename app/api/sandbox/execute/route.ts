@@ -76,9 +76,9 @@ export async function POST(request: NextRequest) {
         timedOut: result.timedOut,
       },
     });
-  } catch (err) {
+  } catch {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "沙箱执行失败" },
+      { error: "沙箱执行失败" },
       { status: 500 }
     );
   }

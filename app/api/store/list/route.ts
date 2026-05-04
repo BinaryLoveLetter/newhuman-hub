@@ -7,6 +7,24 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { escapeLike } from "@/lib/security/input-sanitizer";
 import { cacheableJson, CACHE_PRESETS } from "@/lib/cache/response-cache";
+import { maskKey } from "@/lib/crypto/encrypt";
+
+function sanitizeStoreAgent(item: Record<string, unknown>): Record<string, unknown> {
+  const safe = { ...item };
+  const agent = safe.agents as Record<string, unknown> | undefined;
+  if (agent && typeof agent === "object") {
+    const safeAgent = { ...agent };
+    if (safeAgent.config && typeof safeAgent.config === "object") {
+      const safeConfig = { ...(safeAgent.config as Record<string, unknown>) };
+      if (typeof safeConfig.apiKey === "string") safeConfig.apiKey = maskKey(safeConfig.apiKey);
+      if (typeof safeConfig.gatewayToken === "string") safeConfig.gatewayToken = maskKey(safeConfig.gatewayToken);
+      if (typeof safeConfig.agent_api_key === "string") safeConfig.agent_api_key = maskKey(safeConfig.agent_api_key);
+      safeAgent.config = safeConfig;
+    }
+    safe.agents = safeAgent;
+  }
+  return safe;
+}
 
 export async function GET(request: NextRequest) {
   const supabase = await createClient();
@@ -50,7 +68,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "查询失败" }, { status: 500 });
     }
 
-    return cacheableJson({ agents: data, total: data?.length || 0 }, CACHE_PRESETS.storeList);
+    return cacheableJson({ agents: (data ?? []).map(sanitizeStoreAgent), total: data?.length || 0 }, CACHE_PRESETS.storeList);
   } catch {
     return NextResponse.json(
       { error: "查询失败" },

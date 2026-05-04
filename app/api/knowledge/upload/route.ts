@@ -65,7 +65,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "文件内容为空" }, { status: 400 });
   }
 
-  const filePath = `knowledge/${agentId}/${Date.now()}-${file.name}`;
+  const safeName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`;
+  const filePath = `knowledge/${agentId}/${safeName}`;
   const { error: uploadError } = await supabase.storage
     .from("knowledge-files")
     .upload(filePath, file, { contentType: file.type });

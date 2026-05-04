@@ -59,10 +59,10 @@ export async function PATCH(request: NextRequest) {
     if (error) {
       if ((error as { code?: string }).code === "PGRST116") {
         const { data: newData, error: insertError } = await table.insert({ user_id: user.id, ...updates }).select().single();
-        if (insertError) return NextResponse.json({ error: (insertError as { message: string }).message }, { status: 500 });
+        if (insertError) return NextResponse.json({ error: "更新通知偏好失败" }, { status: 500 });
         return NextResponse.json({ preferences: newData });
       }
-      return NextResponse.json({ error: (error as { message: string }).message }, { status: 500 });
+      return NextResponse.json({ error: "更新通知偏好失败" }, { status: 500 });
     }
 
     return NextResponse.json({ preferences: data });

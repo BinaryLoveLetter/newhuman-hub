@@ -3,6 +3,19 @@ import { createClient } from "@/lib/supabase/server";
 import type { AgentRow, AgentStatsRow } from "@/lib/connector/types";
 import { escapeLike } from "@/lib/security/input-sanitizer";
 import { cacheableJson, CACHE_PRESETS } from "@/lib/cache/response-cache";
+import { maskKey } from "@/lib/crypto/encrypt";
+
+function sanitizeAgentConfig(agent: Record<string, unknown>): Record<string, unknown> {
+  const safe = { ...agent };
+  if (safe.config && typeof safe.config === "object") {
+    const safeConfig = { ...(safe.config as Record<string, unknown>) };
+    if (typeof safeConfig.apiKey === "string") safeConfig.apiKey = maskKey(safeConfig.apiKey);
+    if (typeof safeConfig.gatewayToken === "string") safeConfig.gatewayToken = maskKey(safeConfig.gatewayToken);
+    if (typeof safeConfig.agent_api_key === "string") safeConfig.agent_api_key = maskKey(safeConfig.agent_api_key);
+    safe.config = safeConfig;
+  }
+  return safe;
+}
 
 export async function GET(request: NextRequest) {
   try {
@@ -56,7 +69,7 @@ export async function GET(request: NextRequest) {
     }
 
     const agents = (data ?? []).map((a: Record<string, unknown>) => ({
-      ...(a as unknown as AgentRow),
+      ...sanitizeAgentConfig(a),
       stats: (Array.isArray(a.agent_stats)
         ? a.agent_stats[0] ?? null
         : a.agent_stats ?? null) as AgentStatsRow | null,
@@ -120,7 +133,7 @@ export async function GET(request: NextRequest) {
   }
 
   const agents = (data ?? []).map((a: Record<string, unknown>) => ({
-    ...(a as unknown as AgentRow),
+    ...sanitizeAgentConfig(a),
     stats: (Array.isArray(a.agent_stats)
       ? a.agent_stats[0] ?? null
       : a.agent_stats ?? null) as AgentStatsRow | null,
