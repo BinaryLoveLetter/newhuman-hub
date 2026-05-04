@@ -9,6 +9,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { escrowPayment } from "@/lib/economy/payment";
 import type { TablesRow } from "@/lib/supabase/database.types";
+import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 
 export async function POST(request: NextRequest) {
   const supabase = await createClient();
@@ -17,6 +18,9 @@ export async function POST(request: NextRequest) {
   if (!user) {
     return NextResponse.json({ error: "未授权" }, { status: 401 });
   }
+
+  const rl = await enforceRateLimit(request, "payment", user.id);
+  if (rl) return rl;
 
   let body: {
     taskId?: string;

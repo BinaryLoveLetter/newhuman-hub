@@ -22,6 +22,7 @@ import type { AgentRow, SessionAgentRow } from "@/lib/connector/types";
 import type { Json } from "@/lib/supabase/database.types";
 import { insertData } from "@/lib/supabase/typed-client";
 import { createLogger } from "@/lib/observability/app-logger";
+import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 
 const log = createLogger("AgentChatAPI");
 
@@ -34,6 +35,9 @@ export async function POST(request: NextRequest) {
   if (!user) {
     return NextResponse.json({ error: "未授权" }, { status: 401 });
   }
+
+  const rl = await enforceRateLimit(request, "chat", user.id);
+  if (rl) return rl;
 
   let body: { groupId?: string; content?: string; senderId?: string; senderName?: string };
   try {

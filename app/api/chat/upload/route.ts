@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { validateFile, isImageFile } from "@/lib/chat/attachment-handler";
 import { createLogger } from "@/lib/observability/app-logger";
+import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 
 const log = createLogger("ChatUploadAPI");
 
@@ -9,6 +10,9 @@ export async function POST(request: NextRequest) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+
+  const rl = await enforceRateLimit(request, "upload", user.id);
+  if (rl) return rl;
 
   const formData = await request.formData();
   const file = formData.get("file") as File | null;

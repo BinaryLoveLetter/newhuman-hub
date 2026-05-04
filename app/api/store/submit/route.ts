@@ -7,15 +7,19 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import type { TablesRow } from "@/lib/supabase/database.types";
 import { updateData } from "@/lib/supabase/typed-client";
+import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 
 export async function POST(request: NextRequest) {
   try {
     const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+    const { data: { user } } = await supabase.auth.getUser();
 
-  if (!user) {
-    return NextResponse.json({ error: "未授权" }, { status: 401 });
-  }
+    if (!user) {
+      return NextResponse.json({ error: "未授权" }, { status: 401 });
+    }
+
+    const rl = await enforceRateLimit(request, "store", user.id);
+    if (rl) return rl;
 
   let body: { agentId?: string; description?: string };
   try {

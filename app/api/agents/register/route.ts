@@ -4,6 +4,7 @@ import { randomBytes } from "crypto";
 import { encrypt, isEncrypted } from "@/lib/crypto/encrypt";
 import { insertData } from "@/lib/supabase/typed-client";
 import type { Json } from "@/lib/supabase/database.types";
+import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 
 function generateAgentApiKey(): string {
   return `ah_${randomBytes(32).toString("hex")}`;
@@ -11,6 +12,9 @@ function generateAgentApiKey(): string {
 
 export async function POST(request: NextRequest) {
   try {
+    const rl = await enforceRateLimit(request, "register");
+    if (rl) return rl;
+
     const authHeader = request.headers.get("authorization");
     const bearerToken = authHeader?.replace("Bearer ", "");
 

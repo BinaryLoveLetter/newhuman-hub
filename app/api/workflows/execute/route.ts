@@ -9,6 +9,7 @@ import { workflowEngine } from "@/lib/workflow/engine";
 import { stepExecutor } from "@/lib/workflow/executor";
 import { recoveryManager } from "@/lib/workflow/recovery";
 import type { CreateExecutionRequest, ExecutionResponse } from "@/lib/workflow/types";
+import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 
 export async function POST(request: NextRequest) {
   const supabase = await createClient();
@@ -17,6 +18,9 @@ export async function POST(request: NextRequest) {
   if (!user) {
     return NextResponse.json({ error: "未授权" }, { status: 401 });
   }
+
+  const rl = await enforceRateLimit(request, "workflow", user.id);
+  if (rl) return rl;
 
   let body: CreateExecutionRequest;
   try {

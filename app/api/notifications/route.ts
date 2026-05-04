@@ -10,17 +10,21 @@ import { createClient } from "@/lib/supabase/server";
 import { insertData, updateData } from "@/lib/supabase/typed-client";
 import type { NotificationType } from "@/lib/supabase/database.types";
 import { requireAdmin } from "@/lib/middleware/admin-auth";
+import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 
 export async function GET(request: NextRequest) {
   try {
     const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+    const { data: { user } } = await supabase.auth.getUser();
 
-  if (!user) {
-    return NextResponse.json({ error: "未授权" }, { status: 401 });
-  }
+    if (!user) {
+      return NextResponse.json({ error: "未授权" }, { status: 401 });
+    }
 
-  const url = new URL(request.url);
+    const rl = await enforceRateLimit(request, "notification", user.id);
+    if (rl) return rl;
+
+    const url = new URL(request.url);
   const action = url.searchParams.get("action");
 
   if (action === "unread_count") {

@@ -10,6 +10,7 @@ import { checkSandboxHealth } from "@/lib/runtime/sandbox-factory";
 import { SUPPORTED_LANGUAGES } from "@/lib/runtime/types";
 import type { SandboxResourceLimits } from "@/lib/runtime/types";
 import { DEFAULT_RESOURCE_LIMITS } from "@/lib/runtime/types";
+import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 
 export async function POST(request: NextRequest) {
   const supabase = await createClient();
@@ -18,6 +19,9 @@ export async function POST(request: NextRequest) {
   if (!user) {
     return NextResponse.json({ error: "未授权" }, { status: 401 });
   }
+
+  const rl = await enforceRateLimit(request, "sandbox", user.id);
+  if (rl) return rl;
 
   let body: {
     code?: string;

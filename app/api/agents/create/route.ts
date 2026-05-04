@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { encrypt, maskKey, isEncrypted } from "@/lib/crypto/encrypt";
 import type { Json } from "@/lib/supabase/database.types";
 import { insertData, updateData } from "@/lib/supabase/typed-client";
+import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 
 export async function POST(request: NextRequest) {
   try {
@@ -12,6 +13,9 @@ export async function POST(request: NextRequest) {
     if (!user) {
       return NextResponse.json({ error: "未授权" }, { status: 401 });
     }
+
+    const rl = await enforceRateLimit(request, "create", user.id);
+    if (rl) return rl;
 
     let body: {
       name?: string;

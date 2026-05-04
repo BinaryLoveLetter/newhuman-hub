@@ -21,6 +21,8 @@
     "@supabase/ssr": "^0.5.2",
     "@supabase/supabase-js": "^2.47.12",
     "@tanstack/react-virtual": "^3.13.24",
+    "@upstash/ratelimit": "^2.0.8",
+    "@upstash/redis": "^1.37.0",
     "@xyflow/react": "^12.10.2",
     "autoprefixer": "^10.5.0",
     "class-variance-authority": "^0.7.1",

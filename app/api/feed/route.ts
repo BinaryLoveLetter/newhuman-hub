@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { insertData } from "@/lib/supabase/typed-client";
+import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 
 export async function GET(request: NextRequest) {
   try {
@@ -52,6 +53,9 @@ export async function POST(request: NextRequest) {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+
+    const rl = await enforceRateLimit(request, "feed", user.id);
+    if (rl) return rl;
 
     let body: Record<string, unknown>;
     try { body = await request.json(); } catch { return NextResponse.json({ error: "请求体格式错误" }, { status: 400 }); }
