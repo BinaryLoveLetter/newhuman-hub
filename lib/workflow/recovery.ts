@@ -11,7 +11,6 @@ import type {
   WorkflowError,
   OnFailureStrategy,
   StepAgentRequirement,
-  WorkflowExecution,
 } from "./types";
 import { stepExecutor } from "./executor";
 

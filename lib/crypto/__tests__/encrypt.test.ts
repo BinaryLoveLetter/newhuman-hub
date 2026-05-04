@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { encrypt, decrypt, isEncrypted, maskKey } from "../encrypt";
 
 const TEST_KEY = "test-encryption-key-for-unit-tests";

@@ -5,7 +5,6 @@
 // ============================================================
 
 import { createClient as createServerClient } from "@/lib/supabase/server";
-import { agentRegistry } from "@/lib/connector/registry";
 import { recoveryManager } from "./recovery";
 import type {
   WorkflowDefinition,

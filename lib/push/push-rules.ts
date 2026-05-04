@@ -11,7 +11,7 @@ interface PushRuleResult {
   scheduledAt?: string;
 }
 
-export async function checkReminderRules(agentId: string, userId: string): Promise<PushRuleResult | null> {
+export async function checkReminderRules(agentId: string, _userId: string): Promise<PushRuleResult | null> {
   const supabase = await createClient();
 
   const { data: tasks } = await supabase

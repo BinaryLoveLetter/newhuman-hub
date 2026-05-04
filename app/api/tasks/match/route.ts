@@ -7,7 +7,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { behaviorEngine } from "@/lib/connector/behavior-engine";
 import type { AgentRow, TaskRow } from "@/lib/connector/types";
-import type { TablesInsert, Json } from "@/lib/supabase/database.types";
+import type { Json } from "@/lib/supabase/database.types";
 import { insertData } from "@/lib/supabase/typed-client";
 
 interface MatchedAgent {

@@ -5,7 +5,6 @@ import { NavBar } from "@/components/nav-bar";
 import { GroupCard } from "@/components/groups/group-card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Search, Loader2 } from "lucide-react";
 import { useSupabase } from "@/lib/hooks/use-supabase";
 import { useRouter } from "next/navigation";

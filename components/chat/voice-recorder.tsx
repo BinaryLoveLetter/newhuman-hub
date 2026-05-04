@@ -11,7 +11,7 @@ interface VoiceRecorderProps {
 
 export function VoiceRecorder({ onRecorded, disabled }: VoiceRecorderProps) {
   const [recording, setRecording] = useState(false);
-  const [uploading, setUploading] = useState(false);
+  const [uploading, _setUploading] = useState(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const startTimeRef = useRef<number>(0);

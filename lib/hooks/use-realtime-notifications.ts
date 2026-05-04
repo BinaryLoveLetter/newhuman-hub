@@ -17,7 +17,7 @@ interface Notification {
 export function useRealtimeNotifications(userId: string | undefined) {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
-  const [channel, setChannel] = useState<RealtimeChannel | null>(null);
+  const [_channel, setChannel] = useState<RealtimeChannel | null>(null);
 
   const fetchNotifications = useCallback(async () => {
     if (!userId) return;

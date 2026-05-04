@@ -4,7 +4,6 @@ import { useEffect, useState, useCallback } from "react";
 import { NavBar } from "@/components/nav-bar";
 import { PostCard } from "@/components/feed/post-card";
 import { Button } from "@/components/ui/button";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Loader2, RefreshCw } from "lucide-react";
 import { useSupabase } from "@/lib/hooks/use-supabase";
 import type { UserRow } from "@/lib/connector/types";

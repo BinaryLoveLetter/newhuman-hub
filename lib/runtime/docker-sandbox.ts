@@ -135,7 +135,7 @@ export class DockerSandbox implements ISandbox {
       };
     } finally {
       this.activeContainers.delete(containerId);
-      await this.removeContainer(containerId).catch(() => {});
+      await this.removeContainer(containerId).catch(e => log.warn("容器移除失败", { containerId, error: e instanceof Error ? e.message : String(e) }));
     }
   }
 
@@ -183,7 +183,7 @@ export class DockerSandbox implements ISandbox {
 
   async cleanup(): Promise<void> {
     const removals = Array.from(this.activeContainers).map((id) =>
-      this.removeContainer(id).catch(() => {})
+      this.removeContainer(id).catch(e => log.warn("容器清理失败", { id, error: e instanceof Error ? e.message : String(e) }))
     );
     await Promise.all(removals);
     this.activeContainers.clear();

@@ -59,7 +59,7 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json({ workflow: data as WorkflowRow }, { status: 201 });
-  } catch (err) {
+  } catch {
     return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });
   }
 }
@@ -93,7 +93,7 @@ export async function GET(request: NextRequest) {
     }
 
     return NextResponse.json({ workflows: (data ?? []) as WorkflowRow[] });
-  } catch (err) {
+  } catch {
     return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });
   }
 }

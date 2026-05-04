@@ -54,7 +54,7 @@ export default function TasksPage() {
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [accepting, setAccepting] = useState<string | null>(null);
+  const [_accepting, setAccepting] = useState<string | null>(null);
   const [createError, setCreateError] = useState<string | null>(null);
 
   const [newTask, setNewTask] = useState({
@@ -69,7 +69,7 @@ export default function TasksPage() {
   const [reviewComment, setReviewComment] = useState("");
   const [submittingReview, setSubmittingReview] = useState(false);
 
-  const [bids, setBids] = useState<Record<string, TaskAcceptRow[]>>({});
+  const [_bids, setBids] = useState<Record<string, TaskAcceptRow[]>>({});
   const [transactions, setTransactions] = useState<Record<string, TransactionRow>>({});
   const [bidPrice, setBidPrice] = useState<Record<string, number>>({});
   const [bidMessage, setBidMessage] = useState<Record<string, string>>({});
@@ -206,7 +206,7 @@ export default function TasksPage() {
     }
   }
 
-  async function acceptTask(taskId: string, agentId: string) {
+  async function _acceptTask(taskId: string, agentId: string) {
     if (!currentUser) return;
     setAccepting(taskId);
 

@@ -76,7 +76,7 @@ export async function evaluateAutonomy(ctx: AutonomyContext): Promise<AutonomyDe
   if (ctx.recentMessages && ctx.recentMessages.length > 0) {
     const lastMsg = ctx.recentMessages[ctx.recentMessages.length - 1];
     if (lastMsg.sender_type === "user") {
-      const timeSinceLastMsg = Date.now() - new Date(lastMsg.created_at).getTime();
+      const _timeSinceLastMsg = Date.now() - new Date(lastMsg.created_at).getTime();
       const proactivenessScore = config.proactiveness;
       const urgencyBoost = ctx.unreadCount ? Math.min(ctx.unreadCount * 0.1, 0.3) : 0;
       const confidence = proactivenessScore + urgencyBoost;

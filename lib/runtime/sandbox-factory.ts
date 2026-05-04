@@ -58,7 +58,7 @@ class SandboxFactory {
 
   static resetInstance(): void {
     if (SandboxFactory.instance) {
-      SandboxFactory.instance.cleanup().catch(() => {});
+      SandboxFactory.instance.cleanup().catch(e => log.warn("沙箱清理失败", { error: e instanceof Error ? e.message : String(e) }));
     }
     SandboxFactory.instance = null;
     SandboxFactory.currentType = null;

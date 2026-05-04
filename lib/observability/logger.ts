@@ -4,7 +4,6 @@
 // ============================================================
 
 import { createClient } from "@/lib/supabase/server";
-import type { TablesInsert } from "@/lib/supabase/database.types";
 import { insertData } from "@/lib/supabase/typed-client";
 import { createLogger } from "./app-logger";
 

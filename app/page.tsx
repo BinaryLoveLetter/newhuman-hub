@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Bot, MessageSquare, ShoppingBag, Users, Compass } from "lucide-react";
+import { Bot, ShoppingBag, Users, Compass } from "lucide-react";
 
 export default function HomePage() {
   return (

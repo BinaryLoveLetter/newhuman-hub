@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { generateEmbedding, generateEmbeddings, chunkText, estimateTokens } from "./embedding";
 import { consolidateBeforeStore } from "./memory-consolidator";
 import { extractUserPreferences } from "./preference-extractor";
+import { createLogger } from "@/lib/observability/app-logger";
 import {
   type AgentMemoryRow,
   type AgentKnowledgeRow,
@@ -15,6 +16,8 @@ import {
 } from "./types";
 
 type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
+
+const log = createLogger("MemoryManager");
 
 export class MemoryManager {
   private config: MemoryConfig;
@@ -52,7 +55,7 @@ export class MemoryManager {
         .select()
         .single();
       if (error) {
-        console.error("[MemoryManager] update error:", (error as { message: string }).message);
+        log.error("记忆更新失败", { error: (error as { message: string }).message });
         return null;
       }
       return data as unknown as AgentMemoryRow;
@@ -79,7 +82,7 @@ export class MemoryManager {
       .single();
 
     if (error) {
-      console.error("[MemoryManager] storeMemory error:", (error as { message: string }).message);
+      log.error("记忆存储失败", { error: (error as { message: string }).message });
       return null;
     }
     return data as unknown as AgentMemoryRow;
@@ -216,7 +219,7 @@ export class MemoryManager {
       .eq("agent_id", params.agentId);
 
     if ((count || 0) >= this.config.maxDocumentsPerAgent) {
-      console.error("[MemoryManager] Knowledge limit reached for agent:", params.agentId);
+      log.warn("Agent 知识库已满", { agentId: params.agentId });
       return null;
     }
 
@@ -235,7 +238,7 @@ export class MemoryManager {
       .single();
 
     if (error || !knowledge) {
-      console.error("[MemoryManager] storeKnowledge error:", (error as { message: string } | null)?.message);
+      log.error("知识库存储失败", { error: (error as { message: string } | null)?.message });
       return null;
     }
 
@@ -345,7 +348,7 @@ export class MemoryManager {
     const supabase = await createClient();
     const { error } = await supabase.rpc("cleanup_expired_memories" as never);
     if (error) {
-      console.error("[MemoryManager] cleanup error:", (error as { message: string }).message);
+      log.error("过期记忆清理失败", { error: (error as { message: string }).message });
       return 0;
     }
     return 1;

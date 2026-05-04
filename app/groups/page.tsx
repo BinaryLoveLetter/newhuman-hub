@@ -11,7 +11,7 @@ import { NavBar } from "@/components/nav-bar";
 import { Plus, Users, MessageSquare } from "lucide-react";
 import Link from "next/link";
 import type { UserRow, GroupRow } from "@/lib/connector/types";
-import type { TablesInsert, TablesRow } from "@/lib/supabase/database.types";
+import type { TablesRow } from "@/lib/supabase/database.types";
 import { insertData } from "@/lib/supabase/typed-client";
 
 export default function GroupsPage() {

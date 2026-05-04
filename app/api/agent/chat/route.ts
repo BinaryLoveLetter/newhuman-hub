@@ -19,7 +19,7 @@ import { memoryManager } from "@/lib/memory/memory-manager";
 import { scoreMessageRelevance } from "@/lib/memory/relevance-scorer";
 import { detectRememberCommand, extractUserPreferences } from "@/lib/memory/preference-extractor";
 import type { AgentRow, SessionAgentRow } from "@/lib/connector/types";
-import type { TablesInsert, Json } from "@/lib/supabase/database.types";
+import type { Json } from "@/lib/supabase/database.types";
 import { insertData } from "@/lib/supabase/typed-client";
 import { createLogger } from "@/lib/observability/app-logger";
 

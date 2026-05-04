@@ -25,7 +25,7 @@ export const CommentSection = memo(function CommentSection({ postId }: CommentSe
   const [submitting, setSubmitting] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => { loadComments(); }, [postId]);
+  useEffect(() => { loadComments(); }, [postId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function loadComments() {
     try {

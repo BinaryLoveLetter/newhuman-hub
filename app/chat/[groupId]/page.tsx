@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useCallback, useMemo } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useSupabase } from "@/lib/hooks/use-supabase";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -17,7 +17,6 @@ import { validateFile, isImageFile, formatFileSize, getFileIcon, type Attachment
 import { VoiceRecorder } from "@/components/chat/voice-recorder";
 import { VoicePlayer } from "@/components/chat/voice-player";
 import type { MessageRow, UserRow, AgentRow, SessionAgentRow } from "@/lib/connector/types";
-import type { TablesInsert, TablesRow } from "@/lib/supabase/database.types";
 import { insertData } from "@/lib/supabase/typed-client";
 import { createLogger } from "@/lib/observability/app-logger";
 
@@ -133,6 +132,7 @@ export default function ChatPage() {
       setTimeout(scrollToBottom, 100);
     }
     init();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [groupId, router, scrollToBottom, getSupabase]);
 
   useEffect(() => {
@@ -167,6 +167,7 @@ export default function ChatPage() {
       })
       .subscribe();
     return () => { supabase.removeChannel(channel); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [groupId, scrollToBottom, getSupabase, currentUser]);
 
   function handleFileSelect(file: File) {

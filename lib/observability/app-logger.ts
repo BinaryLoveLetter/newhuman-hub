@@ -88,6 +88,7 @@ class AppLogger {
       parts.push(error instanceof Error ? error : String(error));
     }
 
+    /* eslint-disable no-console */
     switch (level) {
       case LogLevel.DEBUG:
         console.debug(...parts);

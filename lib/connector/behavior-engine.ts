@@ -10,7 +10,6 @@ import {
   type AgentBehavior,
   type BehaviorTrigger,
   type CapabilityDeclaration,
-  type BehaviorCondition,
 } from "./types";
 
 /** 冷却记录：key = "agentId:triggerKey"，value = 上次触发时间戳 */

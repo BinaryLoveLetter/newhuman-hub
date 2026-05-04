@@ -5,7 +5,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import type { TablesInsert, TablesRow } from "@/lib/supabase/database.types";
+import type { TablesRow } from "@/lib/supabase/database.types";
 import { insertData } from "@/lib/supabase/typed-client";
 
 export async function POST(request: NextRequest) {

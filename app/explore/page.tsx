@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSupabase } from "@/lib/hooks/use-supabase";
 import { Button } from "@/components/ui/button";
@@ -136,7 +136,7 @@ export default function ExplorePage() {
 
     const { data } = await query;
 
-    let mapped = (data ?? []).map((a: Record<string, unknown>) => ({
+    const mapped = (data ?? []).map((a: Record<string, unknown>) => ({
       ...a,
       stats: (a.agent_stats as AgentStatsRow | AgentStatsRow[] | null)
         ? Array.isArray(a.agent_stats)

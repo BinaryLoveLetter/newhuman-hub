@@ -12,9 +12,9 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { NavBar } from "@/components/nav-bar";
-import { Bot, Plus, Trash2, Settings, Wifi, WifiOff, Loader2, Link as LinkIcon } from "lucide-react";
+import { Bot, Plus, Trash2, Wifi, WifiOff, Loader2, Link as LinkIcon } from "lucide-react";
 import type { UserRow, AgentRow, AgentType, AgentStatus } from "@/lib/connector/types";
-import type { TablesInsert, TablesUpdate, Json } from "@/lib/supabase/database.types";
+import type { Json } from "@/lib/supabase/database.types";
 import { insertData, updateData } from "@/lib/supabase/typed-client";
 import { createLogger } from "@/lib/observability/app-logger";
 

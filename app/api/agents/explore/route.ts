@@ -57,7 +57,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "查询失败" }, { status: 500 });
     }
 
-    let agents = (data ?? []).map((a: Record<string, unknown>) => ({
+    const agents = (data ?? []).map((a: Record<string, unknown>) => ({
       ...(a as unknown as AgentRow),
       stats: (Array.isArray(a.agent_stats)
         ? a.agent_stats[0] ?? null

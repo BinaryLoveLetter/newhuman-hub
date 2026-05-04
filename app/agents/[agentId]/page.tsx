@@ -38,7 +38,7 @@ import type {
   AgentStatsRow,
   AgentStatus,
 } from "@/lib/connector/types";
-import type { TablesInsert, TablesUpdate, TablesRow } from "@/lib/supabase/database.types";
+import type { TablesRow } from "@/lib/supabase/database.types";
 import { insertData, updateData } from "@/lib/supabase/typed-client";
 import { createLogger } from "@/lib/observability/app-logger";
 

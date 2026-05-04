@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { insertData } from "@/lib/supabase/typed-client";
 import { synthesizeSpeech } from "@/lib/voice/text-to-speech";
 
 export async function POST(request: NextRequest) {

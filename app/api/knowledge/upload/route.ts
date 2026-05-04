@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
     } else {
       content = await file.text();
     }
-  } catch (err) {
+  } catch {
     return NextResponse.json({ error: "文件读取失败" }, { status: 400 });
   }
 

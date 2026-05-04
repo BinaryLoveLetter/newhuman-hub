@@ -22,8 +22,6 @@ import "@xyflow/react/dist/style.css";
 import { useSupabase } from "@/lib/hooks/use-supabase";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
 import { NavBar } from "@/components/nav-bar";
 import { StepNode, type StepNodeData } from "@/components/workflow/step-node";
 import { DataMappingEdge, type DataMappingEdgeData } from "@/components/workflow/data-mapping-edge";
@@ -213,6 +211,7 @@ function WorkflowEditor() {
       }
     }
     init();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router, getSupabase, searchParams]);
 
   async function loadWorkflow(id: string) {

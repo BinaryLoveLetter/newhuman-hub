@@ -1,4 +1,7 @@
 import OpenAI from "openai";
+import { createLogger } from "@/lib/observability/app-logger";
+
+const log = createLogger("Embedding");
 
 let openaiClient: OpenAI | null = null;
 
@@ -21,7 +24,7 @@ export async function generateEmbedding(text: string): Promise<number[]> {
     });
     return response.data[0].embedding;
   } catch (err) {
-    console.error("[Embedding] generateEmbedding failed:", err);
+    log.error("generateEmbedding 失败", { error: err instanceof Error ? err.message : String(err) });
     return [];
   }
 }
@@ -37,7 +40,7 @@ export async function generateEmbeddings(texts: string[]): Promise<number[][]> {
     });
     return response.data.map(d => d.embedding);
   } catch (err) {
-    console.error("[Embedding] generateEmbeddings failed:", err);
+    log.error("generateEmbeddings 失败", { error: err instanceof Error ? err.message : String(err) });
     return [];
   }
 }

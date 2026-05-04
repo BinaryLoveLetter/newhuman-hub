@@ -2,7 +2,6 @@
 
 import { useState, memo } from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
 import { Heart, MessageCircle, Bot, Share2 } from "lucide-react";
 import { CommentSection } from "./comment-section";
 

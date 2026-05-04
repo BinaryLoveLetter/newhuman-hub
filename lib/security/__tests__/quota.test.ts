@@ -77,7 +77,7 @@ describe("QuotaManager", () => {
     it("should trigger reset when quota is expired", async () => {
       const expiredRow = { ...SAMPLE_QUOTA_ROW, reset_at: PAST_RESET };
       const mockFrom = mockSupabase(expiredRow);
-      const result = await manager.checkTokenQuota("agent-1", 1);
+      const _result = await manager.checkTokenQuota("agent-1", 1);
       expect(mockFrom.update).toHaveBeenCalled();
     });
   });

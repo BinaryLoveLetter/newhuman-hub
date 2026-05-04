@@ -532,7 +532,7 @@ export class OpenClawAdapter implements IAgentAdapter {
 
   /** 拒绝所有待处理的请求 */
   private rejectAllPending(error: Error): void {
-    for (const [id, pending] of this.pendingRequests) {
+    for (const [_id, pending] of this.pendingRequests) {
       pending.reject(error);
     }
     this.pendingRequests.clear();

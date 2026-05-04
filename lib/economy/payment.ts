@@ -6,7 +6,6 @@
 
 import { createClient as createServerClient } from "@/lib/supabase/server";
 import type { TransactionRow, TransactionStatus } from "@/lib/connector/types";
-import type { TablesInsert, TablesUpdate } from "@/lib/supabase/database.types";
 import { insertData, updateData } from "@/lib/supabase/typed-client";
 import { createLogger } from "@/lib/observability/app-logger";
 

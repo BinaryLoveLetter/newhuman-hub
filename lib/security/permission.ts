@@ -6,7 +6,7 @@
 // ============================================================
 
 import { createClient as createServerClient } from "@/lib/supabase/server";
-import type { TablesInsert, TablesRow } from "@/lib/supabase/database.types";
+import type { TablesRow } from "@/lib/supabase/database.types";
 import { insertData, insertDataBatch } from "@/lib/supabase/typed-client";
 
 /** 预定义权限名称 */
