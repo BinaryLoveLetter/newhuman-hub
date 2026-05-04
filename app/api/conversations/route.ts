@@ -47,7 +47,8 @@ export async function GET(_request: NextRequest) {
       .from("messages")
       .select("group_id, content, created_at, sender_type, message_type, metadata")
       .in("group_id", groupIds)
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .limit(groupIds.length * 3);
 
     const lastMsgMap = new Map<string, LastMsg>();
     if (lastMessages) {
@@ -143,7 +144,12 @@ export async function GET(_request: NextRequest) {
       if (!a.lastMessageAt && !b.lastMessageAt) return 0;
       if (!a.lastMessageAt) return 1;
       if (!b.lastMessageAt) return -1;
-      return new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime();
+      const timeA = new Date(a.lastMessageAt).getTime();
+      const timeB = new Date(b.lastMessageAt).getTime();
+      if (isNaN(timeA) && isNaN(timeB)) return 0;
+      if (isNaN(timeA)) return 1;
+      if (isNaN(timeB)) return -1;
+      return timeB - timeA;
     });
 
     return NextResponse.json({ conversations });

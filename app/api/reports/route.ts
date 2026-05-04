@@ -1,9 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { insertData } from "@/lib/supabase/typed-client";
+import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_DESCRIPTION_LENGTH = 2000;
 
 export async function POST(request: NextRequest) {
   try {
+    const rl = await enforceRateLimit(request, "reports");
+    if (rl) return rl;
+
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
@@ -24,9 +31,14 @@ export async function POST(request: NextRequest) {
     if (!targetType || !validTypes.includes(targetType)) {
       return NextResponse.json({ error: "无效的举报类型" }, { status: 400 });
     }
-    if (!targetId) return NextResponse.json({ error: "缺少举报目标ID" }, { status: 400 });
+    if (!targetId || !UUID_REGEX.test(targetId)) {
+      return NextResponse.json({ error: "无效的举报目标ID" }, { status: 400 });
+    }
     if (!reason || !validReasons.includes(reason)) {
       return NextResponse.json({ error: "无效的举报原因" }, { status: 400 });
+    }
+    if (description && description.length > MAX_DESCRIPTION_LENGTH) {
+      return NextResponse.json({ error: "描述过长，最多2000字" }, { status: 400 });
     }
 
     const { data: existing } = await supabase
@@ -49,7 +61,7 @@ export async function POST(request: NextRequest) {
         target_type: targetType,
         target_id: targetId,
         reason,
-        description: description ?? "",
+        description: (description ?? "").slice(0, MAX_DESCRIPTION_LENGTH),
       }));
 
     if (error) {
@@ -64,14 +76,18 @@ export async function POST(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
   try {
+    const rl = await enforceRateLimit(request, "reports");
+    if (rl) return rl;
+
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
 
     const { searchParams } = new URL(request.url);
     const status = searchParams.get("status");
-    const page = parseInt(searchParams.get("page") ?? "1");
-    const pageSize = parseInt(searchParams.get("pageSize") ?? "20");
+    const page = Math.max(1, parseInt(searchParams.get("page") ?? "1") || 1);
+    const rawPageSize = parseInt(searchParams.get("pageSize") ?? "20") || 20;
+    const pageSize = Math.min(Math.max(1, rawPageSize), 100);
 
     let query = supabase
       .from("reports")
@@ -91,9 +107,7 @@ export async function GET(request: NextRequest) {
 
     const role = (userProfile as { role: string } | null)?.role;
 
-    if (role === "admin") {
-      // admin sees all
-    } else {
+    if (role !== "admin") {
       query = query.eq("reporter_id", user.id);
     }
 

@@ -1,11 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createLogger } from "@/lib/observability/app-logger";
+import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 
 const log = createLogger("AccountDeleteAPI");
 
 export async function POST(request: NextRequest) {
   try {
+    const rl = await enforceRateLimit(request, "account_delete");
+    if (rl) return rl;
+
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
@@ -61,6 +66,14 @@ export async function POST(request: NextRequest) {
     }
 
     await supabase.from("users").delete().eq("id", userId);
+
+    const adminClient = createAdminClient();
+    const { error: authDeleteError } = await adminClient.auth.admin.deleteUser(userId);
+    if (authDeleteError) {
+      log.error("Auth 用户删除失败，需手动清理", { userId, error: authDeleteError.message });
+    }
+
+    await supabase.auth.signOut();
 
     log.info("用户账号已删除", { userId });
 

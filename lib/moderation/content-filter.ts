@@ -16,7 +16,11 @@ interface ModerationResult {
 
 let wordCache: SensitiveWord[] | null = null;
 let cacheExpiry = 0;
+let fetchPromise: Promise<SensitiveWord[]> | null = null;
 const CACHE_TTL = 5 * 60 * 1000;
+const MAX_CONTENT_LENGTH = 10000;
+const MAX_WORD_COUNT = 500;
+const ZERO_WIDTH_REGEX = /[\u200B\u200C\u200D\uFEFF\u00AD]/g;
 
 function escapeRegex(str: string): string {
   return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -29,9 +33,18 @@ export async function getSensitiveWords(
   if (wordCache && now < cacheExpiry) {
     return wordCache;
   }
-  wordCache = await fetchFn();
-  cacheExpiry = now + CACHE_TTL;
-  return wordCache;
+  if (fetchPromise) return fetchPromise;
+
+  fetchPromise = fetchFn().finally(() => { fetchPromise = null; });
+  try {
+    wordCache = await fetchPromise;
+    cacheExpiry = Date.now() + CACHE_TTL;
+    return wordCache;
+  } catch {
+    wordCache = null;
+    cacheExpiry = 0;
+    return [];
+  }
 }
 
 export function invalidateWordCache(): void {
@@ -43,23 +56,31 @@ export function moderateContent(
   content: string,
   words: SensitiveWord[]
 ): ModerationResult {
-  if (!content || content.trim().length === 0) {
+  if (!content || typeof content !== "string" || content.trim().length === 0) {
     return {
       isClean: true,
       action: "pass",
-      filteredContent: content,
+      filteredContent: typeof content === "string" ? content : "",
       matchedWords: [],
       maxSeverity: "low",
     };
   }
 
-  const lowerContent = content.toLowerCase();
-  const matched: Array<{ word: SensitiveWord; index: number }> = [];
+  const trimmedContent = content.length > MAX_CONTENT_LENGTH
+    ? content.slice(0, MAX_CONTENT_LENGTH)
+    : content;
 
-  for (const sw of words) {
+  const limitedWords = words.slice(0, MAX_WORD_COUNT);
+
+  const normalizedContent = trimmedContent.replace(ZERO_WIDTH_REGEX, "");
+  const lowerContent = normalizedContent.toLowerCase();
+  const matched: SensitiveWord[] = [];
+
+  for (const sw of limitedWords) {
+    if (!sw.word || sw.word.length === 0) continue;
     const lowerWord = sw.word.toLowerCase();
     if (lowerContent.includes(lowerWord)) {
-      matched.push({ word: sw, index: lowerContent.indexOf(lowerWord) });
+      matched.push(sw);
     }
   }
 
@@ -67,31 +88,30 @@ export function moderateContent(
     return {
       isClean: true,
       action: "pass",
-      filteredContent: content,
+      filteredContent: trimmedContent,
       matchedWords: [],
       maxSeverity: "low",
     };
   }
 
-  const severityOrder = { low: 0, medium: 1, high: 2 };
+  const severityOrder: Record<string, number> = { low: 0, medium: 1, high: 2 };
   const maxSeverity = matched.reduce((max, m) => {
-    return severityOrder[m.word.severity as keyof typeof severityOrder] >
-      severityOrder[max as keyof typeof severityOrder]
-      ? m.word.severity
+    return (severityOrder[m.severity] ?? 0) > (severityOrder[max] ?? 0)
+      ? m.severity
       : max;
-  }, "low" as string);
+  }, "low");
 
-  const hasBlock = matched.some(m => m.word.action === "block");
-  const hasReplace = matched.some(m => m.word.action === "replace");
+  const hasBlock = matched.some(m => m.action === "block");
+  const hasReplace = matched.some(m => m.action === "replace");
 
-  let filteredContent = content;
+  let filteredContent = trimmedContent;
   const matchedWords: string[] = [];
 
   for (const m of matched) {
-    matchedWords.push(m.word.word);
-    if (m.word.action === "replace" || m.word.action === "block") {
-      const regex = new RegExp(escapeRegex(m.word.word), "gi");
-      filteredContent = filteredContent.replace(regex, m.word.replacement);
+    matchedWords.push(m.word);
+    if ((m.action === "replace" || m.action === "block") && m.word.length > 0) {
+      const regex = new RegExp(escapeRegex(m.word), "gi");
+      filteredContent = filteredContent.replace(regex, m.replacement);
     }
   }
 

@@ -50,6 +50,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "缺少必要字段" }, { status: 400 });
     }
 
+    const trimmedWord = word.toLowerCase().trim();
+    if (trimmedWord.length === 0 || trimmedWord.length > 50) {
+      return NextResponse.json({ error: "敏感词长度需在1-50字符之间" }, { status: 400 });
+    }
+
     const validCategories = ["profanity", "violence", "politics", "pornography", "fraud", "discrimination", "other"];
     const validSeverities = ["low", "medium", "high"];
     const validActions = ["flag", "block", "replace"];
@@ -61,11 +66,11 @@ export async function POST(request: NextRequest) {
     const { error } = await supabase
       .from("sensitive_words")
       .insert(insertData("sensitive_words", {
-        word: word.toLowerCase().trim(),
+        word: trimmedWord,
         category,
         severity,
         action,
-        replacement: replacement ?? "***",
+        replacement: (replacement ?? "***").slice(0, 20),
       }));
 
     if (error) {

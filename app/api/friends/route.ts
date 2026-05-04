@@ -74,7 +74,8 @@ export async function POST(request: NextRequest) {
     const addresseeEmail = (addresseeProfile as { email: string | null } | null)?.email;
     if (addresseeEmail) {
       const email = buildFriendRequestEmail({
-        userName: addresseeEmail,
+        userName: (targetUser as { display_name: string }).display_name,
+        email: addresseeEmail,
         requesterName: (targetUser as { display_name: string }).display_name,
         actionUrl: `${process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:6688"}/contacts`,
         siteName: "AgentHub",
