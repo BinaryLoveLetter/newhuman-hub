@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import { sanitizeUrl } from "@/lib/security/input-sanitizer";
 
 const TYPE_ICONS: Record<string, string> = {
   task: "📋",
@@ -180,7 +181,10 @@ export function NotificationBell({ userId }: NotificationBellProps) {
                   }`}
                   onClick={() => {
                     if (!n.read) handleMarkRead(n.id);
-                    if (n.link) window.location.href = n.link;
+                    if (n.link) {
+                      const safeUrl = sanitizeUrl(n.link);
+                      if (safeUrl) window.location.href = safeUrl;
+                    }
                   }}
                 >
                   <span className="text-lg">{TYPE_ICONS[n.type] ?? "🔔"}</span>

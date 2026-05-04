@@ -1,4 +1,8 @@
-const ref = 'vqihkqlyugkwwsokzbpk';
+const ref = process.env.SUPABASE_PROJECT_REF || process.env.SUPABASE_REF;
+if (!ref) {
+  console.error('请设置 SUPABASE_PROJECT_REF 环境变量');
+  process.exit(1);
+}
 const token = process.env.SUPABASE_ACCESS_TOKEN;
 
 if (!token) {

@@ -77,9 +77,9 @@ export async function POST(request: NextRequest) {
       agentId,
       groupId,
     });
-  } catch (error) {
+  } catch {
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "部署失败" },
+      { error: "部署失败" },
       { status: 500 }
     );
   }

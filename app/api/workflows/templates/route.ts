@@ -31,9 +31,9 @@ export async function GET(request: NextRequest) {
     }));
 
     return NextResponse.json({ templates: summaries, total: summaries.length });
-  } catch (error) {
+  } catch {
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "获取模板失败" },
+      { error: "获取模板失败" },
       { status: 500 }
     );
   }

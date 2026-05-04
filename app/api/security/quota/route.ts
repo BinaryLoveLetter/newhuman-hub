@@ -40,9 +40,9 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "配额记录不存在" }, { status: 404 });
     }
     return NextResponse.json(status);
-  } catch (error) {
+  } catch {
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "查询配额失败" },
+      { error: "查询配额失败" },
       { status: 500 }
     );
   }
@@ -80,9 +80,9 @@ export async function PUT(request: NextRequest) {
       maxConcurrentTasks,
     });
     return NextResponse.json({ message: "配额上限已更新" });
-  } catch (error) {
+  } catch {
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "设置配额失败" },
+      { error: "设置配额失败" },
       { status: 500 }
     );
   }
@@ -108,9 +108,9 @@ export async function POST(request: NextRequest) {
   try {
     await quotaManager.resetDailyQuota(body.agentId);
     return NextResponse.json({ message: "每日配额已重置" });
-  } catch (error) {
+  } catch {
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "重置配额失败" },
+      { error: "重置配额失败" },
       { status: 500 }
     );
   }

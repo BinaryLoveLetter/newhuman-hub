@@ -62,20 +62,16 @@ export class DockerSandbox implements ISandbox {
       await this.pullImageIfNeeded(image);
 
       const wrappedCode = (LANGUAGE_WRAPPERS[language] ?? LANGUAGE_WRAPPERS.javascript)(code);
-      const escapedCode = wrappedCode
-        .replace(/\\/g, "\\\\")
-        .replace(/'/g, "\\'")
-        .replace(/"/g, '\\"')
-        .replace(/\n/g, "\\n")
-        .replace(/\r/g, "");
 
       const cpuQuota = Math.ceil((limits.maxCpuMs / 1000) * 100000);
       const memoryBytes = limits.maxMemoryMb * 1024 * 1024;
       const networkFlag = limits.networkAccess ? "" : "--network none";
 
+      const ext = language === "python" ? ".py" : ".js";
+      const containerFilePath = `/tmp/sandbox_${containerId}${ext}`;
       const command = language === "python"
-        ? `python3 -c '${escapedCode}'`
-        : `node -e '${escapedCode}'`;
+        ? `python3 ${containerFilePath}`
+        : `node ${containerFilePath}`;
 
       const dockerCmd = [
         "docker run",
@@ -88,7 +84,7 @@ export class DockerSandbox implements ISandbox {
         "--rm",
         image,
         "sh -c",
-        `'timeout ${Math.ceil(limits.maxTimeoutMs / 1000)} ${command}'`,
+        `'cat > ${containerFilePath} << 'SANDBOX_EOF'\n${wrappedCode}\nSANDBOX_EOF\n&& timeout ${Math.ceil(limits.maxTimeoutMs / 1000)} ${command}'`,
       ].join(" ");
 
       const { stdout, stderr } = await execAsync(dockerCmd, {

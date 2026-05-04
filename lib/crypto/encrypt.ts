@@ -8,7 +8,8 @@ const KEY_LENGTH = 32;
 function getEncryptionKey(): Buffer | null {
   const secret = process.env.CONFIG_ENCRYPTION_KEY;
   if (!secret || secret === "your-encryption-key-here") return null;
-  return scryptSync(secret, "agenthub-salt", KEY_LENGTH);
+  const salt = process.env.CONFIG_ENCRYPTION_SALT || "agenthub-default-salt";
+  return scryptSync(secret, salt, KEY_LENGTH);
 }
 
 export function encrypt(plaintext: string): string {

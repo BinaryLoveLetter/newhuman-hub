@@ -85,7 +85,7 @@ export async function PATCH(request: NextRequest) {
       .eq("read", false);
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ error: "操作失败" }, { status: 500 });
     }
 
     return NextResponse.json({ message: "全部已读" });
@@ -99,7 +99,7 @@ export async function PATCH(request: NextRequest) {
       .eq("user_id", user.id);
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ error: "操作失败" }, { status: 500 });
     }
 
     return NextResponse.json({ message: "已标记已读" });
@@ -151,7 +151,7 @@ export async function POST(request: NextRequest) {
     .single();
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: "创建通知失败" }, { status: 500 });
   }
 
   return NextResponse.json({ notification: data }, { status: 201 });

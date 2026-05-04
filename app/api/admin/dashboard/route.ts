@@ -54,9 +54,9 @@ export async function GET() {
         todayCalls: todayCalls ?? 0,
       },
     });
-  } catch (error) {
+  } catch {
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "获取统计数据失败" },
+      { error: "获取统计数据失败" },
       { status: 500 }
     );
   }

@@ -48,9 +48,9 @@ export async function POST(request: NextRequest) {
     });
 
     return NextResponse.json(result);
-  } catch (error) {
+  } catch {
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "创建托管失败" },
+      { error: "创建托管失败" },
       { status: 500 }
     );
   }
@@ -118,9 +118,9 @@ export async function PUT(request: NextRequest) {
     }
 
     return NextResponse.json(result);
-  } catch (error) {
+  } catch {
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "操作失败" },
+      { error: "操作失败" },
       { status: 500 }
     );
   }
@@ -151,9 +151,9 @@ export async function GET(request: NextRequest) {
 
     const transactions = await escrowPayment.getUserTransactions(user.id);
     return NextResponse.json({ transactions, total: transactions.length });
-  } catch (error) {
+  } catch {
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "查询失败" },
+      { error: "查询失败" },
       { status: 500 }
     );
   }

@@ -31,13 +31,13 @@ export async function POST(
       .eq("agent_id", id);
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ error: "重置配额失败" }, { status: 500 });
     }
 
     return NextResponse.json({ message: "配额已重置" });
-  } catch (error) {
+  } catch {
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "重置配额失败" },
+      { error: "重置配额失败" },
       { status: 500 }
     );
   }

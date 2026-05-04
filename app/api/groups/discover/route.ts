@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { escapeLike } from "@/lib/security/input-sanitizer";
 
 export async function GET(request: NextRequest) {
   try {
@@ -22,7 +23,7 @@ export async function GET(request: NextRequest) {
       .eq("group_type", "group");
 
     if (category) query = query.eq("category", category);
-    if (q) query = query.or(`name.ilike.%${q}%,description.ilike.%${q}%`);
+    if (q) query = query.or(`name.ilike.%${escapeLike(q)}%,description.ilike.%${escapeLike(q)}%`);
 
     if (sort === "newest") {
       query = query.order("created_at", { ascending: false });

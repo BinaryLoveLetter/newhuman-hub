@@ -38,9 +38,9 @@ export async function GET(
     }
 
     return NextResponse.json(execution);
-  } catch (error) {
+  } catch {
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "查询失败" },
+      { error: "查询失败" },
       { status: 500 }
     );
   }
@@ -160,9 +160,9 @@ export async function POST(
       default:
         return NextResponse.json({ error: "未知操作" }, { status: 400 });
     }
-  } catch (error) {
+  } catch {
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "操作失败" },
+      { error: "操作失败" },
       { status: 500 }
     );
   }

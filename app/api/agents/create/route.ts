@@ -55,10 +55,18 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ error: "创建 Agent 失败" }, { status: 500 });
     }
 
-    return NextResponse.json({ agent: data }, { status: 201 });
+    const safeData = data as Record<string, unknown>;
+    if (safeData.config && typeof safeData.config === "object") {
+      const safeConfig = { ...(safeData.config as Record<string, unknown>) };
+      if (typeof safeConfig.apiKey === "string") safeConfig.apiKey = maskKey(safeConfig.apiKey);
+      if (typeof safeConfig.gatewayToken === "string") safeConfig.gatewayToken = maskKey(safeConfig.gatewayToken);
+      safeData.config = safeConfig;
+    }
+
+    return NextResponse.json({ agent: safeData }, { status: 201 });
   } catch {
     return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });
   }
@@ -128,7 +136,7 @@ export async function PATCH(request: NextRequest) {
       .single();
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ error: "更新 Agent 失败" }, { status: 500 });
     }
 
     const safeData = data as Record<string, unknown>;

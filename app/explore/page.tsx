@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSupabase } from "@/lib/hooks/use-supabase";
+import { escapeLike } from "@/lib/security/input-sanitizer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -113,7 +114,7 @@ export default function ExplorePage() {
 
     if (searchQuery.trim()) {
       query = query.or(
-        `name.ilike.%${searchQuery.trim()}%,description.ilike.%${searchQuery.trim()}%`
+        `name.ilike.%${escapeLike(searchQuery.trim())}%,description.ilike.%${escapeLike(searchQuery.trim())}%`
       );
     }
 

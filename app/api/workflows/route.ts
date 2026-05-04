@@ -55,7 +55,7 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ error: "创建工作流失败" }, { status: 500 });
     }
 
     return NextResponse.json({ workflow: data as WorkflowRow }, { status: 201 });
@@ -89,7 +89,7 @@ export async function GET(request: NextRequest) {
     const { data, error } = await query;
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ error: "查询工作流失败" }, { status: 500 });
     }
 
     return NextResponse.json({ workflows: (data ?? []) as WorkflowRow[] });

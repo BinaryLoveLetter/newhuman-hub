@@ -22,7 +22,7 @@ export async function GET() {
       .order("daily_token_used", { ascending: false });
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ error: "查询配额失败" }, { status: 500 });
     }
 
     const quotas = (data ?? []).map((q: Record<string, unknown>) => ({
@@ -37,9 +37,9 @@ export async function GET() {
     }));
 
     return NextResponse.json({ quotas });
-  } catch (error) {
+  } catch {
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "获取配额数据失败" },
+      { error: "获取配额数据失败" },
       { status: 500 }
     );
   }

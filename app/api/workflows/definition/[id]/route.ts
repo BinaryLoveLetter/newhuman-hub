@@ -104,7 +104,7 @@ export async function PUT(
       .single();
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ error: "更新工作流失败" }, { status: 500 });
     }
 
     return NextResponse.json({ workflow: data as WorkflowRow });
@@ -151,7 +151,7 @@ export async function DELETE(
       .eq("id", id);
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ error: "删除工作流失败" }, { status: 500 });
     }
 
     return NextResponse.json({ message: "已删除" });

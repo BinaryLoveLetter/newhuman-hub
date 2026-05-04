@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { escapeLike } from "@/lib/security/input-sanitizer";
 
 export async function GET(request: NextRequest) {
   try {
@@ -8,7 +9,7 @@ export async function GET(request: NextRequest) {
     if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
 
     const { searchParams } = new URL(request.url);
-    const q = searchParams.get("q")?.trim();
+    const q = escapeLike(searchParams.get("q")?.trim() ?? "");
     const category = searchParams.get("category") || "all";
     const limit = Math.min(parseInt(searchParams.get("limit") || "10"), 50);
 
@@ -66,8 +67,7 @@ export async function GET(request: NextRequest) {
     }
 
     return NextResponse.json({ results, query: q });
-  } catch (e) {
-    const message = e instanceof Error ? e.message : "搜索失败";
-    return NextResponse.json({ error: message }, { status: 500 });
+  } catch {
+    return NextResponse.json({ error: "搜索失败" }, { status: 500 });
   }
 }

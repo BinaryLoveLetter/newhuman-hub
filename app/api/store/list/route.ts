@@ -5,6 +5,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { escapeLike } from "@/lib/security/input-sanitizer";
 
 export async function GET(request: NextRequest) {
   const supabase = await createClient();
@@ -26,7 +27,7 @@ export async function GET(request: NextRequest) {
     }
 
     if (search) {
-      query = query.or(`agents.name.ilike.%${search}%,agents.description.ilike.%${search}%`);
+      query = query.or(`agents.name.ilike.%${escapeLike(search)}%,agents.description.ilike.%${escapeLike(search)}%`);
     }
 
     switch (sort) {
@@ -49,9 +50,9 @@ export async function GET(request: NextRequest) {
     }
 
     return NextResponse.json({ agents: data, total: data?.length || 0 });
-  } catch (error) {
+  } catch {
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "查询失败" },
+      { error: "查询失败" },
       { status: 500 }
     );
   }

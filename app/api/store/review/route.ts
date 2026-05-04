@@ -37,9 +37,9 @@ export async function GET(request: NextRequest) {
     }
 
     return NextResponse.json({ reviews: data, total: data?.length || 0 });
-  } catch (error) {
+  } catch {
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "查询失败" },
+      { error: "查询失败" },
       { status: 500 }
     );
   }
@@ -117,9 +117,9 @@ export async function PUT(request: NextRequest) {
       agentId,
       reason: reason || undefined,
     });
-  } catch (error) {
+  } catch {
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "审核失败" },
+      { error: "审核失败" },
       { status: 500 }
     );
   }

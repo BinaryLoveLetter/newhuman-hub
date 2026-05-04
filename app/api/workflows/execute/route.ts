@@ -88,9 +88,9 @@ export async function POST(request: NextRequest) {
     };
 
     return NextResponse.json(response);
-  } catch (error) {
+  } catch {
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "工作流执行失败" },
+      { error: "工作流执行失败" },
       { status: 500 }
     );
   }

@@ -40,13 +40,13 @@ export async function PATCH(
       .single();
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ error: "更新用户角色失败" }, { status: 500 });
     }
 
     return NextResponse.json({ user: data });
-  } catch (error) {
+  } catch {
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "更新用户角色失败" },
+      { error: "更新用户角色失败" },
       { status: 500 }
     );
   }

@@ -1,10 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import type { AgentRow, AgentStatsRow } from "@/lib/connector/types";
-
-function escapeLike(str: string): string {
-  return str.replace(/[%_]/g, "\\$&");
-}
+import { escapeLike } from "@/lib/security/input-sanitizer";
 
 export async function GET(request: NextRequest) {
   try {

@@ -28,9 +28,9 @@ export async function GET(request: NextRequest) {
 
     const summary = await revenueDistribution.getDeveloperEarnings(user.id);
     return NextResponse.json(summary);
-  } catch (error) {
+  } catch {
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "查询失败" },
+      { error: "查询失败" },
       { status: 500 }
     );
   }
@@ -56,9 +56,9 @@ export async function POST(request: NextRequest) {
   try {
     const result = await revenueDistribution.distribute(body.transactionId);
     return NextResponse.json(result);
-  } catch (error) {
+  } catch {
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "分配失败" },
+      { error: "分配失败" },
       { status: 500 }
     );
   }
