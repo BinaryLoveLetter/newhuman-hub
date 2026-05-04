@@ -35,8 +35,7 @@ export async function POST(request: NextRequest) {
     const { data: { publicUrl } } = supabase.storage.from("chat-files").getPublicUrl(storagePath);
 
     return NextResponse.json({ audioUrl: publicUrl, duration: Math.ceil(text.length / 5) });
-  } catch (e) {
-    const message = e instanceof Error ? e.message : "文字转语音失败";
-    return NextResponse.json({ error: message }, { status: 500 });
+  } catch {
+    return NextResponse.json({ error: "文字转语音失败" }, { status: 500 });
   }
 }

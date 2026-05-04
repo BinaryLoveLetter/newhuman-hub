@@ -29,8 +29,7 @@ export async function POST(request: NextRequest) {
     const result = await transcribeAudio(arrayBuffer, file.name, file.type);
 
     return NextResponse.json({ text: result.text, language: result.language, duration: result.duration });
-  } catch (e) {
-    const message = e instanceof Error ? e.message : "语音转文字失败";
-    return NextResponse.json({ error: message }, { status: 500 });
+  } catch {
+    return NextResponse.json({ error: "语音转文字失败" }, { status: 500 });
   }
 }

@@ -132,7 +132,7 @@ export async function PATCH(
       .single();
 
     if (updateError) {
-      return NextResponse.json({ error: "更新失败: " + updateError.message }, { status: 500 });
+      return NextResponse.json({ error: "更新失败" }, { status: 500 });
     }
 
     return NextResponse.json({ agent: updated });

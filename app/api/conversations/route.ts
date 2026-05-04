@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { rpcParams } from "@/lib/supabase/typed-client";
+import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 
 interface GroupInfo {
   id: string;
@@ -19,6 +20,9 @@ interface LastMsg {
 
 export async function GET(_request: NextRequest) {
   try {
+    const rl = await enforceRateLimit(_request, "conversations");
+    if (rl) return rl;
+
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });

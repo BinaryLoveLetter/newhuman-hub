@@ -2,11 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { insertData } from "@/lib/supabase/typed-client";
 import { createLogger } from "@/lib/observability/app-logger";
+import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 
 const log = createLogger("DMAPI");
 
 export async function POST(request: NextRequest) {
   try {
+    const rl = await enforceRateLimit(request, "dm_create");
+    if (rl) return rl;
+
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });

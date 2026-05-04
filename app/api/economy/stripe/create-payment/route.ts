@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createLogger } from "@/lib/observability/app-logger";
+import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 
 const log = createLogger("StripeCreatePayment");
 
@@ -19,6 +20,9 @@ function getStripeClient() {
 }
 
 export async function POST(request: NextRequest) {
+  const rl = await enforceRateLimit(request, "payment");
+  if (rl) return rl;
+
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 

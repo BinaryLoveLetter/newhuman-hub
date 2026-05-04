@@ -22,9 +22,8 @@ export async function GET() {
     }
 
     return NextResponse.json({ preferences: data });
-  } catch (e) {
-    const message = e instanceof Error ? e.message : "获取通知偏好失败";
-    return NextResponse.json({ error: message }, { status: 500 });
+  } catch {
+    return NextResponse.json({ error: "获取通知偏好失败" }, { status: 500 });
   }
 }
 
@@ -67,8 +66,7 @@ export async function PATCH(request: NextRequest) {
     }
 
     return NextResponse.json({ preferences: data });
-  } catch (e) {
-    const message = e instanceof Error ? e.message : "更新通知偏好失败";
-    return NextResponse.json({ error: message }, { status: 500 });
+  } catch {
+    return NextResponse.json({ error: "更新通知偏好失败" }, { status: 500 });
   }
 }

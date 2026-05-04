@@ -66,28 +66,10 @@ export async function POST(request: NextRequest) {
     }
 
     const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
 
-    let ownerId: string;
-
-    if (body.ownerEmail) {
-      const { data: ownerUser } = await supabase
-        .from("users")
-        .select("id")
-        .eq("email", body.ownerEmail)
-        .single();
-
-      if (ownerUser) {
-        ownerId = (ownerUser as { id: string }).id;
-      } else {
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) return NextResponse.json({ error: "未授权：需要提供 ownerEmail 或登录" }, { status: 401 });
-        ownerId = user.id;
-      }
-    } else {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return NextResponse.json({ error: "未授权：需要提供 ownerEmail 或登录" }, { status: 401 });
-      ownerId = user.id;
-    }
+    const ownerId = user.id;
 
     const agentApiKey = generateAgentApiKey();
 

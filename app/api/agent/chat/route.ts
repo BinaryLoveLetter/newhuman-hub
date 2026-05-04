@@ -40,14 +40,14 @@ export async function POST(request: NextRequest) {
   const rl = await enforceRateLimit(request, "chat", user.id);
   if (rl) return rl;
 
-  let body: { groupId?: string; content?: string; senderId?: string; senderName?: string };
+  let body: { groupId?: string; content?: string };
   try {
     body = await request.json();
   } catch {
     return NextResponse.json({ error: "请求体格式错误" }, { status: 400 });
   }
 
-  const { groupId, content, senderId, senderName } = body;
+  const { groupId, content } = body;
 
   if (!groupId || !content) {
     return NextResponse.json({ error: "缺少必要参数" }, { status: 400 });
@@ -109,8 +109,8 @@ export async function POST(request: NextRequest) {
       )
     : (sessionAgents as (SessionAgentRow & { agent: AgentRow })[]);
 
-  const currentUserId = senderId ?? user.id;
-  const currentSenderName = senderName ?? "用户";
+  const currentUserId = user.id;
+  const currentSenderName = "用户";
 
   // 记忆指令检测："记住：xxx"
   const rememberContent = detectRememberCommand(content);

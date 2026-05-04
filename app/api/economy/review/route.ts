@@ -78,7 +78,7 @@ export async function POST(request: NextRequest) {
   }));
 
   if (insertError) {
-    return NextResponse.json({ error: "评价失败: " + insertError.message }, { status: 500 });
+    return NextResponse.json({ error: "评价失败" }, { status: 500 });
   }
 
   return NextResponse.json({ success: true });
