@@ -1,16 +1,27 @@
 const fs = require('fs');
 const https = require('https');
 
+const ref = process.env.SUPABASE_PROJECT_REF || process.env.SUPABASE_REF;
+if (!ref) {
+  console.error('请设置 SUPABASE_PROJECT_REF 环境变量');
+  process.exit(1);
+}
+const token = process.env.SUPABASE_ACCESS_TOKEN;
+if (!token) {
+  console.error('请设置 SUPABASE_ACCESS_TOKEN 环境变量');
+  process.exit(1);
+}
+
 const file = process.argv[2] || '014_chat_multimodal.sql';
 const sql = fs.readFileSync(`supabase/migrations/${file}`, 'utf8');
 const body = JSON.stringify({ query: sql });
 
 const options = {
   hostname: 'api.supabase.com',
-  path: '/v1/projects/vqihkqlyugkwwsokzbpk/database/query',
+  path: `/v1/projects/${ref}/database/query`,
   method: 'POST',
   headers: {
-    'Authorization': 'Bearer sbp_260e4ba71da538b24fef79910eb671f191dcebe0',
+    'Authorization': `Bearer ${token}`,
     'Content-Type': 'application/json',
     'Content-Length': Buffer.byteLength(body),
   },
