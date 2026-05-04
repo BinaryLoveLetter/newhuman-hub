@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { escapeLike } from "@/lib/security/input-sanitizer";
+import { cacheableJson, CACHE_PRESETS } from "@/lib/cache/response-cache";
 
 export async function GET(request: NextRequest) {
   const supabase = await createClient();
@@ -49,7 +50,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "查询失败" }, { status: 500 });
     }
 
-    return NextResponse.json({ agents: data, total: data?.length || 0 });
+    return cacheableJson({ agents: data, total: data?.length || 0 }, CACHE_PRESETS.storeList);
   } catch {
     return NextResponse.json(
       { error: "查询失败" },

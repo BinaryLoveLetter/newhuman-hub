@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { escapeLike } from "@/lib/security/input-sanitizer";
+import { cacheableJson, CACHE_PRESETS } from "@/lib/cache/response-cache";
 
 export async function GET(request: NextRequest) {
   try {
@@ -52,7 +53,7 @@ export async function GET(request: NextRequest) {
       joined: myMemberGroups.has(g.id as string),
     }));
 
-    return NextResponse.json({ groups: enriched, page, hasMore: (groups ?? []).length === limit });
+    return cacheableJson({ groups: enriched, page, hasMore: (groups ?? []).length === limit }, CACHE_PRESETS.groupList);
   } catch {
     return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });
   }

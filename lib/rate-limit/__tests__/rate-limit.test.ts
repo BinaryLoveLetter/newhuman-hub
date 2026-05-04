@@ -31,11 +31,12 @@ describe("Rate Limit Limiter", () => {
     vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "");
   });
 
-  it("should pass when Redis is not configured (graceful degradation)", async () => {
+  it("should pass when Redis is not configured (memory fallback)", async () => {
     const result = await checkRateLimit("chat", "user-123");
     expect(result.success).toBe(true);
     expect(result.limit).toBe(RATE_LIMIT_RULES.chat.limit);
-    expect(result.remaining).toBe(RATE_LIMIT_RULES.chat.limit);
+    expect(result.remaining).toBeGreaterThanOrEqual(0);
+    expect(result.remaining).toBeLessThanOrEqual(RATE_LIMIT_RULES.chat.limit);
   });
 
   it("should pass for unknown rule names", async () => {

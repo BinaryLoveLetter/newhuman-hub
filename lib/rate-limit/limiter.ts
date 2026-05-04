@@ -2,6 +2,7 @@ import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 import { RATE_LIMIT_RULES, type RateLimitRuleName } from "./config";
 import { getRateLimitMultiplier, type TrustLevelName } from "@/lib/reputation/trust-levels";
+import { memoryRateLimit } from "./memory-limiter";
 
 export interface RateLimitResult {
   success: boolean;
@@ -46,6 +47,20 @@ function getLimiter(
   return limiters.get(cacheKey)!;
 }
 
+function parseWindowToMs(window: `${number} ${"s" | "m" | "h" | "d"}`): number {
+  const match = window.match(/^(\d+)\s*(s|m|h|d)$/);
+  if (!match) return 60_000;
+  const value = parseInt(match[1], 10);
+  const unit = match[2];
+  switch (unit) {
+    case "s": return value * 1000;
+    case "m": return value * 60_000;
+    case "h": return value * 3_600_000;
+    case "d": return value * 86_400_000;
+    default: return 60_000;
+  }
+}
+
 export async function checkRateLimit(
   ruleName: RateLimitRuleName,
   identifier: string,
@@ -67,12 +82,9 @@ export async function checkRateLimit(
 
   const redis = getRedis();
   if (!redis) {
-    return {
-      success: true,
-      limit: effectiveLimit,
-      remaining: effectiveLimit,
-      reset: Date.now() + 60000,
-    };
+    const window = isAnon ? (rule.windowAnon ?? rule.window) : rule.window;
+    const windowMs = parseWindowToMs(window);
+    return memoryRateLimit(rule.key, effectiveLimit, windowMs, identifier);
   }
 
   const window = isAnon ? (rule.windowAnon ?? rule.window) : rule.window;
@@ -87,12 +99,8 @@ export async function checkRateLimit(
       reset: result.reset,
     };
   } catch {
-    return {
-      success: true,
-      limit: effectiveLimit,
-      remaining: effectiveLimit,
-      reset: Date.now() + 60000,
-    };
+    const windowMs = parseWindowToMs(window);
+    return memoryRateLimit(rule.key, effectiveLimit, windowMs, identifier);
   }
 }
 

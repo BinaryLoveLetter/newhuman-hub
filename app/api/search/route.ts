@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { escapeLike } from "@/lib/security/input-sanitizer";
 import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
+import { cacheableJson, CACHE_PRESETS } from "@/lib/cache/response-cache";
 
 export async function GET(request: NextRequest) {
   try {
@@ -70,7 +71,7 @@ export async function GET(request: NextRequest) {
       } catch {}
     }
 
-    return NextResponse.json({ results, query: q });
+    return cacheableJson({ results, query: q }, CACHE_PRESETS.searchResults);
   } catch {
     return NextResponse.json({ error: "搜索失败" }, { status: 500 });
   }

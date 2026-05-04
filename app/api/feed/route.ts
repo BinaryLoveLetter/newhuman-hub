@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { insertData } from "@/lib/supabase/typed-client";
 import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 import { addReputationPoints } from "@/lib/reputation/engine";
+import { cacheableJson, CACHE_PRESETS } from "@/lib/cache/response-cache";
 
 export async function GET(request: NextRequest) {
   try {
@@ -43,7 +44,7 @@ export async function GET(request: NextRequest) {
       liked: likedPostIds.includes(p.id as string),
     }));
 
-    return NextResponse.json({ posts: enrichedPosts, page, hasMore: (posts ?? []).length === limit });
+    return cacheableJson({ posts: enrichedPosts, page, hasMore: (posts ?? []).length === limit }, CACHE_PRESETS.feedList);
   } catch {
     return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });
   }

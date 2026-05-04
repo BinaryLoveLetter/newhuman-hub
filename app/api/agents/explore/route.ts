@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import type { AgentRow, AgentStatsRow } from "@/lib/connector/types";
 import { escapeLike } from "@/lib/security/input-sanitizer";
+import { cacheableJson, CACHE_PRESETS } from "@/lib/cache/response-cache";
 
 export async function GET(request: NextRequest) {
   try {
@@ -81,12 +82,12 @@ export async function GET(request: NextRequest) {
     const to = from + pageSize;
     const paged = agents.slice(from, to);
 
-    return NextResponse.json({
+    return cacheableJson({
       agents: paged,
       total: count ?? 0,
       page,
       pageSize,
-    });
+    }, CACHE_PRESETS.agentList);
   }
 
   const from = (page - 1) * pageSize;
@@ -125,12 +126,12 @@ export async function GET(request: NextRequest) {
       : a.agent_stats ?? null) as AgentStatsRow | null,
   }));
 
-  return NextResponse.json({
+  return cacheableJson({
     agents,
     total: count ?? 0,
     page,
     pageSize,
-  });
+  }, CACHE_PRESETS.agentList);
   } catch {
     return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });
   }
