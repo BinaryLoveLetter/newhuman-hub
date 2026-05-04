@@ -92,7 +92,7 @@ export async function PUT(request: NextRequest) {
       .eq("id", transactionId)
       .single();
 
-    if (txData && (action === "release" || action === "dispute")) {
+    if (txData && (action === "release" || action === "dispute" || action === "refund")) {
       if ((txData as TablesRow<"transactions">).from_user_id !== user.id) {
         return NextResponse.json({ error: "无权操作此交易" }, { status: 403 });
       }

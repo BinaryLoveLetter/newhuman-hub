@@ -23,6 +23,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "缺少 agentId 或 query" }, { status: 400 });
   }
 
+  const { data: agent } = await supabase
+    .from("agents")
+    .select("owner_id")
+    .eq("id", body.agentId)
+    .single();
+  if (!agent || (agent as unknown as { owner_id: string }).owner_id !== user.id) {
+    return NextResponse.json({ error: "无权搜索此 Agent 的记忆" }, { status: 403 });
+  }
+
   const [memoryResults, knowledgeResults] = await Promise.all([
     memoryManager.searchMemoriesFts(body.agentId, body.query, body.userId, body.groupId),
     memoryManager.retrieveKnowledge(body.agentId, body.query),

@@ -11,6 +11,15 @@ export async function GET(request: NextRequest) {
   const agentId = searchParams.get("agentId");
   if (!agentId) return NextResponse.json({ error: "缺少 agentId" }, { status: 400 });
 
+  const { data: agent } = await supabase
+    .from("agents")
+    .select("owner_id")
+    .eq("id", agentId)
+    .single();
+  if (!agent || (agent as unknown as { owner_id: string }).owner_id !== user.id) {
+    return NextResponse.json({ error: "无权查看此 Agent 的知识库" }, { status: 403 });
+  }
+
   const knowledgeList = await memoryManager.getKnowledgeList(agentId);
   return NextResponse.json({ knowledge: knowledgeList });
 }
@@ -36,6 +45,15 @@ export async function POST(request: NextRequest) {
 
   if (!body.agentId || !body.title || !body.sourceType || !body.content) {
     return NextResponse.json({ error: "缺少必要参数" }, { status: 400 });
+  }
+
+  const { data: agent } = await supabase
+    .from("agents")
+    .select("owner_id")
+    .eq("id", body.agentId)
+    .single();
+  if (!agent || (agent as unknown as { owner_id: string }).owner_id !== user.id) {
+    return NextResponse.json({ error: "无权操作此 Agent" }, { status: 403 });
   }
 
   const knowledge = await memoryManager.storeKnowledge({

@@ -28,6 +28,15 @@ export async function GET(
       return NextResponse.json({ error: "执行实例不存在" }, { status: 404 });
     }
 
+    const { data: workflowDef } = await supabase
+      .from("workflows")
+      .select("created_by")
+      .eq("id", execution.workflowId)
+      .single();
+    if (workflowDef && (workflowDef as unknown as { created_by: string }).created_by !== user.id) {
+      return NextResponse.json({ error: "无权查看此工作流执行" }, { status: 403 });
+    }
+
     return NextResponse.json(execution);
   } catch (error) {
     return NextResponse.json(
@@ -57,6 +66,18 @@ export async function POST(
   }
 
   const { action, context } = body;
+
+  const { data: executionCheck } = await supabase
+    .from("workflow_executions")
+    .select("workflow_id, workflows(created_by)")
+    .eq("id", id)
+    .single();
+  if (executionCheck) {
+    const wfOwner = ((executionCheck as Record<string, unknown>).workflows as { created_by: string } | null)?.created_by;
+    if (wfOwner && wfOwner !== user.id) {
+      return NextResponse.json({ error: "无权操作此工作流执行" }, { status: 403 });
+    }
+  }
 
   try {
     switch (action) {

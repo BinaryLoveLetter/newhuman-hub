@@ -48,6 +48,23 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "缺少必要参数" }, { status: 400 });
   }
 
+  const { data: membership } = await supabase
+    .from("group_members")
+    .select("user_id")
+    .eq("group_id", groupId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (!membership) {
+    const { data: dmChat } = await supabase
+      .from("direct_chats")
+      .select("user1_id, user2_id")
+      .eq("group_id", groupId)
+      .single();
+    if (!dmChat || ((dmChat as { user1_id: string; user2_id: string }).user1_id !== user.id && (dmChat as { user1_id: string; user2_id: string }).user2_id !== user.id)) {
+      return NextResponse.json({ error: "您不是该群组成员" }, { status: 403 });
+    }
+  }
+
   const inputGuard = promptGuard.checkInput(content);
   if (!inputGuard.isSafe) {
     return NextResponse.json(

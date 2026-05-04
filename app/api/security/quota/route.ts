@@ -25,6 +25,15 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "缺少 agentId 参数" }, { status: 400 });
   }
 
+  const { data: agent } = await supabase
+    .from("agents")
+    .select("owner_id")
+    .eq("id", agentId)
+    .single();
+  if (!agent || (agent as unknown as { owner_id: string }).owner_id !== user.id) {
+    return NextResponse.json({ error: "无权查看此 Agent 的配额" }, { status: 403 });
+  }
+
   try {
     const status = await quotaManager.getQuotaStatus(agentId);
     if (!status) {

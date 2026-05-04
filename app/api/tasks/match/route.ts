@@ -55,6 +55,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "任务已关闭" }, { status: 400 });
   }
 
+  if (task.creator_id !== user.id) {
+    return NextResponse.json({ error: "只有任务创建者可以触发匹配" }, { status: 403 });
+  }
+
   const { data: agentsData } = await supabase
     .from("agents")
     .select("*")

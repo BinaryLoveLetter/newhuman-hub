@@ -16,6 +16,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "缺少文件或 agentId" }, { status: 400 });
   }
 
+  const { data: agent } = await supabase
+    .from("agents")
+    .select("owner_id")
+    .eq("id", agentId)
+    .single();
+  if (!agent || (agent as unknown as { owner_id: string }).owner_id !== user.id) {
+    return NextResponse.json({ error: "无权操作此 Agent" }, { status: 403 });
+  }
+
   const allowedTypes = [
     "text/plain",
     "text/markdown",

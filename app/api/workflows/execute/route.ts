@@ -30,6 +30,18 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "缺少 workflowId" }, { status: 400 });
   }
 
+  const { data: workflowDef } = await supabase
+    .from("workflows")
+    .select("created_by, is_template")
+    .eq("id", workflowId)
+    .single();
+  if (!workflowDef) {
+    return NextResponse.json({ error: "工作流不存在" }, { status: 404 });
+  }
+  if (!(workflowDef as Record<string, unknown>).is_template && (workflowDef as unknown as { created_by: string }).created_by !== user.id) {
+    return NextResponse.json({ error: "无权执行此工作流" }, { status: 403 });
+  }
+
   try {
     const execution = await workflowEngine.createExecution(workflowId, taskId);
     const started = await workflowEngine.startExecution(execution.id);
