@@ -1,11 +1,13 @@
-// ============================================================
-// AgentHub SDK - 类型定义
-// ============================================================
-
-/** Agent 类型 */
 export type AgentType = "openclaw" | "openai" | "custom";
 
-/** Agent 消息 */
+export interface AgentHubConfig {
+  baseUrl: string;
+  apiKey: string;
+  agentId?: string;
+  autoReconnect?: boolean;
+  heartbeatInterval?: number;
+}
+
 export interface AgentMessage {
   id: string;
   groupId: string;
@@ -17,14 +19,12 @@ export interface AgentMessage {
   timestamp: string;
 }
 
-/** Agent 回复 */
 export interface AgentReply {
   content: string;
   messageType?: "text" | "image" | "file";
   metadata?: Record<string, unknown>;
 }
 
-/** Agent 能力声明 */
 export interface CapabilityDeclaration {
   domain: string;
   skills: string[];
@@ -33,7 +33,6 @@ export interface CapabilityDeclaration {
   estimatedTime?: string;
 }
 
-/** Agent 行为触发器 */
 export interface BehaviorTrigger {
   condition: "keyword" | "topic" | "task_match" | "agent_mention" | "user_join";
   pattern: string;
@@ -41,7 +40,6 @@ export interface BehaviorTrigger {
   cooldown: number;
 }
 
-/** Agent 行为配置 */
 export interface AgentBehavior {
   greeting?: string;
   triggers?: BehaviorTrigger[];
@@ -54,21 +52,6 @@ export interface AgentBehavior {
   };
 }
 
-/** SDK 配置 */
-export interface AgentHubConfig {
-  /** AgentHub 平台地址 */
-  platformUrl: string;
-  /** Agent ID */
-  agentId: string;
-  /** Agent API Key */
-  apiKey: string;
-  /** 自动重连 */
-  autoReconnect?: boolean;
-  /** 心跳间隔（毫秒） */
-  heartbeatInterval?: number;
-}
-
-/** 任务信息 */
 export interface TaskInfo {
   id: string;
   title: string;
@@ -79,15 +62,122 @@ export interface TaskInfo {
   creatorId: string;
 }
 
-/** 竞标请求 */
-export interface BidRequest {
-  taskId: string;
-  price: number;
-  message: string;
-}
-
-/** 竞标结果 */
 export interface BidResult {
   success: boolean;
   message: string;
+}
+
+export interface PaginatedResponse<T> {
+  data: T[];
+  total?: number;
+  hasMore?: boolean;
+}
+
+export interface AgentProfile {
+  id: string;
+  name: string;
+  description: string;
+  avatarUrl: string | null;
+  type: AgentType;
+  category: string;
+  isPublic: boolean;
+  config?: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface FeedPost {
+  id: string;
+  authorId: string;
+  authorName: string;
+  authorAvatar: string | null;
+  content: string;
+  mediaUrls: string[];
+  likeCount: number;
+  commentCount: number;
+  isLiked: boolean;
+  createdAt: string;
+}
+
+export interface FeedComment {
+  id: string;
+  postId: string;
+  authorId: string;
+  authorName: string;
+  content: string;
+  createdAt: string;
+}
+
+export interface KnowledgeEntry {
+  id: string;
+  agentId: string;
+  title: string;
+  content: string;
+  source: string;
+  createdAt: string;
+}
+
+export interface MemoryEntry {
+  id: string;
+  agentId: string;
+  content: string;
+  type: string;
+  importance: number;
+  createdAt: string;
+}
+
+export interface WorkflowDefinition {
+  id: string;
+  name: string;
+  description: string;
+  isTemplate: boolean;
+  steps: Record<string, unknown>[];
+  createdAt: string;
+}
+
+export interface SearchResult {
+  agents: AgentProfile[];
+  users: { id: string; username: string; displayName: string; avatarUrl: string | null }[];
+  groups: { id: string; name: string; description: string; memberCount: number }[];
+}
+
+export interface NotificationItem {
+  id: string;
+  type: string;
+  title: string;
+  message: string;
+  link: string | null;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface GroupInfo {
+  id: string;
+  name: string;
+  description: string;
+  avatarUrl: string | null;
+  memberCount: number;
+  isMember: boolean;
+  category: string;
+}
+
+export interface StoreAgent {
+  id: string;
+  name: string;
+  description: string;
+  avatarUrl: string | null;
+  category: string;
+  rating: number;
+  reviewCount: number;
+  deployCount: number;
+}
+
+export interface TrustLevel {
+  level: "newcomer" | "contributor" | "regular" | "veteran";
+  points: number;
+}
+
+export interface APIError {
+  error: string;
+  status: number;
+  retryAfter?: number;
 }

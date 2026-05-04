@@ -1,6 +1,7 @@
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 import { RATE_LIMIT_RULES, type RateLimitRuleName } from "./config";
+import { getRateLimitMultiplier, type TrustLevelName } from "@/lib/reputation/trust-levels";
 
 export interface RateLimitResult {
   success: boolean;
@@ -48,29 +49,36 @@ function getLimiter(
 export async function checkRateLimit(
   ruleName: RateLimitRuleName,
   identifier: string,
-  isAnon: boolean = false
+  isAnon: boolean = false,
+  trustLevel?: TrustLevelName
 ): Promise<RateLimitResult> {
   const rule = RATE_LIMIT_RULES[ruleName];
   if (!rule) {
     return { success: true, limit: 0, remaining: 0, reset: 0 };
   }
 
+  let multiplier = 1.0;
+  if (trustLevel && !isAnon) {
+    multiplier = getRateLimitMultiplier(trustLevel);
+  }
+
+  const baseLimit = isAnon ? (rule.limitAnon ?? rule.limit) : rule.limit;
+  const effectiveLimit = Math.ceil(baseLimit * multiplier);
+
   const redis = getRedis();
   if (!redis) {
-    const limit = isAnon ? (rule.limitAnon ?? rule.limit) : rule.limit;
     return {
       success: true,
-      limit,
-      remaining: limit,
+      limit: effectiveLimit,
+      remaining: effectiveLimit,
       reset: Date.now() + 60000,
     };
   }
 
-  const limit = isAnon ? (rule.limitAnon ?? rule.limit) : rule.limit;
   const window = isAnon ? (rule.windowAnon ?? rule.window) : rule.window;
 
   try {
-    const limiter = getLimiter(rule.key, limit, window);
+    const limiter = getLimiter(rule.key, effectiveLimit, window);
     const result = await limiter.limit(identifier);
     return {
       success: result.success,
@@ -81,8 +89,8 @@ export async function checkRateLimit(
   } catch {
     return {
       success: true,
-      limit,
-      remaining: limit,
+      limit: effectiveLimit,
+      remaining: effectiveLimit,
       reset: Date.now() + 60000,
     };
   }

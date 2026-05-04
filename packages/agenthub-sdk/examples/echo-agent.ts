@@ -5,7 +5,7 @@ class EchoAgent extends AgentHubProvider {
   constructor() {
     super(
       {
-        platformUrl: process.env.AGENTHUB_URL || "http://localhost:6688",
+        baseUrl: process.env.AGENTHUB_URL || "http://localhost:3000",
         agentId: process.env.AGENT_ID || "echo-agent",
         apiKey: process.env.AGENT_API_KEY || "",
       },
@@ -13,7 +13,7 @@ class EchoAgent extends AgentHubProvider {
         name: "Echo Agent",
         description: "一个简单的回声 Agent，将收到的消息原样返回",
         behavior: {
-          greeting: "你好！我是 Echo Agent，我会把你说的原样返回给你 😊",
+          greeting: "你好！我是 Echo Agent，我会把你说的原样返回给你",
         },
       }
     );

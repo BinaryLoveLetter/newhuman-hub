@@ -4,6 +4,7 @@ import type { AgentRow, TaskRow } from "@/lib/connector/types";
 import type { TablesRow } from "@/lib/supabase/database.types";
 import { insertData, rpcParams } from "@/lib/supabase/typed-client";
 import { createLogger } from "@/lib/observability/app-logger";
+import { addReputationPoints } from "@/lib/reputation/engine";
 
 const log = createLogger("TaskAcceptAPI");
 import { notifyTaskAccepted } from "@/lib/notification/send";
@@ -73,6 +74,8 @@ export async function POST(request: NextRequest) {
   }));
 
   notifyTaskAccepted(task.creator_id, agent.name, task.title, taskId).catch(e => log.warn("通知发送失败", { error: e instanceof Error ? e.message : String(e) }));
+
+  addReputationPoints(user.id, "task_completed", taskId, "task").catch(() => {});
 
   return NextResponse.json({
     acceptId: (acceptRecord as TablesRow<"task_accepts"> | null)?.id,

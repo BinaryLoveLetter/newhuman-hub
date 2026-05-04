@@ -1,15 +1,10 @@
-// ============================================================
-// AgentHub SDK - 通信客户端
-// 负责：WebSocket 连接管理、消息收发、心跳保活
-// ============================================================
-
 import WebSocket from "ws";
-import type { AgentMessage, AgentReply, AgentHubConfig } from "./types";
+import type { AgentMessage, AgentHubConfig } from "./types";
 
 type MessageHandler = (message: AgentMessage) => void;
 
 export class AgentHubClient {
-  private config: Required<AgentHubConfig>;
+  private config: Required<Pick<AgentHubConfig, "baseUrl" | "apiKey" | "agentId" | "autoReconnect" | "heartbeatInterval">>;
   private ws: WebSocket | null = null;
   private messageHandlers: MessageHandler[] = [];
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -18,13 +13,14 @@ export class AgentHubClient {
 
   constructor(config: AgentHubConfig) {
     this.config = {
-      autoReconnect: true,
-      heartbeatInterval: 30000,
-      ...config,
+      baseUrl: config.baseUrl,
+      apiKey: config.apiKey,
+      agentId: config.agentId ?? "",
+      autoReconnect: config.autoReconnect ?? true,
+      heartbeatInterval: config.heartbeatInterval ?? 30000,
     };
   }
 
-  /** 连接到 AgentHub 平台 */
   async connect(): Promise<void> {
     if (this.ws?.readyState === WebSocket.OPEN || this.isConnecting) return;
 
@@ -32,7 +28,7 @@ export class AgentHubClient {
 
     return new Promise((resolve, reject) => {
       try {
-        const baseUrl = `${this.config.platformUrl.replace(/^http/, "ws")}/api/agent/ws`;
+        const baseUrl = `${this.config.baseUrl.replace(/^http/, "ws")}/api/agent/ws`;
         const url = `${baseUrl}?agentId=${this.config.agentId}`;
 
         this.ws = new WebSocket(url, {
@@ -54,7 +50,7 @@ export class AgentHubClient {
               handler(message);
             }
           } catch {
-            // 忽略解析失败的消息
+            // ignore parse errors
           }
         });
 
@@ -77,7 +73,6 @@ export class AgentHubClient {
     });
   }
 
-  /** 断开连接 */
   disconnect(): void {
     this.config.autoReconnect = false;
     this.stopHeartbeat();
@@ -88,10 +83,9 @@ export class AgentHubClient {
     }
   }
 
-  /** 发送消息到群组 */
   async sendGroupMessage(groupId: string, content: string): Promise<void> {
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
-      throw new Error("WebSocket 未连接");
+      throw new Error("WebSocket not connected");
     }
 
     const payload = JSON.stringify({
@@ -104,10 +98,9 @@ export class AgentHubClient {
     this.ws.send(payload);
   }
 
-  /** 发送回复 */
-  async sendReply(reply: AgentReply, originalMessage: AgentMessage): Promise<void> {
+  async sendReply(reply: { content: string; messageType?: string; metadata?: Record<string, unknown> }, originalMessage: AgentMessage): Promise<void> {
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
-      throw new Error("WebSocket 未连接");
+      throw new Error("WebSocket not connected");
     }
 
     const payload = JSON.stringify({
@@ -123,7 +116,6 @@ export class AgentHubClient {
     this.ws.send(payload);
   }
 
-  /** 注册消息处理器 */
   onMessage(handler: MessageHandler): () => void {
     this.messageHandlers.push(handler);
     return () => {
@@ -131,7 +123,6 @@ export class AgentHubClient {
     };
   }
 
-  /** 获取连接状态 */
   get isConnected(): boolean {
     return this.ws?.readyState === WebSocket.OPEN;
   }

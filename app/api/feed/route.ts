@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { insertData } from "@/lib/supabase/typed-client";
 import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
+import { addReputationPoints } from "@/lib/reputation/engine";
 
 export async function GET(request: NextRequest) {
   try {
@@ -83,6 +84,9 @@ export async function POST(request: NextRequest) {
     })).select("id").single();
 
     if (error) return NextResponse.json({ error: "发布动态失败" }, { status: 500 });
+
+    addReputationPoints(user.id, "post_create", (data as { id: string }).id, "post").catch(() => {});
+
     return NextResponse.json({ postId: (data as { id: string }).id }, { status: 201 });
   } catch {
     return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });

@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { insertData, updateData } from "@/lib/supabase/typed-client";
 import { createLogger } from "@/lib/observability/app-logger";
 import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
+import { addReputationPoints } from "@/lib/reputation/engine";
 
 const log = createLogger("FriendsAPI");
 
@@ -136,6 +137,9 @@ export async function PATCH(request: NextRequest) {
 
       const { error } = await supabase.from("friendships").update(updateData("friendships", { status: "accepted" })).eq("id", friendshipId);
       if (error) return NextResponse.json({ error: "接受失败" }, { status: 500 });
+
+      addReputationPoints(user.id, "user_followed", friendshipId, "friendship").catch(() => {});
+      addReputationPoints(f.requester_id, "user_followed", friendshipId, "friendship").catch(() => {});
 
       await supabase.from("notifications").insert(insertData("notifications", {
         user_id: f.requester_id,

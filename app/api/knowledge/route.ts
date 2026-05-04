@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { memoryManager } from "@/lib/memory/memory-manager";
+import { addReputationPoints } from "@/lib/reputation/engine";
 
 export async function GET(request: NextRequest) {
   const supabase = await createClient();
@@ -68,6 +69,8 @@ export async function POST(request: NextRequest) {
   if (!knowledge) {
     return NextResponse.json({ error: "存储失败" }, { status: 500 });
   }
+
+  addReputationPoints(user.id, "knowledge_contributed", body.agentId, "knowledge").catch(() => {});
 
   return NextResponse.json({ knowledge });
 }

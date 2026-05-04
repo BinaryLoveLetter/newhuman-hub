@@ -14,6 +14,15 @@ const compat = new FlatCompat({
 const eslintConfig = [
   ...compat.extends("next/core-web-vitals"),
   {
+    ignores: [
+      "packages/**",
+      "scripts/**",
+      "postcss.config.mjs",
+      "next.config.ts",
+      "eslint.config.mjs",
+    ],
+  },
+  {
     languageOptions: {
       parser: tsParser,
       parserOptions: {
