@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
 
   const { data: agent, error: agentError } = await supabase
     .from("agents")
-    .select("*")
+    .select("id")
     .eq("id", agentId)
     .eq("owner_id", user.id)
     .single();

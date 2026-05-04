@@ -78,7 +78,7 @@ export async function GET(request: NextRequest) {
 
     let query = supabase
       .from("workflows")
-      .select("*")
+      .select("id, name, description, steps, connections, category, is_template, created_by, created_at, updated_at")
       .eq("created_by", user.id)
       .order("updated_at", { ascending: false });
 

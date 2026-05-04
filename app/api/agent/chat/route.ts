@@ -18,6 +18,7 @@ import { memoryContextBuilder } from "@/lib/memory/context-builder";
 import { memoryManager } from "@/lib/memory/memory-manager";
 import { scoreMessageRelevance } from "@/lib/memory/relevance-scorer";
 import { detectRememberCommand, extractUserPreferences } from "@/lib/memory/preference-extractor";
+import { moderateContent, getSensitiveWords, shouldBlockContent } from "@/lib/moderation/content-filter";
 import type { AgentRow, SessionAgentRow } from "@/lib/connector/types";
 import type { Json } from "@/lib/supabase/database.types";
 import { insertData } from "@/lib/supabase/typed-client";
@@ -76,6 +77,21 @@ export async function POST(request: NextRequest) {
       { status: 400 }
     );
   }
+
+  const sensitiveWords = await getSensitiveWords(async () => {
+    const { data } = await supabase
+      .from("sensitive_words")
+      .select("word, category, severity, action, replacement");
+    return (data ?? []) as Array<{ word: string; category: string; severity: string; action: string; replacement: string }>;
+  });
+  const moderationResult = moderateContent(content, sensitiveWords);
+  if (shouldBlockContent(moderationResult)) {
+    return NextResponse.json(
+      { error: "消息包含禁止内容，无法发送", matchedWords: moderationResult.matchedWords },
+      { status: 400 }
+    );
+  }
+  const effectiveContent = moderationResult.action === "replace" ? moderationResult.filteredContent : content;
 
   const { data: sessionAgents } = await supabase
     .from("session_agents")
@@ -174,7 +190,7 @@ export async function POST(request: NextRequest) {
         groupId,
         senderId: currentUserId,
         senderName: currentSenderName,
-        content,
+        content: effectiveContent,
         messageType: "text",
         timestamp: new Date().toISOString(),
         metadata: memoryContext ? { memoryContext } : undefined,

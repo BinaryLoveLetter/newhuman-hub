@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
 
   const { data: taskData } = await supabase
     .from("tasks")
-    .select("*")
+    .select("id, status, creator_id, chat_group_id, category, title, description, budget")
     .eq("id", taskId)
     .single();
 
@@ -61,7 +61,7 @@ export async function POST(request: NextRequest) {
 
   const { data: agentsData } = await supabase
     .from("agents")
-    .select("*")
+    .select("id, name, behavior")
     .eq("is_public", true)
     .in("status", ["online", "busy"]);
 

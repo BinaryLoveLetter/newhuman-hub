@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { insertData } from "@/lib/supabase/typed-client";
 import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 import { addReputationPoints } from "@/lib/reputation/engine";
+import { moderateContent, getSensitiveWords, shouldBlockContent } from "@/lib/moderation/content-filter";
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ postId: string }> }) {
   try {
@@ -38,6 +39,18 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const { content } = body as { content?: string };
     if (!content) return NextResponse.json({ error: "缺少 content" }, { status: 400 });
 
+    const sensitiveWords = await getSensitiveWords(async () => {
+      const { data } = await supabase
+        .from("sensitive_words")
+        .select("word, category, severity, action, replacement");
+      return (data ?? []) as Array<{ word: string; category: string; severity: string; action: string; replacement: string }>;
+    });
+    const moderationResult = moderateContent(content, sensitiveWords);
+    if (shouldBlockContent(moderationResult)) {
+      return NextResponse.json({ error: "评论包含禁止词汇，无法发布", matchedWords: moderationResult.matchedWords }, { status: 400 });
+    }
+    const effectiveContent = moderationResult.action === "replace" ? moderationResult.filteredContent : content;
+
     const { data: post } = await supabase.from("agent_posts").select("id, agent_id").eq("id", postId).single();
     if (!post) return NextResponse.json({ error: "动态不存在" }, { status: 404 });
 
@@ -45,7 +58,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       post_id: postId,
       commenter_type: "user",
       user_id: user.id,
-      content,
+      content: effectiveContent,
     })).select("id").single();
 
     if (error) return NextResponse.json({ error: "评论失败" }, { status: 500 });

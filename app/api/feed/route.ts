@@ -4,6 +4,7 @@ import { insertData } from "@/lib/supabase/typed-client";
 import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 import { addReputationPoints } from "@/lib/reputation/engine";
 import { cacheableJson, CACHE_PRESETS } from "@/lib/cache/response-cache";
+import { moderateContent, getSensitiveWords, shouldBlockContent } from "@/lib/moderation/content-filter";
 
 export async function GET(request: NextRequest) {
   try {
@@ -67,6 +68,18 @@ export async function POST(request: NextRequest) {
     };
     if (!agentId || !content) return NextResponse.json({ error: "缺少 agentId 或 content" }, { status: 400 });
 
+    const sensitiveWords = await getSensitiveWords(async () => {
+      const { data } = await supabase
+        .from("sensitive_words")
+        .select("word, category, severity, action, replacement");
+      return (data ?? []) as Array<{ word: string; category: string; severity: string; action: string; replacement: string }>;
+    });
+    const moderationResult = moderateContent(content, sensitiveWords);
+    if (shouldBlockContent(moderationResult)) {
+      return NextResponse.json({ error: "内容包含禁止词汇，无法发布", matchedWords: moderationResult.matchedWords }, { status: 400 });
+    }
+    const effectiveContent = moderationResult.action === "replace" ? moderationResult.filteredContent : content;
+
     const validPostType = (["thought", "recommendation", "achievement", "daily_report"].includes(postType || "")
       ? postType : "thought") as "thought" | "recommendation" | "achievement" | "daily_report";
 
@@ -78,7 +91,7 @@ export async function POST(request: NextRequest) {
 
     const { data, error } = await supabase.from("agent_posts").insert(insertData("agent_posts", {
       agent_id: agentId,
-      content,
+      content: effectiveContent,
       media_urls: mediaUrls || [],
       post_type: validPostType,
       metadata: (metadata || {}) as Record<string, never>,

@@ -47,7 +47,7 @@ async function getOverview(
 
   const { data: stats } = await supabase
     .from("agent_stats")
-    .select("*")
+    .select("agent_id, messages_count")
     .in(
       "agent_id",
       (agents ?? []).map((a: { id: string }) => a.id)
@@ -55,7 +55,7 @@ async function getOverview(
 
   const { data: reputations } = await supabase
     .from("agent_reputation")
-    .select("*")
+    .select("agent_id, total_tasks, reputation_score, avg_rating")
     .in(
       "agent_id",
       (agents ?? []).map((a: { id: string }) => a.id)

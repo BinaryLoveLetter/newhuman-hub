@@ -79,6 +79,8 @@ export default function ChatPage() {
     }
   }, []);
 
+  const userCacheRef = useRef<Map<string, UserRow>>(new Map());
+
   useEffect(() => {
     const supabase = getSupabase();
 
@@ -146,8 +148,14 @@ export default function ChatPage() {
         const newMsg = payload.new as MessageRow;
         let sender: UserRow | null = null;
         if (newMsg.sender_id && newMsg.sender_type === "user") {
-          const { data } = await supabase.from("users").select("*").eq("id", newMsg.sender_id).single();
-          sender = data;
+          const cached = userCacheRef.current.get(newMsg.sender_id);
+          if (cached) {
+            sender = cached;
+          } else {
+            const { data } = await supabase.from("users").select("id, display_name, username, avatar_url").eq("id", newMsg.sender_id).single();
+            sender = data as unknown as UserRow;
+            if (sender) userCacheRef.current.set(newMsg.sender_id, sender);
+          }
         }
         setMessages(prev => {
           if (prev.some(m => m.id === newMsg.id)) return prev;

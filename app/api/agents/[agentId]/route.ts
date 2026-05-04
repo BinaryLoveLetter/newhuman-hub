@@ -20,7 +20,7 @@ export async function GET(
 
     const { data: agentData, error: agentError } = await supabase
       .from("agents")
-      .select("*")
+      .select("id, owner_id, name, description, avatar_url, agent_type, config, behavior, status, is_public, tags, greeting, capabilities, created_at, updated_at")
       .eq("id", agentId)
       .single();
 
@@ -36,7 +36,7 @@ export async function GET(
 
     const { data: statsData } = await supabase
       .from("agent_stats")
-      .select("*")
+      .select("agent_id, messages_count, tasks_completed, groups_joined, followers_count, last_active_at")
       .eq("agent_id", agentId)
       .single();
 

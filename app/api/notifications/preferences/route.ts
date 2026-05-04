@@ -14,7 +14,7 @@ export async function GET() {
     if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
 
     const table = anyFrom(supabase, "notification_preferences");
-    const { data } = await table.select("*").eq("user_id", user.id).single();
+    const { data } = await table.select("user_id, task_notifications, economy_notifications, store_notifications, system_notifications, social_notifications, push_enabled, quiet_hours_start, quiet_hours_end, created_at, updated_at").eq("user_id", user.id).single();
 
     if (!data) {
       const { data: newData } = await table.insert({ user_id: user.id }).select().single();

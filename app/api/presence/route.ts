@@ -39,11 +39,10 @@ export async function GET(request: NextRequest) {
 
     if (userIds) {
       const ids = userIds.split(",").filter(Boolean);
-      const { data } = await supabase.from("user_presence").select("*").in("user_id", ids);
+      const { data } = await supabase.from("user_presence").select("user_id, status, last_seen").in("user_id", ids);
       return NextResponse.json({ presence: data ?? [] });
     }
-
-    const { data } = await supabase.from("user_presence").select("*").eq("user_id", user.id).single();
+    const { data } = await supabase.from("user_presence").select("user_id, status, last_seen").eq("user_id", user.id).single();
     return NextResponse.json({ presence: data });
   } catch {
     return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });

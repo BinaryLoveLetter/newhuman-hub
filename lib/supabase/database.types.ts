@@ -1206,6 +1206,111 @@ export interface Database {
           { constraint_name: "group_tags_group_id_fkey"; referenced_relation: "groups"; referenced_columns: ["id"] }
         ];
       };
+      reports: {
+        Row: {
+          id: string;
+          reporter_id: string;
+          target_type: string;
+          target_id: string;
+          reason: string;
+          description: string;
+          status: string;
+          resolved_by: string | null;
+          resolution_note: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          reporter_id: string;
+          target_type: string;
+          target_id: string;
+          reason: string;
+          description?: string;
+          status?: string;
+          resolved_by?: string | null;
+          resolution_note?: string;
+        };
+        Update: {
+          id?: string;
+          reporter_id?: string;
+          target_type?: string;
+          target_id?: string;
+          reason?: string;
+          description?: string;
+          status?: string;
+          resolved_by?: string | null;
+          resolution_note?: string;
+        };
+        Relationships: [
+          { constraint_name: "reports_reporter_id_fkey"; referenced_relation: "users"; referenced_columns: ["id"] },
+          { constraint_name: "reports_resolved_by_fkey"; referenced_relation: "users"; referenced_columns: ["id"] }
+        ];
+      };
+      sensitive_words: {
+        Row: {
+          id: string;
+          word: string;
+          category: string;
+          severity: string;
+          action: string;
+          replacement: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          word: string;
+          category: string;
+          severity: string;
+          action: string;
+          replacement?: string;
+        };
+        Update: {
+          id?: string;
+          word?: string;
+          category?: string;
+          severity?: string;
+          action?: string;
+          replacement?: string;
+        };
+        Relationships: [];
+      };
+      content_moderations: {
+        Row: {
+          id: string;
+          content_type: string;
+          content_id: string;
+          user_id: string;
+          original_content: string;
+          filtered_content: string | null;
+          matched_words: string[];
+          action_taken: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          content_type: string;
+          content_id: string;
+          user_id: string;
+          original_content: string;
+          filtered_content?: string | null;
+          matched_words?: string[];
+          action_taken: string;
+        };
+        Update: {
+          id?: string;
+          content_type?: string;
+          content_id?: string;
+          user_id?: string;
+          original_content?: string;
+          filtered_content?: string | null;
+          matched_words?: string[];
+          action_taken?: string;
+        };
+        Relationships: [
+          { constraint_name: "content_moderations_user_id_fkey"; referenced_relation: "users"; referenced_columns: ["id"] }
+        ];
+      };
     };
     Views: Record<string, never>;
     Functions: {
@@ -1259,6 +1364,15 @@ export interface Database {
       cleanup_expired_memories: {
         Args: Record<string, never>;
         Returns: undefined;
+      };
+      get_unread_counts: {
+        Args: {
+          p_user_id: string;
+        };
+        Returns: {
+          group_id: string;
+          unread_count: number;
+        }[];
       };
     };
     Enums: Record<string, never>;

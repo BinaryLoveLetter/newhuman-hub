@@ -4,6 +4,7 @@ import { insertData, updateData } from "@/lib/supabase/typed-client";
 import { createLogger } from "@/lib/observability/app-logger";
 import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 import { addReputationPoints } from "@/lib/reputation/engine";
+import { buildFriendRequestEmail, sendEmail } from "@/lib/email/service";
 
 const log = createLogger("FriendsAPI");
 
@@ -64,6 +65,22 @@ export async function POST(request: NextRequest) {
       related_id: user.id,
       related_type: "friend_request",
     }));
+
+    const { data: addresseeProfile } = await supabase
+      .from("users")
+      .select("email")
+      .eq("id", addresseeId)
+      .single();
+    const addresseeEmail = (addresseeProfile as { email: string | null } | null)?.email;
+    if (addresseeEmail) {
+      const email = buildFriendRequestEmail({
+        userName: addresseeEmail,
+        requesterName: (targetUser as { display_name: string }).display_name,
+        actionUrl: `${process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:6688"}/contacts`,
+        siteName: "AgentHub",
+      });
+      sendEmail(email).catch(e => log.warn("好友请求邮件发送失败", { error: e instanceof Error ? e.message : String(e) }));
+    }
 
     return NextResponse.json({ message: "好友请求已发送" });
   } catch {
@@ -126,7 +143,7 @@ export async function PATCH(request: NextRequest) {
     const { friendshipId, action } = body as { friendshipId?: string; action?: string };
     if (!friendshipId || !action) return NextResponse.json({ error: "缺少参数" }, { status: 400 });
 
-    const { data: friendship } = await supabase.from("friendships").select("*").eq("id", friendshipId).single();
+    const { data: friendship } = await supabase.from("friendships").select("id, requester_id, addressee_id, status").eq("id", friendshipId).single();
     if (!friendship) return NextResponse.json({ error: "好友请求不存在" }, { status: 404 });
 
     const f = friendship as { requester_id: string; addressee_id: string; status: string };

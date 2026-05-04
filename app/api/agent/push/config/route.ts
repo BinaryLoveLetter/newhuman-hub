@@ -12,11 +12,11 @@ export async function GET(request: NextRequest) {
     const agentId = searchParams.get("agentId");
 
     if (agentId) {
-      const { data } = await supabase.from("agent_push_config").select("*").eq("user_id", user.id).eq("agent_id", agentId).maybeSingle();
+      const { data } = await supabase.from("agent_push_config").select("id, user_id, agent_id, push_types, enabled, created_at, updated_at").eq("user_id", user.id).eq("agent_id", agentId).maybeSingle();
       return NextResponse.json({ config: data });
     }
 
-    const { data } = await supabase.from("agent_push_config").select("*").eq("user_id", user.id);
+    const { data } = await supabase.from("agent_push_config").select("id, user_id, agent_id, push_types, enabled, created_at, updated_at").eq("user_id", user.id);
     return NextResponse.json({ configs: data ?? [] });
   } catch {
     return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });

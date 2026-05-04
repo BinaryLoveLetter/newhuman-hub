@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { rpcParams } from "@/lib/supabase/typed-client";
 
 interface GroupInfo {
   id: string;
@@ -63,15 +64,14 @@ export async function GET(_request: NextRequest) {
       }
     }
 
-    const { data: unreadData } = await supabase
-      .from("message_reads")
-      .select("group_id, last_read_at")
-      .eq("user_id", user.id);
+    const { data: unreadData } = await supabase.rpc("get_unread_counts", rpcParams({
+      p_user_id: user.id,
+    }));
 
-    const unreadMap = new Map<string, string>();
+    const unreadMap = new Map<string, number>();
     if (unreadData) {
-      for (const ur of unreadData as { group_id: string; last_read_at: string }[]) {
-        unreadMap.set(ur.group_id, ur.last_read_at);
+      for (const row of unreadData as { group_id: string; unread_count: number }[]) {
+        unreadMap.set(row.group_id, row.unread_count);
       }
     }
 
@@ -108,16 +108,10 @@ export async function GET(_request: NextRequest) {
 
     const conversations = typedGroups.map(g => {
       const lastMsg = lastMsgMap.get(g.id);
-      const lastReadAt = unreadMap.get(g.id);
       const isDM = g.group_type === "dm";
       const dmUser = dmUserMap.get(g.id);
 
-      let unreadCount = 0;
-      if (lastMsg && lastReadAt && new Date(lastMsg.created_at) > new Date(lastReadAt)) {
-        unreadCount = 1;
-      } else if (lastMsg && !lastReadAt) {
-        unreadCount = 1;
-      }
+      const unreadCount = unreadMap.get(g.id) ?? 0;
 
       let displayName = g.name;
       let displayAvatar: string | null = g.avatar_url;
@@ -153,8 +147,7 @@ export async function GET(_request: NextRequest) {
     });
 
     return NextResponse.json({ conversations });
-  } catch (e) {
-    const message = e instanceof Error ? e.message : "获取会话列表失败";
-    return NextResponse.json({ error: message }, { status: 500 });
+  } catch {
+    return NextResponse.json({ error: "获取会话列表失败" }, { status: 500 });
   }
 }

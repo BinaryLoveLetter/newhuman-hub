@@ -34,7 +34,7 @@ export async function POST(request: NextRequest) {
 
   const { data: agentData } = await supabase
     .from("agents")
-    .select("*")
+    .select("id, name")
     .eq("id", agentId)
     .eq("owner_id", user.id)
     .single();
@@ -47,7 +47,7 @@ export async function POST(request: NextRequest) {
 
   const { data: taskData } = await supabase
     .from("tasks")
-    .select("*")
+    .select("id, status, creator_id, title")
     .eq("id", taskId)
     .single();
 
