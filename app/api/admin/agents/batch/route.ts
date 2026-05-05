@@ -14,6 +14,17 @@ interface BatchItem {
   agentType?: string;
   description?: string;
   groupId?: string;
+  isPublic?: boolean;
+  greeting?: string;
+  tags?: string[];
+  behavior?: {
+    personality?: {
+      proactiveness?: number;
+      chattiness?: number;
+      expertise?: string[];
+      responseStyle?: string;
+    };
+  };
 }
 
 export async function POST(request: NextRequest) {
@@ -109,7 +120,12 @@ async function executeBatchAction(
           description: item.description ?? "",
           owner_id: userId,
           status: "offline",
-          is_public: false,
+          is_public: item.isPublic ?? false,
+          tags: item.tags ?? [],
+          behavior: item.behavior ? { personality: item.behavior.personality } : {},
+          config: {
+            greeting: item.greeting ?? "",
+          },
         }))
         .select("id")
         .single();

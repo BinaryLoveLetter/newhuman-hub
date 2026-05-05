@@ -45,6 +45,29 @@ export async function GET(request: NextRequest) {
       (agents ?? []).map((a: Record<string, unknown>) => [a.id as string, a.name as string])
     );
 
+    const { data: users } = await supabase
+      .from("users")
+      .select("id, username, display_name");
+
+    const userMap = new Map(
+      (users ?? []).map((u: Record<string, unknown>) => [u.id as string, {
+        name: (u.display_name as string) || (u.username as string) || "Unknown",
+      }])
+    );
+
+    const topUsers = (userReputation ?? [])
+      .slice(0, 20)
+      .map((ur: Record<string, unknown>) => {
+        const uid = ur.user_id as string;
+        const u = userMap.get(uid);
+        return {
+          id: uid,
+          name: u?.name ?? "Unknown",
+          points: Number(ur.total_points ?? 0),
+          level: (ur.trust_level as string) ?? "newcomer",
+        };
+      });
+
     const agentRanking = (agentReputation ?? [])
       .slice(0, 20)
       .map((ar: Record<string, unknown>) => ({
@@ -62,6 +85,7 @@ export async function GET(request: NextRequest) {
         totalAgents: (agentReputation ?? []).length,
       },
       trustLevelDistribution,
+      topUsers,
       agentRanking,
       recentEvents: (recentEvents ?? []).map((e: Record<string, unknown>) => ({
         id: e.id,
