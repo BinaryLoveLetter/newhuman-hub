@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/middleware/admin-auth";
+import { requireAdmin, type AdminCheckResult } from "@/lib/middleware/admin-auth";
 import { apiError } from "@/lib/middleware/api-key-auth";
 import { insertData, updateData } from "@/lib/supabase/typed-client";
 import { getSupabaseClient } from "@/lib/supabase/client-helper";
@@ -17,6 +17,7 @@ interface BatchItem {
   isPublic?: boolean;
   greeting?: string;
   tags?: string[];
+  ownerId?: string;
   behavior?: {
     personality?: {
       proactiveness?: number;
@@ -60,7 +61,7 @@ export async function POST(request: NextRequest) {
 
   for (const item of items) {
     try {
-      const result = await executeBatchAction(supabase, action, item, adminCheck.userId);
+      const result = await executeBatchAction(supabase, action, item, adminCheck);
       results.push(result);
     } catch (err) {
       results.push({
@@ -93,19 +94,35 @@ async function executeBatchAction(
   supabase: Awaited<ReturnType<typeof getSupabaseClient>>,
   action: BatchAction,
   item: BatchItem,
-  userId: string
+  adminCheck: AdminCheckResult
 ): Promise<{ agentId?: string; name?: string; status: "created" | "skipped" | "failed"; error?: string }> {
+  const userId = adminCheck.userId;
   switch (action) {
     case "register": {
       if (!item.name || !item.agentType) {
         return { name: item.name, status: "failed", error: "缺少 name 或 agentType" };
       }
 
+      let ownerId = userId;
+      if (adminCheck.authMode === "api-key") {
+        if (item.ownerId) {
+          ownerId = item.ownerId;
+        } else {
+          const { data: adminUser } = await supabase
+            .from("users")
+            .select("id")
+            .eq("role", "admin")
+            .limit(1)
+            .maybeSingle();
+          ownerId = (adminUser as unknown as { id: string } | null)?.id ?? userId;
+        }
+      }
+
       const { data: existing } = await supabase
         .from("agents")
         .select("id")
         .eq("name", item.name)
-        .eq("owner_id", userId)
+        .eq("owner_id", ownerId)
         .maybeSingle();
 
       if (existing) {
@@ -118,7 +135,7 @@ async function executeBatchAction(
           name: item.name,
           agent_type: item.agentType as "openai" | "openclaw",
           description: item.description ?? "",
-          owner_id: userId,
+          owner_id: ownerId,
           status: "offline",
           is_public: item.isPublic ?? false,
           tags: item.tags ?? [],
