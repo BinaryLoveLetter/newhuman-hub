@@ -1,9 +1,5 @@
-// ============================================================
-// Agent 监控面板 API —— 提供 Agent 状态概览和调用日志
-// ============================================================
-
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/middleware/admin-auth";
+import { requireAdmin, type AdminCheckResult } from "@/lib/middleware/admin-auth";
 import type { TablesRow } from "@/lib/supabase/database.types";
 import { getSupabaseClient } from "@/lib/supabase/client-helper";
 
@@ -15,61 +11,67 @@ export async function GET(request: NextRequest) {
   }
 
   const supabase = await getSupabaseClient(adminCheck);
+  const isApiKeyAuth = adminCheck.authMode === "api-key";
   const userId = adminCheck.userId;
 
   const url = new URL(request.url);
   const type = url.searchParams.get("type") ?? "overview";
 
   if (type === "overview") {
-    return await getOverview(supabase, userId);
+    return await getOverview(supabase, userId, isApiKeyAuth);
   }
 
   if (type === "logs") {
     const agentId = url.searchParams.get("agentId");
     const limit = parseInt(url.searchParams.get("limit") ?? "50", 10);
-    return await getLogs(supabase, userId, agentId, limit);
+    return await getLogs(supabase, userId, isApiKeyAuth, agentId, limit);
   }
 
-  return NextResponse.json({ error: "未知的 type 参数" }, { status: 400 });
+  return NextResponse.json({ error: { code: "VALIDATION_ERROR", message: "未知的 type 参数，支持: overview, logs" } }, { status: 400 });
   } catch {
-    return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });
+    return NextResponse.json({ error: { code: "INTERNAL_ERROR", message: "服务器内部错误" } }, { status: 500 });
   }
 }
 
 async function getOverview(
   supabase: Awaited<ReturnType<typeof getSupabaseClient>>,
-  userId: string
+  userId: string,
+  isApiKeyAuth: boolean
 ) {
-  const { data: agents } = await supabase
+  let agentsQuery = supabase
     .from("agents")
-    .select("id, name, agent_type, status, created_at")
-    .eq("owner_id", userId);
+    .select("id, name, agent_type, status, created_at");
+
+  if (!isApiKeyAuth) {
+    agentsQuery = agentsQuery.eq("owner_id", userId);
+  }
+
+  const { data: agents } = await agentsQuery;
+  const agentIds = (agents ?? []).map((a: { id: string }) => a.id);
+
+  if (agentIds.length === 0) {
+    return NextResponse.json({
+      summary: { totalAgents: 0, onlineAgents: 0, todayCalls: 0, avgLatencyMs: 0 },
+      agents: [],
+    });
+  }
 
   const { data: stats } = await supabase
     .from("agent_stats")
     .select("agent_id, messages_count")
-    .in(
-      "agent_id",
-      (agents ?? []).map((a: { id: string }) => a.id)
-    );
+    .in("agent_id", agentIds);
 
   const { data: reputations } = await supabase
     .from("agent_reputation")
     .select("agent_id, total_tasks, reputation_score, avg_rating")
-    .in(
-      "agent_id",
-      (agents ?? []).map((a: { id: string }) => a.id)
-    );
+    .in("agent_id", agentIds);
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const { data: todayLogs } = await supabase
     .from("agent_logs")
     .select("agent_id, status, latency_ms")
-    .in(
-      "agent_id",
-      (agents ?? []).map((a: { id: string }) => a.id)
-    )
+    .in("agent_id", agentIds)
     .gte("created_at", today.toISOString());
 
   const agentList = (agents ?? []).map((agent: { id: string; name: string; agent_type: string; status: string; created_at: string }) => {
@@ -130,17 +132,21 @@ async function getOverview(
 }
 
 async function getLogs(
-  supabase: ReturnType<AdminCheckResult['getSupabaseClient']>,
+  supabase: Awaited<ReturnType<typeof getSupabaseClient>>,
   userId: string,
+  isApiKeyAuth: boolean,
   agentId: string | null,
   limit: number
 ) {
   let query = supabase
     .from("agent_logs")
     .select("*, agents!inner(name, owner_id)")
-    .eq("agents.owner_id", userId)
     .order("created_at", { ascending: false })
     .limit(limit);
+
+  if (!isApiKeyAuth) {
+    query = query.eq("agents.owner_id", userId);
+  }
 
   if (agentId) {
     query = query.eq("agent_id", agentId);
