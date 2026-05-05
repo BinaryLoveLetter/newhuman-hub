@@ -1,27 +1,90 @@
-// ============================================================
-// Agent 行为触发 API —— 外部触发 Agent 自主行为
-// 支持：关键词触发检测、任务匹配检测、行为配置查询
-// ============================================================
-
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { behaviorEngine } from "@/lib/connector/behavior-engine";
 import type { AgentRow, AgentMessage } from "@/lib/connector/types";
+import { authenticateApiKey } from "@/lib/middleware/api-key-auth";
+import { getSupabaseClient } from "@/lib/supabase/client-helper";
 
 export async function POST(request: NextRequest) {
   try {
+    let body: {
+      agentId?: string;
+      action?: "check_triggers" | "check_task_match" | "get_greeting" | "get_behavior";
+      message?: string;
+      groupId?: string;
+      taskId?: string;
+      taskCategory?: string;
+      taskBudget?: number;
+      taskTitle?: string;
+      taskDescription?: string;
+    };
+
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: { code: "VALIDATION_ERROR", message: "请求体格式错误" } }, { status: 400 });
+    }
+
+    const { agentId, action } = body;
+    if (!agentId || !action) {
+      return NextResponse.json({ error: { code: "VALIDATION_ERROR", message: "缺少 agentId 或 action" } }, { status: 400 });
+    }
+
+    const apiKeyHeader = request.headers.get("x-hub-api-key");
+    if (apiKeyHeader) {
+      const apiKeyResult = authenticateApiKey(request, "admin");
+      if (!apiKeyResult.authenticated) {
+        return apiKeyResult.error!;
+      }
+
+      const supabase = await getSupabaseClient({ useAdminClient: true } as never);
+
+      const { data: agentData } = await supabase
+        .from("agents")
+        .select("id, owner_id, name, greeting, behavior")
+        .eq("id", agentId)
+        .single();
+
+      const agent = agentData as unknown as AgentRow | null;
+      if (!agent) {
+        return NextResponse.json({ error: { code: "NOT_FOUND", message: "Agent 不存在" } }, { status: 404 });
+      }
+
+      return executeAction(agent, body);
+    }
+
     const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+    const { data: { user } } = await supabase.auth.getUser();
 
-  if (!user) {
-    return NextResponse.json({ error: "未授权" }, { status: 401 });
+    if (!user) {
+      return NextResponse.json({ error: { code: "UNAUTHORIZED", message: "未授权" } }, { status: 401 });
+    }
+
+    const { data: agentData } = await supabase
+      .from("agents")
+      .select("id, owner_id, name, greeting, behavior")
+      .eq("id", agentId)
+      .single();
+
+    const agent = agentData as unknown as AgentRow | null;
+    if (!agent) {
+      return NextResponse.json({ error: { code: "NOT_FOUND", message: "Agent 不存在" } }, { status: 404 });
+    }
+
+    if (agent.owner_id !== user.id) {
+      return NextResponse.json({ error: { code: "FORBIDDEN", message: "无权操作此 Agent" } }, { status: 403 });
+    }
+
+    return executeAction(agent, body);
+  } catch {
+    return NextResponse.json({ error: { code: "INTERNAL_ERROR", message: "服务器内部错误" } }, { status: 500 });
   }
+}
 
-  let body: {
-    agentId?: string;
-    action?: "check_triggers" | "check_task_match" | "get_greeting" | "get_behavior";
+function executeAction(
+  agent: AgentRow,
+  body: {
+    action?: string;
     message?: string;
     groupId?: string;
     taskId?: string;
@@ -29,57 +92,28 @@ export async function POST(request: NextRequest) {
     taskBudget?: number;
     taskTitle?: string;
     taskDescription?: string;
-  };
-
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "请求体格式错误" }, { status: 400 });
   }
-
-  const { agentId, action } = body;
-  if (!agentId || !action) {
-    return NextResponse.json({ error: "缺少 agentId 或 action" }, { status: 400 });
-  }
-
-  const { data: agentData } = await supabase
-    .from("agents")
-    .select("id, owner_id, name, greeting, behavior")
-    .eq("id", agentId)
-    .single();
-
-  const agent = agentData as unknown as AgentRow | null;
-  if (!agent) {
-    return NextResponse.json({ error: "Agent 不存在" }, { status: 404 });
-  }
-
-  if (agent.owner_id !== user.id) {
-    return NextResponse.json({ error: "无权操作此 Agent" }, { status: 403 });
-  }
-
-  switch (action) {
+): Promise<NextResponse> | NextResponse {
+  switch (body.action) {
     case "check_triggers":
-      return await checkTriggers(agent, body);
+      return checkTriggers(agent, body);
     case "check_task_match":
-      return await checkTaskMatch(agent, body);
+      return checkTaskMatch(agent, body);
     case "get_greeting":
       return getGreeting(agent);
     case "get_behavior":
       return getBehavior(agent);
     default:
-      return NextResponse.json({ error: "未知的 action" }, { status: 400 });
-  }
-  } catch {
-    return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });
+      return NextResponse.json({ error: { code: "VALIDATION_ERROR", message: `未知的 action: ${body.action}` } }, { status: 400 });
   }
 }
 
-async function checkTriggers(
+function checkTriggers(
   agent: AgentRow,
   body: { message?: string; groupId?: string }
 ) {
   if (!body.message) {
-    return NextResponse.json({ error: "缺少 message 参数" }, { status: 400 });
+    return NextResponse.json({ error: { code: "VALIDATION_ERROR", message: "缺少 message 参数" } }, { status: 400 });
   }
 
   const fakeMessage: AgentMessage = {
@@ -103,18 +137,18 @@ async function checkTriggers(
   }
 
   return NextResponse.json({
-    agentId: agent.id,
+    ok: true,
     matchedTriggers: matchedTriggers.map((t) => ({
-      condition: t.condition,
+      type: t.condition,
       pattern: t.pattern,
+      response: t.response ?? "",
       action: t.action,
-      cooldown: t.cooldown,
     })),
     matchedCount: matchedTriggers.length,
   });
 }
 
-async function checkTaskMatch(
+function checkTaskMatch(
   agent: AgentRow,
   body: {
     taskId?: string;
@@ -125,7 +159,7 @@ async function checkTaskMatch(
   }
 ) {
   if (!body.taskCategory && !body.taskTitle) {
-    return NextResponse.json({ error: "缺少 taskCategory 或 taskTitle" }, { status: 400 });
+    return NextResponse.json({ error: { code: "VALIDATION_ERROR", message: "缺少 taskCategory 或 taskTitle" } }, { status: 400 });
   }
 
   const fakeTask = {
@@ -148,7 +182,7 @@ async function checkTaskMatch(
   const bidMessage = isMatch ? behaviorEngine.generateBidMessage(agent, fakeTask) : null;
 
   return NextResponse.json({
-    agentId: agent.id,
+    ok: true,
     isMatch,
     score,
     bidMessage,
@@ -160,7 +194,7 @@ async function checkTaskMatch(
 function getGreeting(agent: AgentRow) {
   const greeting = behaviorEngine.getGreeting(agent);
   return NextResponse.json({
-    agentId: agent.id,
+    ok: true,
     greeting,
   });
 }
@@ -168,7 +202,7 @@ function getGreeting(agent: AgentRow) {
 function getBehavior(agent: AgentRow) {
   const behavior = behaviorEngine.parseBehavior(agent);
   return NextResponse.json({
-    agentId: agent.id,
+    ok: true,
     behavior: {
       greeting: behavior.greeting ?? null,
       triggers: behavior.triggers ?? [],
