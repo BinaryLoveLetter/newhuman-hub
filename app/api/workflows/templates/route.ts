@@ -1,19 +1,18 @@
-// ============================================================
-// 工作流模板 API —— 获取公共工作流模板列表
-// GET: 返回所有公共模板，支持按分类筛选
-// ============================================================
-
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { workflowEngine } from "@/lib/workflow/engine";
 import type { WorkflowTemplateSummary } from "@/lib/workflow/types";
+import { authenticateApiKey } from "@/lib/middleware/api-key-auth";
 
 export async function GET(request: NextRequest) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const apiKeyResult = authenticateApiKey(request, "readonly");
+  const isApiKeyAuth = apiKeyResult.authenticated;
 
-  if (!user) {
-    return NextResponse.json({ error: "未授权" }, { status: 401 });
+  if (!isApiKeyAuth) {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
   }
 
   const { searchParams } = new URL(request.url);
@@ -32,9 +31,6 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ templates: summaries, total: summaries.length });
   } catch {
-    return NextResponse.json(
-      { error: "获取模板失败" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "获取模板失败" }, { status: 500 });
   }
 }
