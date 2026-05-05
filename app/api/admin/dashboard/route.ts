@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/middleware/admin-auth";
 import { apiError } from "@/lib/middleware/api-key-auth";
+import { getSupabaseClient } from "@/lib/supabase/client-helper";
 
 export async function GET(request: NextRequest) {
   const adminCheck = await requireAdmin(request, "readonly");
@@ -9,7 +9,7 @@ export async function GET(request: NextRequest) {
     return adminCheck.error;
   }
 
-  const supabase = await createClient();
+  const supabase = await getSupabaseClient(adminCheck);
 
   try {
     const today = new Date();

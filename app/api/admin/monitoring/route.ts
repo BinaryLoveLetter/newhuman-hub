@@ -3,18 +3,18 @@
 // ============================================================
 
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/middleware/admin-auth";
 import type { TablesRow } from "@/lib/supabase/database.types";
+import { getSupabaseClient } from "@/lib/supabase/client-helper";
 
 export async function GET(request: NextRequest) {
   try {
     const adminCheck = await requireAdmin(request, "readonly");
-  if (!adminCheck.isAdmin && adminCheck.error) {
+    if (!adminCheck.isAdmin && adminCheck.error) {
     return adminCheck.error;
   }
 
-  const supabase = await createClient();
+  const supabase = await getSupabaseClient(adminCheck);
   const userId = adminCheck.userId;
 
   const url = new URL(request.url);
@@ -37,7 +37,7 @@ export async function GET(request: NextRequest) {
 }
 
 async function getOverview(
-  supabase: Awaited<ReturnType<typeof createClient>>,
+  supabase: Awaited<ReturnType<typeof getSupabaseClient>>,
   userId: string
 ) {
   const { data: agents } = await supabase
@@ -130,7 +130,7 @@ async function getOverview(
 }
 
 async function getLogs(
-  supabase: Awaited<ReturnType<typeof createClient>>,
+  supabase: ReturnType<AdminCheckResult['getSupabaseClient']>,
   userId: string,
   agentId: string | null,
   limit: number

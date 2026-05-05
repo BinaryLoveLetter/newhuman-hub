@@ -4,9 +4,9 @@
 // ============================================================
 
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/middleware/admin-auth";
 import { updateData } from "@/lib/supabase/typed-client";
+import { getSupabaseClient } from "@/lib/supabase/client-helper";
 
 export async function PATCH(
   request: NextRequest,
@@ -18,7 +18,7 @@ export async function PATCH(
   }
 
   const { id } = await params;
-  const supabase = await createClient();
+  const supabase = await getSupabaseClient(adminCheck);
 
   let body: { role?: string };
   try {

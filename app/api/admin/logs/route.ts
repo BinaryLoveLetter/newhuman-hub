@@ -4,18 +4,18 @@
 // ============================================================
 
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/middleware/admin-auth";
 import { MetricsCollector } from "@/lib/observability/metrics";
+import { getSupabaseClient } from "@/lib/supabase/client-helper";
 
 export async function GET(request: NextRequest) {
   try {
     const adminCheck = await requireAdmin(request, "readonly");
-  if (!adminCheck.isAdmin && adminCheck.error) {
+    if (!adminCheck.isAdmin && adminCheck.error) {
     return adminCheck.error;
   }
 
-  const supabase = await createClient();
+  const supabase = await getSupabaseClient(adminCheck);
   const url = new URL(request.url);
   const type = url.searchParams.get("type") ?? "logs";
 
@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
 }
 
 async function getLogs(
-  supabase: Awaited<ReturnType<typeof createClient>>,
+  supabase: Awaited<ReturnType<typeof getSupabaseClient>>,
   url: URL
 ) {
   const agentId = url.searchParams.get("agentId");
@@ -111,7 +111,7 @@ async function getMetrics(url: URL) {
 }
 
 async function getTraceLogs(
-  supabase: Awaited<ReturnType<typeof createClient>>,
+  supabase: ReturnType<AdminCheckResult['getSupabaseClient']>,
   url: URL
 ) {
   const traceId = url.searchParams.get("traceId");

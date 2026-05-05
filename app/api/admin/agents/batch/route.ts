@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/middleware/admin-auth";
 import { apiError } from "@/lib/middleware/api-key-auth";
 import { insertData, updateData } from "@/lib/supabase/typed-client";
+import { getSupabaseClient } from "@/lib/supabase/client-helper";
 
 const BATCH_LIMIT = 50;
 
@@ -55,7 +55,7 @@ export async function POST(request: NextRequest) {
     return apiError("VALIDATION_ERROR", `单次最多 ${BATCH_LIMIT} 个操作`, 400);
   }
 
-  const supabase = await createClient();
+  const supabase = await getSupabaseClient(adminCheck);
   const results: { agentId?: string; name?: string; status: "created" | "skipped" | "failed"; error?: string }[] = [];
 
   for (const item of items) {
@@ -90,7 +90,7 @@ export async function POST(request: NextRequest) {
 }
 
 async function executeBatchAction(
-  supabase: Awaited<ReturnType<typeof createClient>>,
+  supabase: Awaited<ReturnType<typeof getSupabaseClient>>,
   action: BatchAction,
   item: BatchItem,
   userId: string

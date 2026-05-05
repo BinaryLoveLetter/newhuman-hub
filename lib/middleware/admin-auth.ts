@@ -9,6 +9,7 @@ export interface AdminCheckResult {
   authMode: "session" | "api-key";
   permission?: ApiKeyPermission;
   error?: NextResponse;
+  useAdminClient: boolean;
 }
 
 export async function requireAdmin(
@@ -23,6 +24,7 @@ export async function requireAdmin(
         userId: "api-key",
         authMode: "api-key",
         permission: apiKeyResult.permission,
+        useAdminClient: true,
       };
     }
 
@@ -33,6 +35,7 @@ export async function requireAdmin(
         userId: "",
         authMode: "api-key",
         error: apiKeyResult.error,
+        useAdminClient: false,
       };
     }
   }
@@ -51,6 +54,7 @@ export async function requireAdmin(
         { error: { code: "UNAUTHORIZED", message: "未授权" } },
         { status: 401 }
       ),
+      useAdminClient: false,
     };
   }
 
@@ -71,8 +75,9 @@ export async function requireAdmin(
         { error: { code: "FORBIDDEN", message: "需要管理员权限" } },
         { status: 403 }
       ),
+      useAdminClient: false,
     };
   }
 
-  return { isAdmin: true, userId: user.id, authMode: "session" };
+  return { isAdmin: true, userId: user.id, authMode: "session", useAdminClient: false };
 }

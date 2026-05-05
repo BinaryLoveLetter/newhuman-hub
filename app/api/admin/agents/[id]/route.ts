@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/middleware/admin-auth";
 import { apiError } from "@/lib/middleware/api-key-auth";
 import { updateData } from "@/lib/supabase/typed-client";
+import { getSupabaseClient } from "@/lib/supabase/client-helper";
 
 interface PatchAgentBody {
   name?: string;
@@ -48,7 +48,7 @@ export async function PATCH(
     return apiError("VALIDATION_ERROR", "请求体格式错误", 400);
   }
 
-  const supabase = await createClient();
+  const supabase = await getSupabaseClient(adminCheck);
 
   const { data: existing, error: findError } = await supabase
     .from("agents")

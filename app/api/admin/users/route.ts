@@ -4,9 +4,9 @@
 // ============================================================
 
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/middleware/admin-auth";
 import type { TablesRow } from "@/lib/supabase/database.types";
+import { getSupabaseClient } from "@/lib/supabase/client-helper";
 
 type UserRow = TablesRow<"users">;
 
@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
     return adminCheck.error;
   }
 
-  const supabase = await createClient();
+  const supabase = await getSupabaseClient(adminCheck);
 
   try {
     const url = new URL(request.url);
