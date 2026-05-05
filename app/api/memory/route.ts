@@ -25,14 +25,14 @@ export async function GET(request: NextRequest) {
     const groupId = searchParams.get("groupId");
 
     if (queryUserId) {
-      const memories = await memoryManager.getUserMemories(agentId, queryUserId);
+      const memories = await memoryManager.getUserMemories(agentId, queryUserId, supabase);
       return NextResponse.json({ memories });
     }
     if (groupId) {
-      const memories = await memoryManager.getGroupMemories(agentId, groupId);
+      const memories = await memoryManager.getGroupMemories(agentId, groupId, supabase);
       return NextResponse.json({ memories });
     }
-    const memories = await memoryManager.getMemories(agentId, memoryType || undefined);
+    const memories = await memoryManager.getMemories(agentId, memoryType || undefined, supabase);
     return NextResponse.json({ memories });
   }
 
@@ -100,19 +100,31 @@ export async function POST(request: NextRequest) {
     supabase = createAdminClient();
     const { data: agent } = await supabase.from("agents").select("id").eq("id", body.agentId).single();
     if (!agent) return NextResponse.json({ error: "Agent 不存在" }, { status: 404 });
-  } else {
-    supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
 
-    const { data: agent } = await supabase
-      .from("agents")
-      .select("owner_id")
-      .eq("id", body.agentId)
-      .single();
-    if (!agent || (agent as unknown as { owner_id: string }).owner_id !== user.id) {
-      return NextResponse.json({ error: "无权操作此 Agent" }, { status: 403 });
-    }
+    const memory = await memoryManager.storeMemory({
+      agentId: body.agentId,
+      userId: body.userId,
+      groupId: body.groupId,
+      memoryType: body.memoryType,
+      content: body.content,
+      importance: body.importance,
+    }, supabase);
+
+    if (!memory) return NextResponse.json({ error: "存储失败" }, { status: 500 });
+    return NextResponse.json({ memory });
+  }
+
+  supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+
+  const { data: agent } = await supabase
+    .from("agents")
+    .select("owner_id")
+    .eq("id", body.agentId)
+    .single();
+  if (!agent || (agent as unknown as { owner_id: string }).owner_id !== user.id) {
+    return NextResponse.json({ error: "无权操作此 Agent" }, { status: 403 });
   }
 
   const memory = await memoryManager.storeMemory({
@@ -134,43 +146,38 @@ export async function DELETE(request: NextRequest) {
 
   let supabase: Awaited<ReturnType<typeof createClient>> | ReturnType<typeof createAdminClient>;
 
-  if (isApiKeyAuth) {
-    supabase = createAdminClient();
-  } else {
-    supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
-
-    const { searchParams } = new URL(request.url);
-    const id = searchParams.get("id");
-    if (!id) return NextResponse.json({ error: "缺少 id" }, { status: 400 });
-
-    const { data: memRow } = await supabase
-      .from("agent_memories")
-      .select("agent_id, agents(owner_id)")
-      .eq("id", id)
-      .single();
-    if (!memRow) return NextResponse.json({ error: "未找到" }, { status: 404 });
-    const memOwner = ((memRow as Record<string, unknown>).agents as { owner_id: string } | null)?.owner_id;
-    if (memOwner !== user.id) {
-      return NextResponse.json({ error: "无权删除此记忆" }, { status: 403 });
-    }
-
-    const success = await memoryManager.deleteMemory(id);
-    if (!success) return NextResponse.json({ error: "删除失败" }, { status: 500 });
-    return NextResponse.json({ success: true });
-  }
-
   const { searchParams } = new URL(request.url);
   const id = searchParams.get("id");
   if (!id) return NextResponse.json({ error: "缺少 id" }, { status: 400 });
 
+  if (isApiKeyAuth) {
+    supabase = createAdminClient();
+    const { data: memRow } = await supabase
+      .from("agent_memories")
+      .select("id")
+      .eq("id", id)
+      .single();
+    if (!memRow) return NextResponse.json({ error: "未找到" }, { status: 404 });
+
+    const success = await memoryManager.deleteMemory(id, supabase);
+    if (!success) return NextResponse.json({ error: "删除失败" }, { status: 500 });
+    return NextResponse.json({ success: true });
+  }
+
+  supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+
   const { data: memRow } = await supabase
     .from("agent_memories")
-    .select("id")
+    .select("agent_id, agents(owner_id)")
     .eq("id", id)
     .single();
   if (!memRow) return NextResponse.json({ error: "未找到" }, { status: 404 });
+  const memOwner = ((memRow as Record<string, unknown>).agents as { owner_id: string } | null)?.owner_id;
+  if (memOwner !== user.id) {
+    return NextResponse.json({ error: "无权删除此记忆" }, { status: 403 });
+  }
 
   const success = await memoryManager.deleteMemory(id);
   if (!success) return NextResponse.json({ error: "删除失败" }, { status: 500 });

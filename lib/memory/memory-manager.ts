@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { generateEmbedding, generateEmbeddings, chunkText, estimateTokens } from "./embedding";
 import { consolidateBeforeStore } from "./memory-consolidator";
 import { extractUserPreferences } from "./preference-extractor";
@@ -26,10 +27,10 @@ export class MemoryManager {
     this.config = { ...DEFAULT_MEMORY_CONFIG, ...config };
   }
 
-  async storeMemory(params: StoreMemoryParams): Promise<AgentMemoryRow | null> {
+  async storeMemory(params: StoreMemoryParams, externalSupabase?: SupabaseClient | ReturnType<typeof createAdminClient>): Promise<AgentMemoryRow | null> {
     if (process.env.MEMORY_ENABLED === "false") return null;
 
-    const supabase = await createClient();
+    const supabase = externalSupabase || await createClient();
 
     await this.enforceLimit(supabase, params);
 
@@ -122,8 +123,8 @@ export class MemoryManager {
     }
   }
 
-  async getGroupMemories(agentId: string, groupId: string): Promise<AgentMemoryRow[]> {
-    const supabase = await createClient();
+  async getGroupMemories(agentId: string, groupId: string, externalSupabase?: SupabaseClient | ReturnType<typeof createAdminClient>): Promise<AgentMemoryRow[]> {
+    const supabase = externalSupabase || await createClient();
     const { data, error } = await supabase
       .from("agent_memories")
       .select("*")
@@ -138,8 +139,8 @@ export class MemoryManager {
     return (data || []) as unknown as AgentMemoryRow[];
   }
 
-  async getUserMemories(agentId: string, userId: string): Promise<AgentMemoryRow[]> {
-    const supabase = await createClient();
+  async getUserMemories(agentId: string, userId: string, externalSupabase?: SupabaseClient | ReturnType<typeof createAdminClient>): Promise<AgentMemoryRow[]> {
+    const supabase = externalSupabase || await createClient();
     const { data, error } = await supabase
       .from("agent_memories")
       .select("*")
@@ -157,9 +158,10 @@ export class MemoryManager {
     agentId: string,
     query: string,
     userId?: string,
-    groupId?: string
+    groupId?: string,
+    externalSupabase?: SupabaseClient | ReturnType<typeof createAdminClient>
   ): Promise<MemorySearchResult[]> {
-    const supabase = await createClient();
+    const supabase = externalSupabase || await createClient();
     const { data, error } = await supabase.rpc("search_memories_fts" as never, {
       p_agent_id: agentId,
       p_query: query,
@@ -175,11 +177,11 @@ export class MemoryManager {
     }));
   }
 
-  async retrieveKnowledge(agentId: string, query: string): Promise<KnowledgeSearchResult[]> {
+  async retrieveKnowledge(agentId: string, query: string, externalSupabase?: SupabaseClient | ReturnType<typeof createAdminClient>): Promise<KnowledgeSearchResult[]> {
     const queryEmbedding = await generateEmbedding(query);
     if (!queryEmbedding.length) return [];
 
-    const supabase = await createClient();
+    const supabase = externalSupabase || await createClient();
     const { data, error } = await supabase.rpc("search_knowledge_chunks" as never, {
       p_agent_id: agentId,
       p_query_embedding: queryEmbedding,
@@ -210,8 +212,8 @@ export class MemoryManager {
     sourceUrl?: string;
     filePath?: string;
     metadata?: Record<string, unknown>;
-  }): Promise<AgentKnowledgeRow | null> {
-    const supabase = await createClient();
+  }, externalSupabase?: SupabaseClient | ReturnType<typeof createAdminClient>): Promise<AgentKnowledgeRow | null> {
+    const supabase = externalSupabase || await createClient();
 
     const { count } = await supabase
       .from("agent_knowledge")
@@ -281,20 +283,20 @@ export class MemoryManager {
     return knowledge as unknown as AgentKnowledgeRow;
   }
 
-  async deleteMemory(memoryId: string): Promise<boolean> {
-    const supabase = await createClient();
+  async deleteMemory(memoryId: string, externalSupabase?: SupabaseClient | ReturnType<typeof createAdminClient>): Promise<boolean> {
+    const supabase = externalSupabase || await createClient();
     const { error } = await supabase.from("agent_memories").delete().eq("id", memoryId);
     return !error;
   }
 
-  async deleteKnowledge(knowledgeId: string): Promise<boolean> {
-    const supabase = await createClient();
+  async deleteKnowledge(knowledgeId: string, externalSupabase?: SupabaseClient | ReturnType<typeof createAdminClient>): Promise<boolean> {
+    const supabase = externalSupabase || await createClient();
     const { error } = await supabase.from("agent_knowledge").delete().eq("id", knowledgeId);
     return !error;
   }
 
-  async getMemories(agentId: string, memoryType?: "short_term" | "long_term"): Promise<AgentMemoryRow[]> {
-    const supabase = await createClient();
+  async getMemories(agentId: string, memoryType?: "short_term" | "long_term", externalSupabase?: SupabaseClient | ReturnType<typeof createAdminClient>): Promise<AgentMemoryRow[]> {
+    const supabase = externalSupabase || await createClient();
     let query = supabase
       .from("agent_memories")
       .select("*")
@@ -308,20 +310,19 @@ export class MemoryManager {
     return (data || []) as unknown as AgentMemoryRow[];
   }
 
-  async getKnowledgeList(agentId: string): Promise<AgentKnowledgeRow[]> {
-    const supabase = await createClient();
+  async getKnowledgeList(agentId: string, externalSupabase?: SupabaseClient | ReturnType<typeof createAdminClient>): Promise<AgentKnowledgeRow[]> {
+    const supabase = externalSupabase || await createClient();
     const { data, error } = await supabase
       .from("agent_knowledge")
       .select("*")
       .eq("agent_id", agentId)
       .order("created_at", { ascending: false });
-
     if (error) return [];
     return (data || []) as unknown as AgentKnowledgeRow[];
   }
 
-  async getKnowledgeDetail(knowledgeId: string): Promise<AgentKnowledgeRow | null> {
-    const supabase = await createClient();
+  async getKnowledgeDetail(knowledgeId: string, externalSupabase?: SupabaseClient | ReturnType<typeof createAdminClient>): Promise<AgentKnowledgeRow | null> {
+    const supabase = externalSupabase || await createClient();
     const { data, error } = await supabase
       .from("agent_knowledge")
       .select("*")
@@ -332,8 +333,8 @@ export class MemoryManager {
     return data as unknown as AgentKnowledgeRow;
   }
 
-  async getKnowledgeChunks(knowledgeId: string): Promise<AgentKnowledgeChunkRow[]> {
-    const supabase = await createClient();
+  async getKnowledgeChunks(knowledgeId: string, externalSupabase?: SupabaseClient | ReturnType<typeof createAdminClient>): Promise<AgentKnowledgeChunkRow[]> {
+    const supabase = externalSupabase || await createClient();
     const { data, error } = await supabase
       .from("agent_knowledge_chunks")
       .select("*")
@@ -354,7 +355,7 @@ export class MemoryManager {
     return 1;
   }
 
-  private async enforceLimit(supabase: SupabaseClient, params: StoreMemoryParams): Promise<void> {
+  private async enforceLimit(supabase: SupabaseClient | ReturnType<typeof createAdminClient>, params: StoreMemoryParams): Promise<void> {
     let limit: number;
     let filter: Record<string, unknown>;
 

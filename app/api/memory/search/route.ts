@@ -30,19 +30,29 @@ export async function POST(request: NextRequest) {
     supabase = createAdminClient();
     const { data: agent } = await supabase.from("agents").select("id").eq("id", body.agentId).single();
     if (!agent) return NextResponse.json({ error: "Agent 不存在" }, { status: 404 });
-  } else {
-    supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
 
-    const { data: agent } = await supabase
-      .from("agents")
-      .select("owner_id")
-      .eq("id", body.agentId)
-      .single();
-    if (!agent || (agent as unknown as { owner_id: string }).owner_id !== user.id) {
-      return NextResponse.json({ error: "无权搜索此 Agent 的记忆" }, { status: 403 });
-    }
+    const [memoryResults, knowledgeResults] = await Promise.all([
+      memoryManager.searchMemoriesFts(body.agentId, body.query, body.userId, body.groupId, supabase),
+      memoryManager.retrieveKnowledge(body.agentId, body.query, supabase),
+    ]);
+
+    return NextResponse.json({
+      memories: memoryResults,
+      knowledge: knowledgeResults,
+    });
+  }
+
+  supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+
+  const { data: agent } = await supabase
+    .from("agents")
+    .select("owner_id")
+    .eq("id", body.agentId)
+    .single();
+  if (!agent || (agent as unknown as { owner_id: string }).owner_id !== user.id) {
+    return NextResponse.json({ error: "无权搜索此 Agent 的记忆" }, { status: 403 });
   }
 
   const [memoryResults, knowledgeResults] = await Promise.all([

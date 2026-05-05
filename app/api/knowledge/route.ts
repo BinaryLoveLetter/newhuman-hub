@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
     const { data: agent } = await supabase.from("agents").select("id").eq("id", agentId).single();
     if (!agent) return NextResponse.json({ error: "Agent 不存在" }, { status: 404 });
 
-    const knowledgeList = await memoryManager.getKnowledgeList(agentId);
+    const knowledgeList = await memoryManager.getKnowledgeList(agentId, supabase);
     return NextResponse.json({ knowledge: knowledgeList });
   }
 
@@ -74,20 +74,32 @@ export async function POST(request: NextRequest) {
     supabase = createAdminClient();
     const { data: agent } = await supabase.from("agents").select("id").eq("id", body.agentId).single();
     if (!agent) return NextResponse.json({ error: "Agent 不存在" }, { status: 404 });
-  } else {
-    supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
-    userId = user.id;
 
-    const { data: agent } = await supabase
-      .from("agents")
-      .select("owner_id")
-      .eq("id", body.agentId)
-      .single();
-    if (!agent || (agent as unknown as { owner_id: string }).owner_id !== userId) {
-      return NextResponse.json({ error: "无权操作此 Agent" }, { status: 403 });
-    }
+    const knowledge = await memoryManager.storeKnowledge({
+      agentId: body.agentId,
+      title: body.title,
+      sourceType: body.sourceType,
+      content: body.content,
+      sourceUrl: body.sourceUrl,
+      filePath: body.filePath,
+    }, supabase);
+
+    if (!knowledge) return NextResponse.json({ error: "存储失败" }, { status: 500 });
+    return NextResponse.json({ knowledge });
+  }
+
+  supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+  userId = user.id;
+
+  const { data: agent } = await supabase
+    .from("agents")
+    .select("owner_id")
+    .eq("id", body.agentId)
+    .single();
+  if (!agent || (agent as unknown as { owner_id: string }).owner_id !== userId) {
+    return NextResponse.json({ error: "无权操作此 Agent" }, { status: 403 });
   }
 
   const knowledge = await memoryManager.storeKnowledge({
@@ -101,7 +113,7 @@ export async function POST(request: NextRequest) {
 
   if (!knowledge) return NextResponse.json({ error: "存储失败" }, { status: 500 });
 
-  if (!isApiKeyAuth && userId) {
+  if (userId) {
     addReputationPoints(userId, "knowledge_contributed", body.agentId, "knowledge").catch(() => {});
   }
 
