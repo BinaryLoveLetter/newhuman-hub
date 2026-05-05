@@ -1,12 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { insertData } from "@/lib/supabase/typed-client";
+import { authenticateApiKey } from "@/lib/middleware/api-key-auth";
 
 export async function POST(request: NextRequest) {
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+    const apiKeyResult = authenticateApiKey(request, "admin");
+    const isApiKeyAuth = apiKeyResult.authenticated;
+
+    let userId: string;
+    let supabase: Awaited<ReturnType<typeof createClient>> | ReturnType<typeof createAdminClient>;
 
     let body: Record<string, unknown>;
     try { body = await request.json(); } catch { return NextResponse.json({ error: "请求体格式错误" }, { status: 400 }); }
@@ -18,9 +22,20 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "缺少必要参数" }, { status: 400 });
     }
 
-    const { data: agent } = await supabase.from("agents").select("owner_id").eq("id", agentId).single();
-    if ((agent as unknown as { owner_id: string } | null)?.owner_id !== user.id) {
-      return NextResponse.json({ error: "只能为自己的 Agent 创建推送" }, { status: 403 });
+    if (isApiKeyAuth) {
+      supabase = createAdminClient();
+      const { data: agent } = await supabase.from("agents").select("id").eq("id", agentId).single();
+      if (!agent) return NextResponse.json({ error: "Agent 不存在" }, { status: 404 });
+    } else {
+      supabase = await createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+      userId = user.id;
+
+      const { data: agent } = await supabase.from("agents").select("owner_id").eq("id", agentId).single();
+      if ((agent as unknown as { owner_id: string } | null)?.owner_id !== userId) {
+        return NextResponse.json({ error: "只能为自己的 Agent 创建推送" }, { status: 403 });
+      }
     }
 
     const { data: config } = await supabase

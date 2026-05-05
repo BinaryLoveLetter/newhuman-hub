@@ -1,18 +1,40 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
+import { authenticateApiKey } from "@/lib/middleware/api-key-auth";
 
 export async function GET(request: NextRequest) {
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const apiKeyResult = authenticateApiKey(request, "readonly");
+    const isApiKeyAuth = apiKeyResult.authenticated;
 
-    if (!user) {
-      return NextResponse.json({ error: "未授权" }, { status: 401 });
+    let userId: string;
+    let supabase: Awaited<ReturnType<typeof createClient>> | ReturnType<typeof createAdminClient>;
+
+    if (isApiKeyAuth) {
+      supabase = createAdminClient();
+      const url = new URL(request.url);
+      userId = url.searchParams.get("userId") || "";
+
+      if (!userId) {
+        return NextResponse.json({ error: "API Key 模式需要 userId 参数" }, { status: 400 });
+      }
+
+      const { data: userExists } = await supabase.from("users").select("id").eq("id", userId).single();
+      if (!userExists) {
+        return NextResponse.json({ error: "用户不存在" }, { status: 404 });
+      }
+    } else {
+      supabase = await createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+
+      const rl = await enforceRateLimit(request, "global", user.id);
+      if (rl) return rl;
+
+      userId = user.id;
     }
-
-    const rl = await enforceRateLimit(request, "global", user.id);
-    if (rl) return rl;
 
     const url = new URL(request.url);
     const page = Math.max(1, parseInt(url.searchParams.get("page") ?? "1", 10));
@@ -22,7 +44,7 @@ export async function GET(request: NextRequest) {
     let query = supabase
       .from("reputation_events")
       .select("*", { count: "exact" })
-      .eq("user_id", user.id)
+      .eq("user_id", userId)
       .order("created_at", { ascending: false })
       .range((page - 1) * pageSize, page * pageSize - 1);
 
