@@ -3,11 +3,13 @@
 // 利用 AgentRegistry 单例管理 WebSocket 持久连接
 // 避免每次请求都创建/销毁适配器
 // 集成记忆系统：检索上下文 + 存储对话摘要
+// 支持 API Key 认证（Admin 代理模式）+ 自动创建 1v1 对话
 // ============================================================
 
 import { decrypt } from "@/lib/crypto/encrypt";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { agentRegistry } from "@/lib/connector/registry";
 import { OpenClawAdapter } from "@/lib/connector/adapters/openclaw.adapter";
 import { OpenAIAdapter } from "@/lib/connector/adapters/openai.adapter";
@@ -20,6 +22,7 @@ import { scoreMessageRelevance } from "@/lib/memory/relevance-scorer";
 import { detectRememberCommand, extractUserPreferences } from "@/lib/memory/preference-extractor";
 import { moderateContent, getSensitiveWords, shouldBlockContent } from "@/lib/moderation/content-filter";
 import { sanitizeWsUrl, sanitizeUrl } from "@/lib/security/input-sanitizer";
+import { authenticateApiKey } from "@/lib/middleware/api-key-auth";
 import type { AgentRow, SessionAgentRow } from "@/lib/connector/types";
 import type { Json } from "@/lib/supabase/database.types";
 import { insertData } from "@/lib/supabase/typed-client";
@@ -28,12 +31,55 @@ import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 
 const log = createLogger("AgentChatAPI");
 
-export async function POST(request: NextRequest) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+interface ChatRequest {
+  agentId?: string;
+  groupId?: string;
+  content?: string;
+  userId?: string;
+  userName?: string;
+}
 
+export async function POST(request: NextRequest) {
+  const apiKeyResult = authenticateApiKey(request, "admin");
+  const isApiKeyAuth = apiKeyResult.authenticated;
+
+  let currentUserId: string;
+  let currentSenderName = "用户";
+  let supabase: Awaited<ReturnType<typeof createClient>> | ReturnType<typeof createAdminClient>;
+
+  if (isApiKeyAuth) {
+    supabase = createAdminClient();
+
+    let body: ChatRequest;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: "请求体格式错误" }, { status: 400 });
+    }
+
+    const { userId, userName, content, agentId, groupId } = body;
+
+    if (!userId) {
+      return NextResponse.json({ error: "API Key 模式需要 userId 参数" }, { status: 400 });
+    }
+
+    const { data: userExists } = await supabase
+      .from("users")
+      .select("id, display_name")
+      .eq("id", userId)
+      .single();
+    if (!userExists) {
+      return NextResponse.json({ error: "指定的用户不存在" }, { status: 400 });
+    }
+
+    currentUserId = userId;
+    currentSenderName = userName || ((userExists as Record<string, unknown>).display_name as string) || "用户";
+
+    return handleChat(request, supabase, currentUserId, currentSenderName, body, true);
+  }
+
+  supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
   if (!user) {
     return NextResponse.json({ error: "未授权" }, { status: 401 });
   }
@@ -41,33 +87,68 @@ export async function POST(request: NextRequest) {
   const rl = await enforceRateLimit(request, "chat", user.id);
   if (rl) return rl;
 
-  let body: { groupId?: string; content?: string };
+  let body: ChatRequest;
   try {
     body = await request.json();
   } catch {
     return NextResponse.json({ error: "请求体格式错误" }, { status: 400 });
   }
 
-  const { groupId, content } = body;
+  currentUserId = user.id;
+  const { data: userProfile } = await supabase
+    .from("users")
+    .select("display_name")
+    .eq("id", user.id)
+    .single();
+  currentSenderName = (userProfile as Record<string, unknown> | null)?.display_name as string || "用户";
 
-  if (!groupId || !content) {
-    return NextResponse.json({ error: "缺少必要参数" }, { status: 400 });
+  return handleChat(request, supabase, currentUserId, currentSenderName, body, false);
+}
+
+async function handleChat(
+  request: NextRequest,
+  supabase: Awaited<ReturnType<typeof createClient>> | ReturnType<typeof createAdminClient>,
+  currentUserId: string,
+  currentSenderName: string,
+  body: ChatRequest,
+  isApiKeyAuth: boolean
+) {
+  const { agentId, groupId, content } = body;
+
+  if (!content) {
+    return NextResponse.json({ error: "缺少 content 参数" }, { status: 400 });
   }
 
-  const { data: membership } = await supabase
-    .from("group_members")
-    .select("user_id")
-    .eq("group_id", groupId)
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (!membership) {
-    const { data: dmChat } = await supabase
-      .from("direct_chats")
-      .select("user1_id, user2_id")
-      .eq("group_id", groupId)
-      .single();
-    if (!dmChat || ((dmChat as { user1_id: string; user2_id: string }).user1_id !== user.id && (dmChat as { user1_id: string; user2_id: string }).user2_id !== user.id)) {
-      return NextResponse.json({ error: "您不是该群组成员" }, { status: 403 });
+  if (!groupId && !agentId) {
+    return NextResponse.json({ error: "缺少 groupId 或 agentId 参数" }, { status: 400 });
+  }
+
+  let effectiveGroupId: string = groupId || "";
+
+  if (!effectiveGroupId && agentId) {
+    const sessionResult = await getOrCreateSession(supabase, agentId, currentUserId);
+    if ("error" in sessionResult) {
+      return NextResponse.json({ error: sessionResult.error }, { status: sessionResult.status });
+    }
+    effectiveGroupId = sessionResult.groupId;
+  }
+
+  if (!isApiKeyAuth) {
+    const { data: membership } = await supabase
+      .from("group_members")
+      .select("user_id")
+      .eq("group_id", effectiveGroupId!)
+      .eq("user_id", currentUserId)
+      .maybeSingle();
+    if (!membership) {
+      const { data: dmChat } = await supabase
+        .from("direct_chats")
+        .select("user1_id, user2_id")
+        .eq("group_id", effectiveGroupId!)
+        .single();
+      if (!dmChat || ((dmChat as { user1_id: string; user2_id: string }).user1_id !== currentUserId && (dmChat as { user1_id: string; user2_id: string }).user2_id !== currentUserId)) {
+        return NextResponse.json({ error: "您不是该群组成员" }, { status: 403 });
+      }
     }
   }
 
@@ -94,26 +175,59 @@ export async function POST(request: NextRequest) {
   }
   const effectiveContent = moderationResult.action === "replace" ? moderationResult.filteredContent : content;
 
-  const { data: sessionAgents } = await supabase
-    .from("session_agents")
-    .select("*, agent:agents(*)")
-    .eq("group_id", groupId);
+  const { data: userMessageData, error: userMsgError } = await supabase
+    .from("messages")
+    .insert(insertData("messages", {
+      group_id: effectiveGroupId,
+      sender_type: "user",
+      sender_id: currentUserId,
+      content: effectiveContent,
+      message_type: "text",
+    }))
+    .select("id")
+    .single();
 
-  if (!sessionAgents || sessionAgents.length === 0) {
-    return NextResponse.json({ message: "群聊中无智能体" });
+  if (userMsgError) {
+    log.error("保存用户消息失败:", userMsgError);
+  }
+
+  let sessionAgents: (SessionAgentRow & { agent: AgentRow })[];
+
+  if (agentId && !groupId) {
+    const { data: agentData } = await supabase
+      .from("agents")
+      .select("*")
+      .eq("id", agentId)
+      .single();
+    if (!agentData) {
+      return NextResponse.json({ error: "Agent 不存在" }, { status: 404 });
+    }
+    sessionAgents = [{
+      id: "",
+      group_id: effectiveGroupId!,
+      agent_id: agentId,
+      added_by: currentUserId,
+      added_at: new Date().toISOString(),
+      agent: agentData as AgentRow,
+    }];
+  } else {
+    const { data: saData } = await supabase
+      .from("session_agents")
+      .select("*, agent:agents(*)")
+      .eq("group_id", effectiveGroupId!);
+    if (!saData || saData.length === 0) {
+      return NextResponse.json({ replies: [], groupId: effectiveGroupId, message: "群聊中无智能体" });
+    }
+    sessionAgents = saData as (SessionAgentRow & { agent: AgentRow })[];
   }
 
   const mentionedAgentIds = extractMentions(content);
   const targetAgents = mentionedAgentIds.length > 0
-    ? (sessionAgents as (SessionAgentRow & { agent: AgentRow })[]).filter(
-        (sa) => mentionedAgentIds.includes(sa.agent_id)
-      )
-    : (sessionAgents as (SessionAgentRow & { agent: AgentRow })[]);
+    ? sessionAgents.filter((sa) => mentionedAgentIds.includes(sa.agent_id))
+    : sessionAgents;
 
-  const currentUserId = user.id;
-  const currentSenderName = "用户";
+  const offlineAgents: string[] = [];
 
-  // 记忆指令检测："记住：xxx"
   const rememberContent = detectRememberCommand(content);
   if (rememberContent) {
     for (const sa of targetAgents) {
@@ -130,7 +244,6 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  // 消息价值评分 → 自动提取偏好
   const relevance = scoreMessageRelevance(content, "user");
   if (relevance.shouldStore && relevance.memoryType === "long_term") {
     const preferences = extractUserPreferences(content);
@@ -154,7 +267,12 @@ export async function POST(request: NextRequest) {
 
   for (const sa of targetAgents) {
     const agent = sa.agent;
-    if (!agent || agent.status === "offline") continue;
+    if (!agent) continue;
+
+    if (agent.status === "offline") {
+      offlineAgents.push(agent.id);
+      continue;
+    }
 
     try {
       const permCheck = await permissionManager.checkPermission(agent.id, PERMISSIONS.SEND_MESSAGE);
@@ -170,15 +288,17 @@ export async function POST(request: NextRequest) {
         await adapter.connect();
       }
 
-      if (adapter.status !== "online" && adapter.status !== "busy") continue;
+      if (adapter.status !== "online" && adapter.status !== "busy") {
+        offlineAgents.push(agent.id);
+        continue;
+      }
 
-      // 记忆检索：构建增强上下文
       let memoryContext = "";
       try {
         const context = await memoryContextBuilder.buildContext({
           agentId: agent.id,
           userId: currentUserId,
-          groupId,
+          groupId: effectiveGroupId!,
           currentMessage: content,
         });
         memoryContext = memoryContextBuilder.formatContextAsPrompt(context);
@@ -188,7 +308,7 @@ export async function POST(request: NextRequest) {
 
       const reply = await adapter.sendMessage({
         id: crypto.randomUUID(),
-        groupId,
+        groupId: effectiveGroupId!,
         senderId: currentUserId,
         senderName: currentSenderName,
         content: effectiveContent,
@@ -203,7 +323,7 @@ export async function POST(request: NextRequest) {
       await quotaManager.consumeRequest(agent.id);
 
       const { error: insertError } = await supabase.from("messages").insert(insertData("messages", {
-        group_id: groupId,
+        group_id: effectiveGroupId,
         sender_type: "agent",
         agent_id: agent.id,
         content: replyContent,
@@ -214,10 +334,9 @@ export async function POST(request: NextRequest) {
       if (!insertError) {
         replies.push({ agentId: agent.id, content: reply.content });
 
-        // 异步存储对话记忆（不阻塞响应）
         if (relevance.shouldStore && relevance.memoryType === "short_term") {
           memoryManager.storeConversationSummary(
-            agent.id, groupId, currentUserId, content, reply.content
+            agent.id, effectiveGroupId!, currentUserId, content, reply.content
           ).catch(e => log.warn("对话摘要存储失败", { error: e instanceof Error ? e.message : String(e) }));
         }
       }
@@ -226,10 +345,86 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  return NextResponse.json({ replies });
+  const response: Record<string, unknown> = { replies, groupId: effectiveGroupId };
+  if (offlineAgents.length > 0) {
+    response.warning = `Agent 当前离线，消息已保存，Agent 上线后会回复`;
+    response.offlineAgents = offlineAgents;
+  }
+
+  return NextResponse.json(response);
 }
 
-/** 获取或创建适配器（优先从 Registry 单例获取，保持 WebSocket 长连接） */
+async function getOrCreateSession(
+  supabase: Awaited<ReturnType<typeof createClient>> | ReturnType<typeof createAdminClient>,
+  agentId: string,
+  userId: string
+): Promise<{ groupId: string } | { error: string; status: number }> {
+  const { data: agentData } = await supabase
+    .from("agents")
+    .select("id, name, status")
+    .eq("id", agentId)
+    .single();
+  if (!agentData) {
+    return { error: "Agent 不存在", status: 404 };
+  }
+
+  const { data: existingSession } = await supabase
+    .from("session_agents")
+    .select("group_id")
+    .eq("agent_id", agentId)
+    .limit(50);
+
+  if (existingSession && existingSession.length > 0) {
+    const groupIds = existingSession.map((s: Record<string, unknown>) => s.group_id as string);
+    const { data: memberships } = await supabase
+      .from("group_members")
+      .select("group_id")
+      .eq("user_id", userId)
+      .in("group_id", groupIds);
+
+    if (memberships && memberships.length > 0) {
+      return { groupId: (memberships[0] as Record<string, unknown>).group_id as string };
+    }
+  }
+
+  const agentName = (agentData as Record<string, unknown>).name as string || "Agent";
+  const { data: userData } = await supabase
+    .from("users")
+    .select("display_name")
+    .eq("id", userId)
+    .single();
+  const userName = (userData as Record<string, unknown> | null)?.display_name as string || "用户";
+
+  const { data: groupData, error: groupError } = await supabase
+    .from("groups")
+    .insert(insertData("groups", {
+      name: `Chat: ${userName} & ${agentName}`,
+      description: "",
+      is_public: false,
+      group_type: "dm",
+      created_by: userId,
+    }))
+    .select("id")
+    .single();
+
+  if (groupError || !groupData) {
+    log.error("创建对话群组失败:", groupError);
+    return { error: "创建对话失败", status: 500 };
+  }
+
+  const newGroupId = (groupData as { id: string }).id;
+
+  await supabase.from("group_members").insert(
+    insertData("group_members", { group_id: newGroupId, user_id: userId, role: "member" })
+  );
+
+  await supabase.from("session_agents").insert(
+    insertData("session_agents", { group_id: newGroupId, agent_id: agentId, added_by: userId })
+  );
+
+  return { groupId: newGroupId };
+}
+
 async function getOrCreateAdapter(agent: AgentRow) {
   const existing = agentRegistry.getAdapter(agent.id);
   if (existing) return existing;
@@ -247,7 +442,6 @@ async function getOrCreateAdapter(agent: AgentRow) {
   return adapter;
 }
 
-/** 根据数据库 Agent 记录创建对应适配器 */
 function createAdapter(agent: AgentRow) {
   const config = agent.config;
 
@@ -286,7 +480,6 @@ function createAdapter(agent: AgentRow) {
   return null;
 }
 
-/** 从消息内容中提取 @提及的 Agent ID */
 function extractMentions(content: string): string[] {
   const regex = /@agent:([a-f0-9-]+)/g;
   const matches: string[] = [];
