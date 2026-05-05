@@ -12,7 +12,8 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "check:env": "node scripts/check-env.js",
-    "predeploy": "node scripts/pre-deploy.js"
+    "predeploy": "node scripts/pre-deploy.js",
+    "generate-api-key": "node scripts/generate-api-key.js"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",

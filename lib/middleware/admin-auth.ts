@@ -1,20 +1,42 @@
-// ============================================================
-// Phase 4: 管理员权限校验中间件
-// 用于保护管理员 API 路由，防止非管理员用户执行管理操作
-// 依赖 users.role 字段（010_admin_role.sql 迁移）
-// ============================================================
-
 import { createClient } from "@/lib/supabase/server";
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import type { TablesRow } from "@/lib/supabase/database.types";
+import { authenticateApiKey, type ApiKeyPermission } from "./api-key-auth";
 
 export interface AdminCheckResult {
   isAdmin: boolean;
   userId: string;
+  authMode: "session" | "api-key";
+  permission?: ApiKeyPermission;
   error?: NextResponse;
 }
 
-export async function requireAdmin(): Promise<AdminCheckResult> {
+export async function requireAdmin(
+  request?: NextRequest,
+  apiKeyPermission: ApiKeyPermission = "readonly"
+): Promise<AdminCheckResult> {
+  if (request) {
+    const apiKeyResult = authenticateApiKey(request, apiKeyPermission);
+    if (apiKeyResult.authenticated) {
+      return {
+        isAdmin: true,
+        userId: "api-key",
+        authMode: "api-key",
+        permission: apiKeyResult.permission,
+      };
+    }
+
+    const hasApiKeyHeader = request.headers.get("x-hub-api-key");
+    if (hasApiKeyHeader) {
+      return {
+        isAdmin: false,
+        userId: "",
+        authMode: "api-key",
+        error: apiKeyResult.error,
+      };
+    }
+  }
+
   const supabase = await createClient();
   const {
     data: { user },
@@ -24,7 +46,11 @@ export async function requireAdmin(): Promise<AdminCheckResult> {
     return {
       isAdmin: false,
       userId: "",
-      error: NextResponse.json({ error: "未授权" }, { status: 401 }),
+      authMode: "session",
+      error: NextResponse.json(
+        { error: { code: "UNAUTHORIZED", message: "未授权" } },
+        { status: 401 }
+      ),
     };
   }
 
@@ -40,9 +66,13 @@ export async function requireAdmin(): Promise<AdminCheckResult> {
     return {
       isAdmin: false,
       userId: user.id,
-      error: NextResponse.json({ error: "需要管理员权限" }, { status: 403 }),
+      authMode: "session",
+      error: NextResponse.json(
+        { error: { code: "FORBIDDEN", message: "需要管理员权限" } },
+        { status: 403 }
+      ),
     };
   }
 
-  return { isAdmin: true, userId: user.id };
+  return { isAdmin: true, userId: user.id, authMode: "session" };
 }

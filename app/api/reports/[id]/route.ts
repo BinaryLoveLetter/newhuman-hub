@@ -12,9 +12,9 @@ export async function PATCH(
 ) {
   try {
     const supabase = await createClient();
-    const adminCheck = await requireAdmin();
-    if (!adminCheck.isAdmin) {
-      return NextResponse.json({ error: "需要管理员权限" }, { status: 403 });
+    const adminCheck = await requireAdmin(request, "admin");
+    if (!adminCheck.isAdmin && adminCheck.error) {
+      return adminCheck.error;
     }
 
     const { id } = await params;

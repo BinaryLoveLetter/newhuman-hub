@@ -49,7 +49,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest) {
-  const adminCheck = await requireAdmin();
+  const adminCheck = await requireAdmin(request, "admin");
   if (!adminCheck.isAdmin && adminCheck.error) {
     return adminCheck.error;
   }
@@ -89,7 +89,7 @@ export async function PUT(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const adminCheck = await requireAdmin();
+  const adminCheck = await requireAdmin(request, "admin");
   if (!adminCheck.isAdmin && adminCheck.error) {
     return adminCheck.error;
   }

@@ -9,7 +9,7 @@ import type { TablesRow } from "@/lib/supabase/database.types";
 
 export async function GET(request: NextRequest) {
   try {
-    const adminCheck = await requireAdmin();
+    const adminCheck = await requireAdmin(request, "readonly");
   if (!adminCheck.isAdmin && adminCheck.error) {
     return adminCheck.error;
   }

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/middleware/admin-auth";
 
 export async function POST(request: NextRequest) {
-  const adminCheck = await requireAdmin();
+  const adminCheck = await requireAdmin(request, "admin");
   if (!adminCheck.isAdmin && adminCheck.error) {
     return adminCheck.error;
   }

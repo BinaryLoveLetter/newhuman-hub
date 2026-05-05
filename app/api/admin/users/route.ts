@@ -11,7 +11,7 @@ import type { TablesRow } from "@/lib/supabase/database.types";
 type UserRow = TablesRow<"users">;
 
 export async function GET(request: NextRequest) {
-  const adminCheck = await requireAdmin();
+  const adminCheck = await requireAdmin(request, "readonly");
   if (!adminCheck.isAdmin && adminCheck.error) {
     return adminCheck.error;
   }

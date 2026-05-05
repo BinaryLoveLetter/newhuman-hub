@@ -2,12 +2,12 @@
 // 管理员仪表盘 API —— 返回平台总览统计数据
 // ============================================================
 
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/middleware/admin-auth";
 
-export async function GET() {
-  const adminCheck = await requireAdmin();
+export async function GET(request: NextRequest) {
+  const adminCheck = await requireAdmin(request, "readonly");
   if (!adminCheck.isAdmin && adminCheck.error) {
     return adminCheck.error;
   }

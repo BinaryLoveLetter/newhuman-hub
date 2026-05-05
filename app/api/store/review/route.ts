@@ -15,7 +15,7 @@ import { createLogger } from "@/lib/observability/app-logger";
 const log = createLogger("StoreReviewAPI");
 
 export async function GET(request: NextRequest) {
-  const adminCheck = await requireAdmin();
+  const adminCheck = await requireAdmin(request, "readonly");
   if (!adminCheck.isAdmin && adminCheck.error) {
     return adminCheck.error;
   }
@@ -46,7 +46,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest) {
-  const adminCheck = await requireAdmin();
+  const adminCheck = await requireAdmin(request, "admin");
   if (!adminCheck.isAdmin && adminCheck.error) {
     return adminCheck.error;
   }

@@ -4,12 +4,12 @@ import { requireAdmin } from "@/lib/middleware/admin-auth";
 import { insertData } from "@/lib/supabase/typed-client";
 import { invalidateWordCache } from "@/lib/moderation/content-filter";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
     const supabase = await createClient();
-    const adminCheck = await requireAdmin();
-    if (!adminCheck.isAdmin) {
-      return NextResponse.json({ error: "需要管理员权限" }, { status: 403 });
+    const adminCheck = await requireAdmin(request, "readonly");
+    if (!adminCheck.isAdmin && adminCheck.error) {
+      return adminCheck.error;
     }
 
     const { data: words, error } = await supabase
@@ -30,9 +30,9 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   try {
     const supabase = await createClient();
-    const adminCheck = await requireAdmin();
-    if (!adminCheck.isAdmin) {
-      return NextResponse.json({ error: "需要管理员权限" }, { status: 403 });
+    const adminCheck = await requireAdmin(request, "admin");
+    if (!adminCheck.isAdmin && adminCheck.error) {
+      return adminCheck.error;
     }
 
     let body: Record<string, unknown>;
@@ -90,9 +90,9 @@ export async function POST(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   try {
     const supabase = await createClient();
-    const adminCheck = await requireAdmin();
-    if (!adminCheck.isAdmin) {
-      return NextResponse.json({ error: "需要管理员权限" }, { status: 403 });
+    const adminCheck = await requireAdmin(request, "admin");
+    if (!adminCheck.isAdmin && adminCheck.error) {
+      return adminCheck.error;
     }
 
     const { searchParams } = new URL(request.url);

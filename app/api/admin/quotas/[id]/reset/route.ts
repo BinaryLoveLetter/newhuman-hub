@@ -3,16 +3,16 @@
 // POST: 重置指定 Agent 的日配额
 // ============================================================
 
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/middleware/admin-auth";
 import { updateData } from "@/lib/supabase/typed-client";
 
 export async function POST(
-  _request: Request,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const adminCheck = await requireAdmin();
+  const adminCheck = await requireAdmin(request, "admin");
   if (!adminCheck.isAdmin && adminCheck.error) {
     return adminCheck.error;
   }

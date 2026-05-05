@@ -113,9 +113,9 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const adminResult = await requireAdmin();
-  if (!adminResult.isAdmin) {
-    return adminResult.error ?? NextResponse.json({ error: "需要管理员权限" }, { status: 403 });
+  const adminResult = await requireAdmin(request, "admin");
+  if (!adminResult.isAdmin && adminResult.error) {
+    return adminResult.error;
   }
 
   const supabase = await createClient();
