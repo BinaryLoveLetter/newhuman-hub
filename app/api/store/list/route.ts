@@ -1,13 +1,10 @@
-// ============================================================
-// Agent Store 列表 API —— 获取已上架 Agent 列表
-// GET: 公开接口，支持分类筛选和搜索
-// ============================================================
-
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { escapeLike } from "@/lib/security/input-sanitizer";
 import { cacheableJson, CACHE_PRESETS } from "@/lib/cache/response-cache";
 import { maskKey } from "@/lib/crypto/encrypt";
+import { authenticateApiKey } from "@/lib/middleware/api-key-auth";
 
 function sanitizeStoreAgent(item: Record<string, unknown>): Record<string, unknown> {
   const safe = { ...item };
@@ -27,7 +24,16 @@ function sanitizeStoreAgent(item: Record<string, unknown>): Record<string, unkno
 }
 
 export async function GET(request: NextRequest) {
-  const supabase = await createClient();
+  const apiKeyResult = authenticateApiKey(request, "readonly");
+  const isApiKeyAuth = apiKeyResult.authenticated;
+
+  let supabase: Awaited<ReturnType<typeof createClient>> | ReturnType<typeof createAdminClient>;
+
+  if (isApiKeyAuth) {
+    supabase = createAdminClient();
+  } else {
+    supabase = await createClient();
+  }
 
   const { searchParams } = new URL(request.url);
   const category = searchParams.get("category");
@@ -64,15 +70,10 @@ export async function GET(request: NextRequest) {
 
     const { data, error } = await query.limit(50);
 
-    if (error) {
-      return NextResponse.json({ error: "查询失败" }, { status: 500 });
-    }
+    if (error) return NextResponse.json({ error: "查询失败" }, { status: 500 });
 
     return cacheableJson({ agents: (data ?? []).map(sanitizeStoreAgent), total: data?.length || 0 }, CACHE_PRESETS.storeList);
   } catch {
-    return NextResponse.json(
-      { error: "查询失败" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "查询失败" }, { status: 500 });
   }
 }
