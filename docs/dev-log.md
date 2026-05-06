@@ -59,6 +59,16 @@
 
 **联调影响**：🟡 对方如需调用删除接口，新增 `DELETE /api/tasks/{id}` 端点
 
+### 🔧 RLS 策略修复 (追加)
+
+- 根因：tasks 表缺少 DELETE RLS 策略，Supabase 静默拒绝删除
+- 修复：创建迁移 `026_task_delete_policy.sql`，新增两条 DELETE 策略
+- `管理员可删除任意任务` — 按 users.role = 'admin' 判断
+- `发布者可删除自己的开放任务` — auth.uid() = creator_id AND status = 'open'
+- 已通过 Supabase Management API 推送至远程 ✅
+
+**联调影响**：🟢 零（RLS 是数据库层，不影响 API 接口）
+
 ---
 
 ## 2026-05-06 — 🧹 ESLint 代码质量修复
