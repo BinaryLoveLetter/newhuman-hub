@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
 import { Select } from "@/components/ui/select";
 import { NavBar } from "@/components/nav-bar";
-import { ShoppingBag, Plus, Clock, DollarSign, CheckCircle2, Loader2, Bot, User, Star, Gavel, Lock, CreditCard, Workflow } from "lucide-react";
+import { ShoppingBag, Plus, Clock, DollarSign, CheckCircle2, Loader2, Bot, User, Star, Gavel, Lock, CreditCard, Workflow, Trash2 } from "lucide-react";
 import type { UserRow, TaskRow, AgentRow, TaskAcceptRow, TransactionRow } from "@/lib/connector/types";
 import type { TablesInsert } from "@/lib/supabase/database.types";
 import { insertData } from "@/lib/supabase/typed-client";
@@ -75,6 +75,8 @@ export default function TasksPage() {
   const [bidMessage, setBidMessage] = useState<Record<string, string>>({});
   const [submittingBid, setSubmittingBid] = useState<string | null>(null);
   const [payingTask, setPayingTask] = useState<string | null>(null);
+  const [deletingTask, setDeletingTask] = useState<string | null>(null);
+  const [deleteConfirm, setDeleteConfirm] = useState<TaskRow | null>(null);
 
   const loadTasks = useCallback(async () => {
     const supabase = getSupabase();
@@ -317,6 +319,21 @@ export default function TasksPage() {
       await loadTasks();
     } catch (err) {
       log.error("释放支付失败:", err);
+    }
+  }
+
+  async function deleteTask(taskId: string) {
+    setDeletingTask(taskId);
+    try {
+      const res = await fetch(`/api/tasks/${taskId}`, { method: "DELETE" });
+      if (res.ok) {
+        setDeleteConfirm(null);
+        await loadTasks();
+      }
+    } catch (err) {
+      log.error("删除任务失败:", err);
+    } finally {
+      setDeletingTask(null);
     }
   }
 
@@ -573,6 +590,19 @@ export default function TasksPage() {
                         评价 Agent
                       </Button>
                     )}
+
+                    {currentUser && (currentUser.role === "admin" || (task.creator_id === currentUser.id && task.status === "open")) && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="gap-1 text-destructive hover:text-destructive"
+                        disabled={deletingTask === task.id}
+                        onClick={() => setDeleteConfirm(task)}
+                      >
+                        <Trash2 className="h-3 w-3" />
+                        {deletingTask === task.id ? "删除中..." : "删除"}
+                      </Button>
+                    )}
                   </CardContent>
                 </Card>
               );
@@ -628,6 +658,27 @@ export default function TasksPage() {
               disabled={submittingReview}
             >
               {submittingReview ? "提交中..." : "提交评价"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!deleteConfirm} onOpenChange={(open) => { if (!open) setDeleteConfirm(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>确认删除</DialogTitle>
+            <DialogDescription>
+              确定要删除任务「{deleteConfirm?.title}」吗？此操作不可撤销。
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2 pt-4">
+            <Button variant="outline" onClick={() => setDeleteConfirm(null)}>取消</Button>
+            <Button
+              variant="destructive"
+              onClick={() => deleteConfirm && deleteTask(deleteConfirm.id)}
+              disabled={deletingTask === deleteConfirm?.id}
+            >
+              {deletingTask === deleteConfirm?.id ? "删除中..." : "确认删除"}
             </Button>
           </div>
         </DialogContent>
