@@ -6,7 +6,7 @@ export type Json =
   | { [key: string]: Json | undefined }
   | Json[];
 
-type AgentType = "openclaw" | "openai";
+type AgentType = "openclaw" | "openai" | "openai-compatible";
 type AgentStatus = "online" | "offline" | "busy" | "error";
 type SenderType = "user" | "agent" | "system";
 type MessageMessageType = "text" | "system" | "task_created" | "task_accepted" | "image" | "file" | "voice";

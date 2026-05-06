@@ -47,8 +47,8 @@ export async function POST(request: NextRequest) {
       }
 
       const agentType = body.agentType || "openclaw";
-      if (!["openai", "openclaw"].includes(agentType)) {
-        return NextResponse.json({ error: { code: "VALIDATION_ERROR", message: "agentType 必须为 openai 或 openclaw" } }, { status: 400 });
+      if (!["openai", "openclaw", "openai-compatible"].includes(agentType)) {
+        return NextResponse.json({ error: { code: "VALIDATION_ERROR", message: "agentType 必须为 openai、openclaw 或 openai-compatible" } }, { status: 400 });
       }
 
       const supabase = await getSupabaseClient({ useAdminClient: true } as never);
@@ -70,7 +70,7 @@ export async function POST(request: NextRequest) {
 
       const ALLOWED_CONFIG_KEYS = new Set([
         "apiKey", "gatewayToken", "assistantId", "model", "wsUrl", "gatewayUrl",
-        "agentName", "baseUrl", "maxTokens", "temperature", "systemPrompt",
+        "agentName", "baseUrl", "maxTokens", "temperature", "systemPrompt", "provider",
       ]);
 
       const rawConfig = body.config ?? {};
@@ -94,7 +94,7 @@ export async function POST(request: NextRequest) {
         .insert(insertData("agents", {
           name: body.name,
           description: body.description ?? "",
-          agent_type: agentType as "openclaw" | "openai",
+          agent_type: agentType as "openclaw" | "openai" | "openai-compatible",
           config: config as Json,
           owner_id: ownerId,
           is_public: body.isPublic ?? true,
@@ -169,8 +169,8 @@ export async function POST(request: NextRequest) {
     }
 
     const agentType = body.agentType || "openai";
-    if (!["openai", "openclaw"].includes(agentType)) {
-      return NextResponse.json({ error: "agentType 必须为 openai 或 openclaw" }, { status: 400 });
+    if (!["openai", "openclaw", "openai-compatible"].includes(agentType)) {
+      return NextResponse.json({ error: "agentType 必须为 openai、openclaw 或 openai-compatible" }, { status: 400 });
     }
 
     const supabase = await createClient();
@@ -183,7 +183,7 @@ export async function POST(request: NextRequest) {
 
     const ALLOWED_CONFIG_KEYS = new Set([
       "apiKey", "gatewayToken", "assistantId", "model", "wsUrl", "gatewayUrl",
-      "agentName", "baseUrl", "maxTokens", "temperature", "systemPrompt",
+      "agentName", "baseUrl", "maxTokens", "temperature", "systemPrompt", "provider",
     ]);
 
     const rawConfig = body.config ?? {};
@@ -207,7 +207,7 @@ export async function POST(request: NextRequest) {
       .insert(insertData("agents", {
         name: body.name,
         description: body.description ?? "",
-        agent_type: agentType as "openclaw" | "openai",
+        agent_type: agentType as "openclaw" | "openai" | "openai-compatible",
         config: config as Json,
         owner_id: ownerId,
         is_public: body.isPublic ?? true,

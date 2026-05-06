@@ -18,7 +18,7 @@ export default function AgentRegisterPage() {
   const [loading, setLoading] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [agentType, setAgentType] = useState<"openai" | "openclaw">("openai");
+  const [agentType, setAgentType] = useState<"openai" | "openclaw" | "openai-compatible">("openai");
   const [greeting, setGreeting] = useState("");
   const [isPublic, setIsPublic] = useState(true);
   const [result, setResult] = useState<{ agentId: string; agentName: string; apiKey: string } | null>(null);
@@ -127,6 +127,7 @@ export default function AgentRegisterPage() {
                 <div className="flex gap-2 mt-1">
                   <Button variant={agentType === "openai" ? "default" : "outline"} size="sm" onClick={() => setAgentType("openai")}>OpenAI</Button>
                   <Button variant={agentType === "openclaw" ? "default" : "outline"} size="sm" onClick={() => setAgentType("openclaw")}>OpenClaw</Button>
+                  <Button variant={agentType === "openai-compatible" ? "default" : "outline"} size="sm" onClick={() => setAgentType("openai-compatible")}>通用 LLM</Button>
                 </div>
               </div>
               <div>

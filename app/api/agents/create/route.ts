@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
 
     const ALLOWED_CONFIG_KEYS = new Set([
       "apiKey", "gatewayToken", "assistantId", "model", "wsUrl", "gatewayUrl",
-      "agentName", "baseUrl", "maxTokens", "temperature", "systemPrompt",
+      "agentName", "baseUrl", "maxTokens", "temperature", "systemPrompt", "provider",
     ]);
 
     const rawConfig = body.config ?? {};
@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
       .insert(insertData("agents", {
         name: body.name,
         description: body.description ?? "",
-        agent_type: body.agentType as "openclaw" | "openai",
+        agent_type: body.agentType as "openclaw" | "openai" | "openai-compatible",
         config: config as Json,
         owner_id: user.id,
         is_public: body.isPublic ?? false,

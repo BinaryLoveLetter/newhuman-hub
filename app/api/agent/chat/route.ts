@@ -13,6 +13,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { agentRegistry } from "@/lib/connector/registry";
 import { OpenClawAdapter } from "@/lib/connector/adapters/openclaw.adapter";
 import { OpenAIAdapter } from "@/lib/connector/adapters/openai.adapter";
+import { OpenAICompatibleAdapter } from "@/lib/connector/adapters/openai-compatible.adapter";
+import { getProvider } from "@/lib/connector/providers";
 import { promptGuard } from "@/lib/security/prompt-guard";
 import { permissionManager, PERMISSIONS } from "@/lib/security/permission";
 import { quotaManager } from "@/lib/security/quota";
@@ -475,6 +477,30 @@ function createAdapter(agent: AgentRow) {
       assistantId,
       agentId: agent.id,
       model: (config.model as string) || undefined,
+    });
+  }
+
+  if (agent.agent_type === "openai-compatible") {
+    const providerId = (config.provider as string) || "";
+    const providerDef = getProvider(providerId);
+
+    const baseUrl = (config.baseUrl as string) || providerDef?.defaultBaseUrl || "";
+    const model = (config.model as string) || providerDef?.defaultModel || "gpt-4o";
+    const apiKey = decrypt((config.apiKey as string) || "")
+      || (providerDef?.envApiKey ? process.env[providerDef.envApiKey] : "")
+      || process.env.OPENAI_API_KEY
+      || "";
+
+    if (!baseUrl || !apiKey) return null;
+
+    return new OpenAICompatibleAdapter({
+      baseUrl,
+      apiKey,
+      model,
+      agentId: agent.id,
+      systemPrompt: (config.systemPrompt as string) || undefined,
+      maxTokens: (config.maxTokens as number) || undefined,
+      temperature: (config.temperature as number) || undefined,
     });
   }
 

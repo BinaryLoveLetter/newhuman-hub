@@ -17,6 +17,9 @@ import type { UserRow, AgentRow, AgentType, AgentStatus } from "@/lib/connector/
 import type { Json } from "@/lib/supabase/database.types";
 import { insertData, updateData } from "@/lib/supabase/typed-client";
 import { createLogger } from "@/lib/observability/app-logger";
+import { NON_ASSISTANT_PROVIDERS } from "@/lib/connector/providers";
+import type { ProviderDefinition } from "@/lib/connector/providers";
+import { Select } from "@/components/ui/select";
 
 const log = createLogger("AgentsPage");
 
@@ -59,6 +62,11 @@ function AgentsPageContent() {
     openaiAssistantId: "",
     openaiApiKey: "",
     openaiModel: "",
+    providerId: "deepseek",
+    compatibleApiKey: "",
+    compatibleBaseUrl: "",
+    compatibleModel: "",
+    compatibleSystemPrompt: "",
   });
 
   useEffect(() => {
@@ -105,6 +113,12 @@ function AgentsPageContent() {
         config.gatewayUrl = newAgent.openclawGatewayUrl;
         config.gatewayToken = newAgent.openclawGatewayToken;
         config.agentName = newAgent.openclawAgentName;
+      } else if (newAgent.agentType === "openai-compatible") {
+        config.provider = newAgent.providerId;
+        config.baseUrl = newAgent.compatibleBaseUrl;
+        config.model = newAgent.compatibleModel;
+        config.apiKey = newAgent.compatibleApiKey;
+        if (newAgent.compatibleSystemPrompt) config.systemPrompt = newAgent.compatibleSystemPrompt;
       } else {
         config.assistantId = newAgent.openaiAssistantId;
         config.apiKey = newAgent.openaiApiKey;
@@ -145,6 +159,11 @@ function AgentsPageContent() {
         openaiAssistantId: "",
         openaiApiKey: "",
         openaiModel: "",
+        providerId: "deepseek",
+        compatibleApiKey: "",
+        compatibleBaseUrl: "",
+        compatibleModel: "",
+        compatibleSystemPrompt: "",
       });
       setShowCreate(false);
     } catch (err) {
@@ -267,6 +286,9 @@ function AgentsPageContent() {
                     <TabsTrigger value="openai" className="flex-1">
                       OpenAI Assistant
                     </TabsTrigger>
+                    <TabsTrigger value="openai-compatible" className="flex-1">
+                      通用 LLM
+                    </TabsTrigger>
                   </TabsList>
 
                   <TabsContent value="openclaw" className="space-y-4 pt-4">
@@ -351,6 +373,66 @@ function AgentsPageContent() {
                     </div>
                   </TabsContent>
 
+                  <TabsContent value="openai-compatible" className="space-y-4 pt-4">
+                    <div className="space-y-2">
+                      <Label>提供商</Label>
+                      <Select
+                        value={newAgent.providerId}
+                        onChange={(e) => {
+                          const id = e.target.value;
+                          const def = NON_ASSISTANT_PROVIDERS.find((p) => p.id === id);
+                          setNewAgent({
+                            ...newAgent,
+                            providerId: id,
+                            compatibleBaseUrl: def?.defaultBaseUrl ?? "",
+                            compatibleModel: def?.defaultModel ?? "",
+                          });
+                        }}
+                        options={NON_ASSISTANT_PROVIDERS.map((p) => ({
+                          value: p.id,
+                          label: `${p.name} — ${p.description}`,
+                        }))}
+                      />
+                      <p className="text-xs text-muted-foreground">选择后将自动填充 API 地址和默认模型</p>
+                    </div>
+                    {newAgent.providerId === "custom" && (
+                      <div className="space-y-2">
+                        <Label>API Base URL *</Label>
+                        <Input
+                          value={newAgent.compatibleBaseUrl}
+                          onChange={(e) => setNewAgent({ ...newAgent, compatibleBaseUrl: e.target.value })}
+                          placeholder="https://your-api.com/v1"
+                        />
+                      </div>
+                    )}
+                    <div className="space-y-2">
+                      <Label>API Key（可选，留空使用环境变量）</Label>
+                      <Input
+                        type="password"
+                        value={newAgent.compatibleApiKey}
+                        onChange={(e) => setNewAgent({ ...newAgent, compatibleApiKey: e.target.value })}
+                        placeholder="留空则从环境变量读取"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>模型</Label>
+                      <Input
+                        value={newAgent.compatibleModel}
+                        onChange={(e) => setNewAgent({ ...newAgent, compatibleModel: e.target.value })}
+                        placeholder="例如：deepseek-chat"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>系统提示词（可选）</Label>
+                      <Textarea
+                        value={newAgent.compatibleSystemPrompt}
+                        onChange={(e) => setNewAgent({ ...newAgent, compatibleSystemPrompt: e.target.value })}
+                        placeholder="设定 Agent 的角色和行为..."
+                        rows={3}
+                      />
+                    </div>
+                  </TabsContent>
+
                 </Tabs>
 
                 <Button
@@ -395,7 +477,7 @@ function AgentsPageContent() {
                               {statusInfo.label}
                             </Badge>
                             <Badge variant="outline" className="text-xs">
-                              {agent.agent_type === "openai" ? "OpenAI" : "OpenClaw"}
+                              {agent.agent_type === "openai" ? "OpenAI" : agent.agent_type === "openai-compatible" ? (config.provider ? String(config.provider).charAt(0).toUpperCase() + String(config.provider).slice(1) : "LLM") : "OpenClaw"}
                             </Badge>
                           </div>
                         </div>

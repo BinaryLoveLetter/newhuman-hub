@@ -4,7 +4,7 @@
 // ============================================================
 
 /** Agent 框架类型枚举 */
-export type AgentType = "openclaw" | "openai";
+export type AgentType = "openclaw" | "openai" | "openai-compatible";
 
 /** Agent 运行状态 */
 export type AgentStatus = "online" | "offline" | "busy" | "error";
@@ -513,6 +513,15 @@ export interface AgentConfig {
     apiKey: string;
     assistantId: string;
     model?: string;
+  };
+  "openai-compatible": {
+    provider: string;
+    baseUrl: string;
+    apiKey: string;
+    model: string;
+    systemPrompt?: string;
+    maxTokens?: number;
+    temperature?: number;
   };
 }
 
