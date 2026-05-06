@@ -194,22 +194,61 @@ OpenClaw 协作对接 (方案A~I) ███████████████�
 
 ---
 
-### 🔄 OpenClaw Manager 协作对接 — 联调影响记录
+### 🔄 OpenClaw Manager 协作对接 — 联调影响汇总
 
-> 每次 Hub 侧变更如果涉及对方需要同步的内容，在此记录。
-> 图例：🟢 零影响 | 🟡 需关注 | 🔴 必须同步
+> 以下为 Hub 侧所有需要对方知晓的变更，按影响级别排列。
+> 🟢 零影响 | 🟡 需关注 | 🔴 必须同步
 
-| 日期 | 变更内容 | 影响级别 | 对方需做什么 |
-|------|---------|:--:|------|
-| 2026-05-07 | 登录引导增强 (首页+5页面底部横幅) | 🟢 | 无需（纯前端 UI） |
-| 2026-05-07 | 任务删除功能 (DELETE /api/tasks/{id}) | 🟡 | 新增端点，对方如需调用需了解权限规则 |
-| 2026-05-07 | 限流规则补齐 (7条) | 🟢 | 无需（Hub 内部配置） |
-| 2026-05-07 | engine.ts `as any` → `as never` | 🟢 | 无需（类型内部优化） |
-| 2026-05-07 | 删除 read-receipt.tsx | 🟢 | 无需（纯 Hub 组件） |
-| 2026-05-06 | ESLint 代码清理 | 🟢 | 无需（内部清理） |
-| 2026-05-05 | 通用 LLM Provider 方案 | 🔴 | 1) 同步 `database.types.ts` 中 AgentType（含 `openai-compatible`）<br>2) 数据库 CHECK 约束同步（迁移 025）<br>3) API config 白名单扩展（provider/baseUrl/model/apiKey） |
-| 2026-05-05 | MiniMax/MiMo Provider | 🟡 | 若对方使用 Provider 信息需关注 |
-| 2026-05-01 | API 端点统一（44个端点） | 🔴 | 方案A~I 全部联调通过 ✅ |
+---
+
+#### 🔴 必须同步（对方不做会导致运行错误）
+
+| # | 变更 | 涉及 | 对方操作 |
+|---|------|------|------|
+| 1 | **通用 LLM Provider — AgentType 扩展** | 类型定义 | `database.types.ts` 中 AgentType 加 `"openai-compatible"` |
+| 2 | **通用 LLM Provider — CHECK 约束** | 数据库 | 执行迁移 025（扩展 agents.agent_type 约束） |
+| 3 | **通用 LLM Provider — config 白名单** | API 调用 | create/register 接口的 config 字段需支持 `provider`/`baseUrl`/`model`/`apiKey` |
+
+#### 🟡 需关注（对方可选接入，不影响现有功能）
+
+| # | 变更 | 涉及 | 说明 |
+|---|------|------|------|
+| 1 | **任务删除端点** | API | 新增 `DELETE /api/tasks/{id}`，管理员删任意、发布者删自己的 open 任务 |
+| 2 | **MiniMax / MiMo Provider** | 类型 | 对方若引用 Provider 列表需同步 2 个新厂商 |
+
+#### 🟢 零影响（Hub 内部变更，对方无需做任何事）
+
+> 以下变更不影响任何接口或类型，对方无需关注：
+> - 7 条限流规则补齐（内部配置）
+> - `engine.ts` 类型修复（`as any` → `as never`）
+> - 删除未引用组件 `read-receipt.tsx`
+> - 首页登录引导增强 + 5 页面底部悬浮横幅（纯前端 UI）
+> - ESLint 代码清理
+> - 方案 A~I 全部联调已通过 ✅
+
+---
+
+#### 📋 发送给对方的简要清单
+
+```
+Hub 侧近期变更需要你们同步的：
+
+【必须同步】
+1. AgentType 枚举新增 "openai-compatible"（types.ts / database.types.ts）
+2. 数据库 CHECK 约束扩展（执行迁移 025）
+3. create/register Agent 接口 config 白名单补充四个字段：
+   - provider: string（厂商标识）
+   - baseUrl: string（自定义 API 地址）
+   - model: string（模型名）
+   - apiKey: string（加密存储的 API Key）
+
+【可选】
+4. 新增 DELETE /api/tasks/{id} 端点（管理员删任意 / 发布者删自己 open 任务）
+5. Provider 列表新增 MiniMax、MiMo 两个厂商
+
+其余全是 Hub 内部优化，无需你们操心。
+```
+
 
 ### 📦 待发布（5 项）
 
