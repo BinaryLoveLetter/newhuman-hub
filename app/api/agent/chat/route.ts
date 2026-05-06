@@ -59,7 +59,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "请求体格式错误" }, { status: 400 });
     }
 
-    const { userId, userName, content, agentId, groupId } = body;
+    const { userId, userName } = body;
 
     if (!userId) {
       return NextResponse.json({ error: "API Key 模式需要 userId 参数" }, { status: 400 });
@@ -177,7 +177,7 @@ async function handleChat(
   }
   const effectiveContent = moderationResult.action === "replace" ? moderationResult.filteredContent : content;
 
-  const { data: userMessageData, error: userMsgError } = await supabase
+  const { error: userMsgError } = await supabase
     .from("messages")
     .insert(insertData("messages", {
       group_id: effectiveGroupId,
@@ -194,7 +194,7 @@ async function handleChat(
   }
 
   let sessionAgents: (SessionAgentRow & { agent: AgentRow })[];
-  let messagePersisted = !userMsgError;
+  const messagePersisted = !userMsgError;
 
   if (agentId && !groupId) {
     const { data: agentData } = await supabase

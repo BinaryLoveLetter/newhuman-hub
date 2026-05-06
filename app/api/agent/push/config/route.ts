@@ -8,7 +8,6 @@ export async function GET(request: NextRequest) {
     const apiKeyResult = authenticateApiKey(request, "readonly");
     const isApiKeyAuth = apiKeyResult.authenticated;
 
-    let userId: string;
     let supabase: Awaited<ReturnType<typeof createClient>> | ReturnType<typeof createAdminClient>;
 
     if (isApiKeyAuth) {
@@ -31,7 +30,7 @@ export async function GET(request: NextRequest) {
     supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
-    userId = user.id;
+    const userId = user.id;
 
     const { data: configs } = await supabase
       .from("agent_push_config")

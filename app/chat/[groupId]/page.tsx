@@ -547,6 +547,7 @@ export default function ChatPage() {
                           {attachments.map((att, i) => (
                             att.type === "image" ? (
                               <div key={i} className="mb-2 cursor-pointer" onClick={() => setLightboxImage(att.url)}>
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img src={att.url} alt={att.file_name} className="max-w-full max-h-64 rounded object-contain" />
                               </div>
                             ) : (
@@ -624,6 +625,7 @@ export default function ChatPage() {
               {pendingFile && (
                 <div className="flex items-center gap-2 flex-1 min-w-0 text-xs text-muted-foreground">
                   {pendingPreview ? (
+                    // eslint-disable-next-line @next/next/no-img-element
                     <img src={pendingPreview} alt="preview" className="h-8 w-8 rounded object-cover" />
                   ) : (
                     <Paperclip className="h-3 w-3 shrink-0" />
@@ -666,6 +668,7 @@ export default function ChatPage() {
 
       {lightboxImage && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center" onClick={() => setLightboxImage(null)}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={lightboxImage} alt="full" className="max-w-[90vw] max-h-[90vh] object-contain" />
           <button className="absolute top-4 right-4 text-white" onClick={() => setLightboxImage(null)}><X className="h-6 w-6" /></button>
         </div>

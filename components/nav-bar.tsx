@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import {
   Bot, Users, ShoppingBag, Settings, LogOut, Compass,
-  MessageCircle, Rss, Contact, Store, User,
+  MessageCircle, Rss, Contact, Store,
 } from "lucide-react";
 import type { UserRow } from "@/lib/connector/types";
 import { NotificationBell } from "@/components/notification-bell";
@@ -66,7 +67,7 @@ export function NavBar({ user }: NavBarProps) {
             <Link href={`/user/${user.id}`} className="flex items-center gap-2 rounded-md px-2 py-1 transition-colors hover:bg-accent">
               <div className="h-7 w-7 overflow-hidden rounded-full bg-muted">
                 {user.avatar_url ? (
-                  <img src={user.avatar_url} alt="" className="h-full w-full object-cover" />
+                  <Image src={user.avatar_url} alt="" width={28} height={28} className="h-full w-full object-cover" />
                 ) : (
                   <div className="flex h-full w-full items-center justify-center text-xs font-bold text-muted-foreground">
                     {(user.display_name ?? user.username)?.[0]?.toUpperCase()}

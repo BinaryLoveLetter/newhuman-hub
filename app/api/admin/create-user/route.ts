@@ -73,8 +73,6 @@ export async function POST(request: NextRequest) {
       }),
     });
 
-    const data = await res.json();
-
     if (!res.ok) {
       return NextResponse.json({ error: "创建用户失败" }, { status: res.status });
     }

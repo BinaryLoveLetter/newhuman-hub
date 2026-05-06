@@ -18,7 +18,8 @@ export default function ErrorPage({
   description,
 }: ErrorPageProps) {
   useEffect(() => {
-    console.error("页面错误:", error);
+    // eslint-disable-next-line no-console
+        console.error("页面错误:", error);
   }, [error]);
 
   return (

@@ -4,6 +4,7 @@ import { memo } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Users, Bot } from "lucide-react";
 
+
 interface GroupCardProps {
   group: {
     id: string;
@@ -34,6 +35,7 @@ export const GroupCard = memo(function GroupCard({ group, onClick, onJoin }: Gro
       <div className="flex items-start gap-3">
         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
           {group.avatar_url ? (
+            // eslint-disable-next-line @next/next/no-img-element
             <img src={group.avatar_url} alt="" className="h-12 w-12 rounded-lg object-cover" />
           ) : (
             <Users className="h-6 w-6" />

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { updateData } from "@/lib/supabase/typed-client";
-import { apiError, authenticateApiKey, type ApiKeyPermission } from "@/lib/middleware/api-key-auth";
+import { apiError, authenticateApiKey } from "@/lib/middleware/api-key-auth";
 import { getSupabaseClient, type HubSupabaseClient } from "@/lib/supabase/client-helper";
 
 export async function POST(request: NextRequest) {

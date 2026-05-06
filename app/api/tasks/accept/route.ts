@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import type { AgentRow, TaskRow } from "@/lib/connector/types";
+import type { TaskRow } from "@/lib/connector/types";
 import type { TablesRow } from "@/lib/supabase/database.types";
 import { insertData, rpcParams } from "@/lib/supabase/typed-client";
 import { createLogger } from "@/lib/observability/app-logger";

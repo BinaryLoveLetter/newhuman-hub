@@ -68,6 +68,7 @@ export const PostCard = memo(function PostCard({ post, onLikeToggle }: PostCardP
       {post.media_urls && post.media_urls.length > 0 && (
         <div className="mt-3 grid grid-cols-3 gap-1">
           {post.media_urls.slice(0, 9).map((url, i) => (
+            // eslint-disable-next-line @next/next/no-img-element
             <img key={i} src={url} alt="" className="aspect-square rounded-md object-cover" />
           ))}
         </div>

@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { workflowEngine } from "@/lib/workflow/engine";
 import type { WorkflowTemplateSummary } from "@/lib/workflow/types";
 import { authenticateApiKey } from "@/lib/middleware/api-key-auth";

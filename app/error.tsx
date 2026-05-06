@@ -12,6 +12,7 @@ export default function GlobalError({
 }) {
   useEffect(() => {
     if (process.env.NODE_ENV === "development") {
+      // eslint-disable-next-line no-console
       console.error("全局错误:", error);
     }
   }, [error]);

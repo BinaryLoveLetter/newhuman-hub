@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
     let body: { taskId?: string; agentId?: string; result?: string };
     try { body = await request.json(); } catch { return NextResponse.json({ error: "请求体格式错误" }, { status: 400 }); }
 
-    const { taskId, agentId, result } = body;
+    const { taskId, agentId } = body;
     if (!taskId || !agentId) return NextResponse.json({ error: "缺少必要参数" }, { status: 400 });
 
     if (isApiKeyAuth) {

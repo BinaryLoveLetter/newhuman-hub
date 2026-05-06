@@ -18,7 +18,6 @@ import type { Json } from "@/lib/supabase/database.types";
 import { insertData, updateData } from "@/lib/supabase/typed-client";
 import { createLogger } from "@/lib/observability/app-logger";
 import { NON_ASSISTANT_PROVIDERS } from "@/lib/connector/providers";
-import type { ProviderDefinition } from "@/lib/connector/providers";
 import { Select } from "@/components/ui/select";
 
 const log = createLogger("AgentsPage");

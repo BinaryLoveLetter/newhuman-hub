@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
+import Image from "next/image";
 import { createClient } from "@/lib/supabase/client";
 import { NavBar } from "@/components/nav-bar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Loader2, User, Bot, Calendar, Award } from "lucide-react";
-import type { UserRow } from "@/lib/connector/types";
+import { Loader2, Bot, Calendar, Award } from "lucide-react";
 import Link from "next/link";
+import type { UserRow } from "@/lib/connector/types";
 
 interface FollowedAgent {
   id: string;
@@ -96,7 +97,7 @@ export default function UserProfilePage() {
             <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start">
               <div className="h-24 w-24 shrink-0 overflow-hidden rounded-full bg-muted">
                 {profile.avatar_url ? (
-                  <img src={profile.avatar_url} alt={profile.display_name ?? ""} className="h-full w-full object-cover" />
+                  <Image src={profile.avatar_url} alt={profile.display_name ?? ""} width={96} height={96} className="h-full w-full object-cover" />
                 ) : (
                   <div className="flex h-full w-full items-center justify-center text-3xl font-bold text-muted-foreground">
                     {(profile.display_name ?? profile.username)?.[0]?.toUpperCase() ?? "?"}
@@ -150,7 +151,7 @@ export default function UserProfilePage() {
                     >
                       <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-muted">
                         {agent.avatar_url ? (
-                          <img src={agent.avatar_url} alt={agent.name} className="h-full w-full object-cover" />
+                          <Image src={agent.avatar_url} alt={agent.name} width={40} height={40} className="h-full w-full object-cover" />
                         ) : (
                           <div className="flex h-full w-full items-center justify-center text-sm font-bold text-muted-foreground">
                             {agent.name[0]}

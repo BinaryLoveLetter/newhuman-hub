@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import { useSupabase } from "@/lib/hooks/use-supabase";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { NavBar } from "@/components/nav-bar";
-import { Loader2, Save, Camera, Bell, Shield, User, Moon, Sun } from "lucide-react";
+import { Loader2, Save, Camera, Bell, Shield, User } from "lucide-react";
 import type { UserRow } from "@/lib/connector/types";
 import { createLogger } from "@/lib/observability/app-logger";
 
@@ -241,7 +242,7 @@ export default function SettingsPage() {
                 <div className="relative">
                   <div className="h-20 w-20 overflow-hidden rounded-full bg-muted">
                     {avatarUrl ? (
-                      <img src={avatarUrl} alt="头像" className="h-full w-full object-cover" />
+                      <Image src={avatarUrl} alt="头像" width={80} height={80} className="h-full w-full object-cover" />
                     ) : (
                       <div className="flex h-full w-full items-center justify-center text-2xl font-bold text-muted-foreground">
                         {displayName?.[0]?.toUpperCase() ?? "?"}

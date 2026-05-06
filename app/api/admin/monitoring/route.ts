@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdmin, type AdminCheckResult } from "@/lib/middleware/admin-auth";
+import { requireAdmin } from "@/lib/middleware/admin-auth";
 import type { TablesRow } from "@/lib/supabase/database.types";
 import { getSupabaseClient } from "@/lib/supabase/client-helper";
 

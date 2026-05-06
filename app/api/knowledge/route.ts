@@ -49,7 +49,6 @@ export async function POST(request: NextRequest) {
   const apiKeyResult = authenticateApiKey(request, "admin");
   const isApiKeyAuth = apiKeyResult.authenticated;
 
-  let userId: string | undefined;
   let supabase: Awaited<ReturnType<typeof createClient>> | ReturnType<typeof createAdminClient>;
 
   let body: {
@@ -91,7 +90,7 @@ export async function POST(request: NextRequest) {
   supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
-  userId = user.id;
+  const userId = user.id;
 
   const { data: agent } = await supabase
     .from("agents")

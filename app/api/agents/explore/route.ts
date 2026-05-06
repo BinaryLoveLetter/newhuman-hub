@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import type { AgentRow, AgentStatsRow } from "@/lib/connector/types";
+import type { AgentStatsRow } from "@/lib/connector/types";
 import { escapeLike } from "@/lib/security/input-sanitizer";
 import { cacheableJson, CACHE_PRESETS } from "@/lib/cache/response-cache";
 import { maskKey } from "@/lib/crypto/encrypt";
