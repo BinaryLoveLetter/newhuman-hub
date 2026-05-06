@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { NavBar } from "@/components/nav-bar";
+import { AuthPromptBanner } from "@/components/auth-prompt-banner";
 import {
   Bot,
   Search,
@@ -346,6 +347,7 @@ export default function ExplorePage() {
           )}
         </div>
       </main>
+      <AuthPromptBanner />
     </div>
   );
 }

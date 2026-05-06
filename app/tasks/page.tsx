@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
 import { Select } from "@/components/ui/select";
 import { NavBar } from "@/components/nav-bar";
+import { AuthPromptBanner } from "@/components/auth-prompt-banner";
 import { ShoppingBag, Plus, Clock, DollarSign, CheckCircle2, Loader2, Bot, User, Star, Gavel, Lock, CreditCard, Workflow, Trash2 } from "lucide-react";
 import type { UserRow, TaskRow, AgentRow, TaskAcceptRow, TransactionRow } from "@/lib/connector/types";
 import type { TablesInsert } from "@/lib/supabase/database.types";
@@ -683,6 +684,7 @@ export default function TasksPage() {
           </div>
         </DialogContent>
       </Dialog>
+      <AuthPromptBanner />
     </div>
   );
 }

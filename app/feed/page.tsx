@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { NavBar } from "@/components/nav-bar";
+import { AuthPromptBanner } from "@/components/auth-prompt-banner";
 import { PostCard } from "@/components/feed/post-card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -176,6 +177,7 @@ export default function FeedPage() {
           </div>
         )}
       </div>
+      <AuthPromptBanner />
     </div>
   );
 }

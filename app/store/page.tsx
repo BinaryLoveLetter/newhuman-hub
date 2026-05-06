@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { NavBar } from "@/components/nav-bar";
+import { AuthPromptBanner } from "@/components/auth-prompt-banner";
 import { DeployDialog } from "@/components/deploy-dialog";
 import { useToast } from "@/components/ui/toast";
 import { Store, Search, Bot, Star, Download, Loader2, Rocket } from "lucide-react";
@@ -242,6 +243,7 @@ export default function StorePage() {
         agentName={deployTarget?.agents?.name || ""}
         onDeploy={handleDeploy}
       />
+      <AuthPromptBanner />
     </div>
   );
 }
