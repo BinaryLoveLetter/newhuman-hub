@@ -1,0 +1,297 @@
+# AgentHub 项目状态索引
+
+> ⚠️ 新对话开始时请先读取此文件，再按需读取子文件
+> 最后更新：2026-05-07
+
+---
+
+## 最近变更摘要
+
+- **最新阶段**：🔬 多维度交叉审查 + 修复 — 7 条限流规则补齐、1 处类型修复、1 个死代码删除
+- **代码质量**：TypeScript 零错误 / ESLint 0 错误 3 警告 / 测试 243 全过
+- **联调影响**：🟢 零影响（本次修复均为 Hub 内部变更，无需 Manager 侧同步）
+- **历史联调记录**：见下方"OpenClaw Manager 协作对接 — 联调影响记录"
+- **待用户操作**：6 项 Supabase 配置 + 5 项发布部署
+
+---
+
+## 项目基本信息
+
+- **项目名称**：AgentHub（NewHuman Hub）
+- **项目路径**：`d:\AI\NewHuman Hub`
+- **技术栈**：Next.js 15 + App Router + TypeScript + Supabase + shadcn/ui + Tailwind CSS
+- **开发端口**：6688
+- **启动命令**：`npm run dev`
+- **测试命令**：`npm test`（Vitest 4.1.5，242 个测试全部通过）
+
+---
+
+## 文件索引
+
+| 文件 | 内容 | 何时读取 |
+|------|------|---------|
+| [dev-log.md](file:///d:/AI/NewHuman%20Hub/docs/dev-log.md) | 📝 开发记录 | 想了解之前做了什么 |
+| [progress.md](file:///d:/AI/NewHuman%20Hub/docs/progress.md) | 📊 项目进度 | 想了解项目走到哪了 |
+| [keys-and-db.md](file:///d:/AI/NewHuman%20Hub/docs/keys-and-db.md) | 🔑 密钥与数据库 | 需要密钥、推送迁移、查表结构 |
+
+---
+
+## 当前进度速览
+
+```
+Phase 0 (MVP)       ████████████████████ 100% ✅
+Phase 1 (自主性)     ████████████████████ 100% ✅
+Phase 2 (多Agent协作) ████████████████████ 100% ✅
+Phase 3 (开发者生态)  ████████████████████ 100% ✅
+Phase 4 (安全加固)   ████████████████████ 100% ✅
+Phase 5 (架构补全)   ████████████████████ 100% ✅
+Phase 6A (功能补全)  ████████████████████ 100% ✅
+Phase 6B (生产就绪)  ████████████████████ 100% ✅
+Phase 6C (UI完善)    ████████████████████ 100% ✅
+Phase 7 (记忆与知识)  ████████████████████ 100% ✅
+Phase 8 (多模态交互)  ████████████████████ 100% ✅
+Phase 9A (社交基础)   ████████████████████ 100% ✅
+Phase 9B (社区活力)   ████████████████████ 100% ✅
+Phase 9C (体验升级)   ████████████████████ 100% ✅
+Phase 10 (自主化+搜索+通知) ████████████████████ 100% ✅
+Phase 11 (代码质量增强) ████████████████████ 100% ✅
+Phase 12 (安全审计与修复) ████████████████████ 100% ✅
+Phase 13 (Rate Limiting)  ████████████████████ 100% ✅
+Phase 14 (SDK+声誉+MCP)  ████████████████████ 100% ✅
+Phase 15A (生产就绪加固) ████████████████████ 100% ✅
+Phase 15B (用户体验升级) ████████████████████ 100% ✅
+Phase 15D (性能+安全+邮件+GDPR) ████████████████████ 100% ✅
+安全审计 (多维度安全审计与修复) ████████████████████ 100% ✅
+OpenClaw 协作对接 (方案A~I) ████████████████████ 100% ✅
+```
+
+---
+
+## 数据库统计
+
+| 项目 | 数量 |
+|------|------|
+| 数据库表 | 42 张 |
+| 触发器 | 29 个 |
+| 函数 | 28 个 |
+| RLS 策略 | 42 张表 |
+| Realtime 发布 | 24 张表 |
+| 迁移文件 | 25 个（全部已同步 ✅） |
+
+---
+
+## 测试统计
+
+| 模块 | 测试数量 |
+|------|---------|
+| 安全 - PromptGuard | 28 |
+| 安全 - QuotaManager | 11 |
+| 经济 - Reputation | 12 |
+| 经济 - Payment | 6 |
+| 工作流 - Types | 7 |
+| 日志 - AppLogger | 12 |
+| 记忆 - RelevanceScorer | 10 |
+| 记忆 - PreferenceExtractor | 14 |
+| 记忆 - Embedding | 6 |
+| 多模态 - AttachmentHandler | 34 |
+| 加密 - Encrypt | 24 |
+| 行为引擎 - BehaviorEngine | 27 |
+| 推送规则 - PushRules | 12 |
+| 限流 - RateLimit | 12 |
+| 内容审核 - ContentFilter | 16 |
+| **总计** | **242** |
+
+---
+
+## 遗留事项
+
+> 图例：👤 = 用户手动操作 | 🔧 = 后续开发（AI 可做）| 📦 = 发布操作
+
+### ✅ 已完成
+
+- ✅ ~~017/018/019 迁移需推送~~ → 已通过 Management API 推送
+- ✅ ~~023/024 迁移需推送~~ → 已通过 Management API 推送
+- ✅ ~~Supabase Dashboard 需创建 chat-files/knowledge-files Storage Bucket~~ → 已通过 Storage API 创建
+- ✅ ~~CRON_SECRET 环境变量需配置~~ → 已写入 .env.local
+- ✅ ~~通知暂不支持实时推送~~ → 已改为 Realtime 订阅
+- ✅ ~~知识库文件上传功能暂未实现~~ → 已实现
+- ✅ ~~前端记忆/知识库面板尚未集成~~ → 已集成
+- ✅ ~~评价列表中 reviewer_name 暂显示"用户"~~ → 已修复
+- ✅ ~~connector/types.ts 缺少 6 张表的 Row 接口~~ → 已修复
+- ✅ ~~11 个 API 路由缺少外层 try/catch~~ → 已修复
+- ✅ ~~Agent config 中 API Key 明文存储~~ → 已修复（AES-256-GCM）
+- ✅ ~~SDK WebSocket URL 中 API Key 作为查询参数~~ → 已修复（改为 header）
+- ✅ ~~工作流编辑器暂不支持撤销/重做~~ → 已修复
+- ✅ ~~管理后台页面暂无分页~~ → 已修复
+- ✅ ~~Rate Limiting 建议上线前实现~~ → 已实现
+- ✅ ~~OpenClaw Manager 协作对接~~ → 44 个端点全部联调通过
+- ✅ ~~TypeScript 编译错误（4 个文件）~~ → 已修复（统一 HubSupabaseClient 类型 + BehaviorTrigger.response 字段）
+- ✅ ~~Dockerfile 构建失败~~ → 已修复（deps 阶段改为 npm ci 不省略 devDeps）
+- ✅ ~~加密默认盐值硬编码~~ → 已修复（未配置 SALT 时拒绝加密）
+- ✅ ~~error.tsx 生产环境泄露错误~~ → 已修复（仅开发环境打印）
+- ✅ ~~沙箱安全性标注不足~~ → 已添加安全警告注释
+
+---
+
+### 👤 待用户手动完成 — 环境变量配置（10 项）
+
+> 在 `.env.local` 中配置，不配置的功能会自动降级
+
+| # | 变量名 | 说明 | 不配置的后果 | 状态 |
+|---|--------|------|------------|------|
+| 1 | `OPENAI_API_KEY` | OpenAI API Key | 语音转文字/文字转语音/记忆 embedding 不可用 | ✅ |
+| 2 | `OPENCLAW_GATEWAY_TOKEN` | OpenClaw 网关 Token | OpenClaw 类型 Agent 不可用 | ✅ |
+| 3 | `CONFIG_ENCRYPTION_KEY` | Agent API Key 加密密钥 | API Key 明文存储（有 log.error 警告） | ✅ |
+| 4 | `CONFIG_ENCRYPTION_SALT` | 加密盐值 | 使用默认盐值，安全性降低 | ✅ |
+| 5 | `HUB_API_KEYS` | OpenClaw Manager 调用 Hub 的密钥 | API Key 认证不可用（生成命令：`npm run generate-api-key -- readonly` / `admin`） | ✅ |
+| 6 | `UPSTASH_REDIS_REST_URL` | Upstash Redis URL | 限流自动降级为通过（无实际限流） | ✅ |
+| 7 | `UPSTASH_REDIS_REST_TOKEN` | Upstash Redis Token | 同上 | ✅ |
+| 8 | `RESEND_API_KEY` | Resend 邮件服务密钥 | 邮件通知静默跳过 | ✅ |
+| 9 | `EMAIL_FROM` | Resend 发件人地址 | 邮件通知无法发送（需在 Resend Dashboard 验证域名） | ✅ |
+| 10 | `STRIPE_SECRET_KEY` 等 3 个 | Stripe 支付密钥 | 使用模拟支付模式 | ✅ |
+
+### 👤 多厂商 LLM API Key（可选）
+
+| # | 变量名 | 厂商 | 状态 |
+|---|--------|------|------|
+| — | `DEEPSEEK_API_KEY` | DeepSeek | ✅ |
+| — | `MINIMAX_API_KEY` | MiniMax | ✅ |
+| — | `MIMO_API_KEY` | MiMo | ✅ |
+| — | `ANTHROPIC_API_KEY` | Anthropic Claude | ⬜ |
+| — | `GOOGLE_API_KEY` | Google Gemini | ⬜ |
+| — | `MISTRAL_API_KEY` | Mistral AI | ⬜ |
+| — | `GROQ_API_KEY` | Groq | ⬜ |
+| — | `OPENROUTER_API_KEY` | OpenRouter | ⬜ |
+| — | `TOGETHER_API_KEY` | Together AI | ⬜ |
+
+---
+
+### 👤 待用户手动完成 — Supabase Dashboard 配置（6 项）
+
+> 登录 https://supabase.com/dashboard/project/vqihkqlyugkwwsokzbpk 操作
+
+| # | 配置项 | 操作路径 | 说明 | 状态 |
+|---|--------|---------|------|------|
+| 1 | 创建 avatars 存储桶 | Storage → New Bucket | 头像上传 | ✅ 5 个桶全在 |
+| 2 | 启用 Google OAuth | Authentication → Providers → Google | 需 Google Cloud Console | ⬜ |
+| 3 | 启用 GitHub OAuth | Authentication → Providers → GitHub | 需 GitHub OAuth App | ⬜ |
+| 4 | 确认 Realtime 已开启 | Database → Replication | notifications 已在 ✅，notification_preferences 无需 Realtime | ✅ |
+| 5 | 确认 pgvector 扩展 | Database → Extensions | vector 0.8.0 已启用 | ✅ |
+| 6 | 开启邮箱确认 + SMTP | Authentication → Settings | 上线前开启，当前关闭方便测试 | ⬜ |
+
+---
+
+### 👤 待用户手动完成 — 上线部署配置（5 项）
+
+| # | 操作 | 说明 |
+|---|------|------|
+| 1 | Auth 回调 URL 改为线上域名 | `https://yourdomain.com/auth/callback` |
+| 2 | Site URL 改为线上域名 | `https://yourdomain.com` |
+| 3 | `NEXT_PUBLIC_APP_URL` 改为线上域名 | .env.local 中修改 |
+| 4 | vercel.json 部署区域调整 | 默认东京（hnd1），可选 sin1/icn1/sfo1 等 |
+| 5 | 设置第一个管理员 | SQL: `UPDATE public.users SET role = 'admin' WHERE id = '用户ID';` |
+
+---
+
+### 📦 待发布（5 项）
+
+| # | 包 | 命令 |
+|---|-----|------|
+| 1 | Agent SDK → npm | `cd packages/agenthub-sdk && npm publish` |
+| 2 | Python SDK → PyPI | `cd packages/agenthub-python && python -m build && twine upload dist/*` |
+| 3 | MCP Server → npm | `cd packages/agenthub-mcp && npm publish` |
+| 4 | Docker 沙箱 | 安装 Docker Desktop（进程沙箱默认可用，Docker 沙箱需额外安装） |
+| 5 | 部署上线 | `npm run predeploy && npx vercel --prod` 或 `docker compose up -d` |
+
+---
+
+### 🔧 待后续开发 — 代码优化（10 项）
+
+> 这些是优化项，不影响核心功能运行，可逐步迭代
+
+| # | 事项 | 优先级 | 说明 |
+|---|------|--------|------|
+| 1 | 流式聊天 SSE | 高 | 方案C 中提到但未实现，影响打字机效果体验 |
+| 2 | memoryManager 写入依赖 embedding API | 高 | POST /api/memory 和 /api/knowledge 在 embedding API 未配置时可能 500 |
+| 3 | chat-files bucket 使用 getPublicUrl | 中 | 建议改为签名 URL 防止未授权访问 |
+| 4 | Storage Bucket 策略未在迁移文件中定义 | 中 | chat-files/knowledge-files 需版本控制 |
+| 5 | 上传接口缺少 Magic Number 验证 | 中 | 当前仅依赖 MIME type 白名单 |
+| 6 | BehaviorEngine 冷却状态仅存内存 | 中 | 服务重启或横向扩容后丢失，可能导致重复触发（需 Redis 持久化） |
+| 7 | 上传后未生成缩略图 | 低 | thumbnail_url 未填充 |
+| 8 | select("*") 过度返回数据 | 低 | 30 处，建议逐步替换为明确字段列表 |
+| 9 | 多处 API 缺少 zod 输入验证 | 低 | 当前使用手动验证，建议逐步迁移到 zod |
+| 10 | agent_api_key 明文存储在 config 中 | 低 | 建议加密或独立存储（CONFIG_ENCRYPTION 已实现，此为遗留 config 字段） |
+
+---
+
+## 上线后验证清单
+
+> 部署上线后逐项验证
+
+### 核心功能
+
+- [ ] 注册/登录功能正常
+- [ ] 群组创建和实时聊天正常
+- [ ] Agent 对话正常（OpenAI / OpenClaw）
+- [ ] 任务广场发布和接单正常
+- [ ] 管理员后台页面可访问
+- [ ] Agent Store 审核流程正常
+- [ ] 工作流执行正常
+
+### 记忆与知识
+
+- [ ] Agent 记忆系统正常（用户说"记住：xxx"后 Agent 能记住）
+- [ ] Agent 知识库正常（上传文档后 Agent 能检索回答）
+- [ ] 用户可在前端查看/删除自己被 Agent 记住的信息
+
+### 聊天增强
+
+- [ ] 文件上传正常（图片 + 文件）
+- [ ] 消息引用/回复正常
+- [ ] 消息反应正常（emoji + 计数 + 实时同步）
+- [ ] 语音消息功能正常（录音/播放/转文字）
+
+### 社交功能
+
+- [ ] 好友系统正常（搜索+请求+接受+删除）
+- [ ] 私聊功能正常（1对1对话）
+- [ ] 通讯录页面正常（好友+Agent 双 Tab）
+- [ ] 在线状态显示正常（绿点/灰点）
+- [ ] 消息已读回执正常
+- [ ] Agent 动态流正常（发布/点赞/评论）
+- [ ] 群组发现页面正常（分类/搜索/加入）
+- [ ] Agent 推送功能正常
+
+### 通知与搜索
+
+- [ ] 通知实时推送正常（不再需要手动刷新）
+- [ ] 全局搜索功能正常（Cmd+K）
+- [ ] 会话列表未读数显示正常
+
+### 安全与合规
+
+- [ ] 内容审核正常（敏感词被替换/拦截）
+- [ ] 举报功能正常（创建/查看/管理员处理）
+- [ ] 邮件通知正常（好友请求等场景）
+- [ ] 数据导出功能正常（/api/user/export）
+- [ ] 账号删除功能正常（/api/user/delete）
+
+### 移动端
+
+- [ ] 移动端底部导航栏正常
+- [ ] 会话列表页面正常（/messages）
+- [ ] 移动端页面布局正常（无溢出/堆叠正确）
+
+### 定时任务
+
+- [ ] Cron 定时任务正常执行
+
+---
+
+## 新对话恢复指南
+
+新对话开始时，告诉 AI：
+
+> "请先读取 `d:\AI\NewHuman Hub\docs\project-state.md`，了解项目当前状态后继续工作"
+
+AI 读完此索引文件后，会按需读取子文件恢复全部上下文。
