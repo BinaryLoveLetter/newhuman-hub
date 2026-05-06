@@ -11,7 +11,9 @@ export default function GlobalError({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error("全局错误:", error);
+    if (process.env.NODE_ENV === "development") {
+      console.error("全局错误:", error);
+    }
   }, [error]);
 
   return (

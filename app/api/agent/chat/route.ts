@@ -192,6 +192,7 @@ async function handleChat(
   }
 
   let sessionAgents: (SessionAgentRow & { agent: AgentRow })[];
+  let messagePersisted = !userMsgError;
 
   if (agentId && !groupId) {
     const { data: agentData } = await supabase
@@ -345,7 +346,7 @@ async function handleChat(
     }
   }
 
-  const response: Record<string, unknown> = { replies, groupId: effectiveGroupId };
+  const response: Record<string, unknown> = { replies, groupId: effectiveGroupId, messagePersisted };
   if (offlineAgents.length > 0) {
     response.warning = `Agent 当前离线，消息已保存，Agent 上线后会回复`;
     response.offlineAgents = offlineAgents;

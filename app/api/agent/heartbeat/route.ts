@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { updateData } from "@/lib/supabase/typed-client";
 import { apiError, authenticateApiKey, type ApiKeyPermission } from "@/lib/middleware/api-key-auth";
-import { getSupabaseClient } from "@/lib/supabase/client-helper";
+import { getSupabaseClient, type HubSupabaseClient } from "@/lib/supabase/client-helper";
 
 export async function POST(request: NextRequest) {
   const apiKeyHeader = request.headers.get("x-hub-api-key");
@@ -88,14 +88,14 @@ export async function POST(request: NextRequest) {
       return apiError("NOT_FOUND", "未找到关联的 Agent", 404);
     }
 
-    return await updateHeartbeat(supabase, (userAgent as unknown as { id: string }).id);
+    return await updateHeartbeat(supabase as unknown as HubSupabaseClient, (userAgent as unknown as { id: string }).id);
   }
 
-  return await updateHeartbeat(supabase, (agent as unknown as { id: string }).id);
+  return await updateHeartbeat(supabase as unknown as HubSupabaseClient, (agent as unknown as { id: string }).id);
 }
 
 async function updateHeartbeat(
-  supabase: Awaited<ReturnType<typeof createClient>>,
+  supabase: HubSupabaseClient,
   agentId: string
 ): Promise<NextResponse> {
   const now = new Date().toISOString();

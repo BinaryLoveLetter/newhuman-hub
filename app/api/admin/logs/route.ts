@@ -6,7 +6,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/middleware/admin-auth";
 import { MetricsCollector } from "@/lib/observability/metrics";
-import { getSupabaseClient } from "@/lib/supabase/client-helper";
+import { getSupabaseClient, type HubSupabaseClient } from "@/lib/supabase/client-helper";
 
 export async function GET(request: NextRequest) {
   try {
@@ -111,7 +111,7 @@ async function getMetrics(url: URL) {
 }
 
 async function getTraceLogs(
-  supabase: ReturnType<AdminCheckResult['getSupabaseClient']>,
+  supabase: HubSupabaseClient,
   url: URL
 ) {
   const traceId = url.searchParams.get("traceId");

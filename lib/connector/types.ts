@@ -109,6 +109,8 @@ export interface BehaviorTrigger {
   condition: BehaviorCondition;
   /** 匹配规则（正则表达式或类别关键词） */
   pattern: string;
+  /** 触发后的回复内容 */
+  response?: string;
   /** 触发后执行的动作 */
   action: BehaviorAction;
   /** 冷却时间（秒），防止重复触发 */

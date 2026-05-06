@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
       supabase.from("tasks").select("*", { count: "exact", head: true }).gte("created_at", today.toISOString()),
     ]);
 
-    const allTransactions = transactionsResult.data ?? [];
+    const allTransactions: { amount: number; status: string; created_at: string }[] = (transactionsResult.data as { amount: number; status: string; created_at: string }[] | null) ?? [];
     const totalRevenue = allTransactions
       .filter((t) => t.status === "released")
       .reduce((sum, t) => sum + Number(t.amount), 0);

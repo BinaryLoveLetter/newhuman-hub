@@ -2,19 +2,27 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { encrypt, decrypt, isEncrypted, maskKey } from "../encrypt";
 
 const TEST_KEY = "test-encryption-key-for-unit-tests";
+const TEST_SALT = "test-salt-for-unit-tests";
 
 describe("encrypt / decrypt", () => {
-  const originalEnv = process.env.CONFIG_ENCRYPTION_KEY;
+  const originalKey = process.env.CONFIG_ENCRYPTION_KEY;
+  const originalSalt = process.env.CONFIG_ENCRYPTION_SALT;
 
   beforeEach(() => {
     process.env.CONFIG_ENCRYPTION_KEY = TEST_KEY;
+    process.env.CONFIG_ENCRYPTION_SALT = TEST_SALT;
   });
 
   afterEach(() => {
-    if (originalEnv !== undefined) {
-      process.env.CONFIG_ENCRYPTION_KEY = originalEnv;
+    if (originalKey !== undefined) {
+      process.env.CONFIG_ENCRYPTION_KEY = originalKey;
     } else {
       delete process.env.CONFIG_ENCRYPTION_KEY;
+    }
+    if (originalSalt !== undefined) {
+      process.env.CONFIG_ENCRYPTION_SALT = originalSalt;
+    } else {
+      delete process.env.CONFIG_ENCRYPTION_SALT;
     }
   });
 
@@ -32,6 +40,12 @@ describe("encrypt / decrypt", () => {
 
     it("should return plaintext when CONFIG_ENCRYPTION_KEY is not set", () => {
       delete process.env.CONFIG_ENCRYPTION_KEY;
+      const result = encrypt("my-secret");
+      expect(result).toBe("my-secret");
+    });
+
+    it("should return plaintext when CONFIG_ENCRYPTION_SALT is not set", () => {
+      delete process.env.CONFIG_ENCRYPTION_SALT;
       const result = encrypt("my-secret");
       expect(result).toBe("my-secret");
     });

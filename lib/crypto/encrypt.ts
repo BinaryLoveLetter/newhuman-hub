@@ -8,15 +8,13 @@ const IV_LENGTH = 16;
 const _TAG_LENGTH = 16;
 const KEY_LENGTH = 32;
 
-let saltWarningLogged = false;
-
 function getEncryptionKey(): Buffer | null {
   const secret = process.env.CONFIG_ENCRYPTION_KEY;
   if (!secret || secret === "your-encryption-key-here") return null;
-  const salt = process.env.CONFIG_ENCRYPTION_SALT || "agenthub-default-salt";
-  if (salt === "agenthub-default-salt" && !saltWarningLogged) {
-    saltWarningLogged = true;
-    log.warn("CONFIG_ENCRYPTION_SALT 未设置，使用默认 salt，生产环境请配置自定义 salt");
+  const salt = process.env.CONFIG_ENCRYPTION_SALT;
+  if (!salt) {
+    log.error("CONFIG_ENCRYPTION_SALT 未设置，加密不可用。请配置 CONFIG_ENCRYPTION_KEY 和 CONFIG_ENCRYPTION_SALT");
+    return null;
   }
   return scryptSync(secret, salt, KEY_LENGTH);
 }
