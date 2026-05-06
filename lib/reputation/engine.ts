@@ -21,14 +21,13 @@ export async function addReputationPoints(
 
   const supabase = await createClient();
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { error } = await (supabase.rpc as any)("add_reputation_points", {
+  const { error } = await supabase.rpc("add_reputation_points" as never, {
     p_user_id: userId,
     p_event_type: eventType,
     p_points: rule.points,
     p_reference_id: referenceId ?? null,
     p_reference_type: referenceType ?? null,
-  });
+  } as never);
 
   if (error) return null;
 

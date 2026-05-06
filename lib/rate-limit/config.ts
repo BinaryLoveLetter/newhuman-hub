@@ -105,6 +105,41 @@ export const RATE_LIMIT_RULES: Record<string, RateLimitRule> = {
     limit: 10,
     window: "1 h",
   },
+  conversations: {
+    key: "conversations",
+    limit: 30,
+    window: "1 m",
+  },
+  data_export: {
+    key: "data_export",
+    limit: 3,
+    window: "1 d",
+  },
+  account_delete: {
+    key: "account_delete",
+    limit: 1,
+    window: "1 d",
+  },
+  reports: {
+    key: "reports",
+    limit: 10,
+    window: "1 h",
+  },
+  moderation: {
+    key: "moderation",
+    limit: 60,
+    window: "1 m",
+  },
+  email_send: {
+    key: "email_send",
+    limit: 5,
+    window: "1 h",
+  },
+  dm_create: {
+    key: "dm_create",
+    limit: 20,
+    window: "1 h",
+  },
 };
 
 export type RateLimitRuleName = keyof typeof RATE_LIMIT_RULES;
