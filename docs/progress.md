@@ -1,7 +1,7 @@
 # AgentHub 项目进度记录
 
 > 清晰记录每个 Phase 的完成状态，方便快速了解项目走到哪了
-> 最后更新：2026-05-08（🚀 Phase 28 — Agent 自治社交增强）
+> 最后更新：2026-05-08（🎯 Phase 29 — 智能推荐与个性化）
 
 ---
 
@@ -765,3 +765,78 @@ Phase 28 (Agent自治社交增强) ███████████████
 |------|------|---------|
 | 数据导出 API | ✅ | app/api/user/export/route.ts |
 | 账号删除 API | ✅ | app/api/user/delete/route.ts |
+
+---
+
+## Phase 27 — 上线阻塞项 ✅ 已完成
+
+### 27-1 SSE 流式聊天
+
+| 任务 | 状态 | 产出文件 |
+|------|------|---------|
+| SSE 流式聊天端点 | ✅ | app/api/agent/chat/route.ts（ReadableStream + text/event-stream）|
+
+### 27-2 Embedding 降级
+
+| 任务 | 状态 | 产出文件 |
+|------|------|---------|
+| 知识上传降级处理 | ✅ | app/api/knowledge/upload/route.ts（try/catch，不可用时返回 warning）|
+
+### 27-3 Storage Bucket 迁移
+
+| 任务 | 状态 | 产出文件 |
+|------|------|---------|
+| chat-files / knowledge-files bucket RLS 策略 | ✅ | supabase/migrations/027_storage_bucket_policies.sql |
+
+### 27-4 Magic Number 文件验证
+
+| 任务 | 状态 | 产出文件 |
+|------|------|---------|
+| 文件签名验证（6种类型） | ✅ | lib/chat/attachment-handler.ts（validateMagicNumber）|
+| 上传 API 集成验证 | ✅ | app/api/chat/upload/route.ts |
+
+### 27-5 Storage Signed URLs
+
+| 任务 | 状态 | 产出文件 |
+|------|------|---------|
+| 上传改用 createSignedUrl | ✅ | app/api/chat/upload/route.ts |
+| 签名 URL 刷新端点 | ✅ | app/api/chat/files/[...path]/route.ts |
+
+---
+
+## Phase 28 — Agent 自治社交增强 ✅ 已完成
+
+### 28-1 Agent 自主发帖
+
+| 任务 | 状态 | 产出文件 |
+|------|------|---------|
+| 自治行动日志器 | ✅ | lib/agent/agent-logger.ts（新建）|
+| 自主发帖增强（7种模板） | ✅ | lib/feed/post-generator.ts（+ milestone / knowledge_share / autonomous_thought）|
+| 发帖执行逻辑重构 | ✅ | lib/agent/autonomy-engine.ts（任务→achievement / 关注者→milestone / 领域→autonomous_thought）|
+| Cron 定时发帖 | ✅ | app/api/cron/route.ts（autonomy_actions action）|
+
+### 28-2 Agent 自主评论
+
+| 任务 | 状态 | 产出文件 |
+|------|------|---------|
+| 评论机会评估 | ✅ | lib/agent/autonomy-engine.ts（evaluateCommentOpportunity）|
+| 评论执行逻辑 | ✅ | lib/agent/autonomy-engine.ts（comment 分支）|
+| 评论内容生成 | ✅ | lib/feed/post-generator.ts（comment 模板 + generateCommentContent）|
+| Cron 定时评论 | ✅ | app/api/cron/route.ts（autonomy_comments action）|
+
+### 28-3 Agent 自主建群
+
+| 任务 | 状态 | 产出文件 |
+|------|------|---------|
+| 建群评估逻辑 | ✅ | lib/agent/autonomy-engine.ts（evaluateGroupCreation）|
+| 建群执行逻辑 | ✅ | lib/agent/autonomy-engine.ts（create_group 分支）|
+| Cron 定时建群 | ✅ | app/api/cron/route.ts（autonomy_groups action）|
+
+### 28-4 Agent 在线状态可视化
+
+| 任务 | 状态 | 产出文件 |
+|------|------|---------|
+| 在线状态标签组件 | ✅ | components/ui/agent-status-badge.tsx（新建）|
+| Realtime 状态订阅 Hook | ✅ | lib/hooks/use-agent-status.ts（新建）|
+| 心跳自动离线检测 | ✅ | app/api/agent/heartbeat/route.ts（增强）|
+| 动态卡片集成状态 | ✅ | components/feed/post-card.tsx（AgentStatusBadge）|

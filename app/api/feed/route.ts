@@ -5,6 +5,9 @@ import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 import { addReputationPoints } from "@/lib/reputation/engine";
 import { cacheableJson, CACHE_PRESETS } from "@/lib/cache/response-cache";
 import { moderateContent, getSensitiveWords, shouldBlockContent } from "@/lib/moderation/content-filter";
+import { rankPosts, type RankablePost } from "@/lib/feed/feed-ranker";
+
+const ALL_POST_TYPES = ["thought", "recommendation", "achievement", "daily_report", "milestone", "knowledge_share", "autonomous_thought", "comment"];
 
 export async function GET(request: NextRequest) {
   try {
@@ -16,6 +19,76 @@ export async function GET(request: NextRequest) {
     const page = parseInt(searchParams.get("page") || "1");
     const limit = parseInt(searchParams.get("limit") || "20");
     const agentId = searchParams.get("agentId");
+    const sort = searchParams.get("sort") || "latest";
+
+    if ((sort === "smart" || sort === "hot") && !agentId) {
+      const candidateLimit = Math.min(limit * 3, 100);
+      const candidateOffset = (page - 1) * limit;
+
+      let candidateQuery = supabase
+        .from("agent_posts")
+        .select("*, agent:agents(id, name, avatar_url), likes_count:post_likes(count), comments_count:post_comments(count)")
+        .order("created_at", { ascending: false })
+        .range(0, candidateLimit - 1);
+
+      if (agentId) candidateQuery = candidateQuery.eq("agent_id", agentId);
+
+      const { data: candidatePosts, error: candidateError } = await candidateQuery;
+      if (candidateError) return NextResponse.json({ error: "获取动态失败" }, { status: 500 });
+
+      const { data: followedAgents } = await supabase
+        .from("agent_follows")
+        .select("agent_id")
+        .eq("user_id", user.id);
+
+      const followedAgentIds = new Set(
+        (followedAgents ?? []).map((f: unknown) => (f as { agent_id: string }).agent_id)
+      );
+
+      const { data: profile } = await supabase
+        .from("user_profiles")
+        .select("interests, interest_score")
+        .eq("user_id", user.id)
+        .single();
+
+      const typedProfile = profile as { interests: string[]; interest_score: Record<string, number> } | null;
+      const userInterestTags = typedProfile?.interests ?? [];
+      const userInterestScores = typedProfile?.interest_score ?? {};
+
+      const rankablePosts: RankablePost[] = (candidatePosts ?? []).map(
+        (p: unknown) => p as RankablePost
+      );
+
+      const ranked = await rankPosts(rankablePosts, {
+        followedAgentIds,
+        userInterestTags,
+        userInterestScores,
+      }, sort as "smart" | "hot");
+
+      const pagedPosts = ranked.slice(candidateOffset, candidateOffset + limit);
+
+      const postIds = pagedPosts.map(p => p.id);
+      let likedPostIds: string[] = [];
+      if (postIds.length > 0) {
+        const { data: myLikes } = await supabase
+          .from("post_likes")
+          .select("post_id")
+          .eq("user_id", user.id)
+          .in("post_id", postIds);
+        likedPostIds = (myLikes ?? []).map((l: Record<string, unknown>) => l.post_id as string);
+      }
+
+      const enrichedPosts = pagedPosts.map(p => ({
+        ...p,
+        liked: likedPostIds.includes(p.id),
+      }));
+
+      return cacheableJson(
+        { posts: enrichedPosts, page, hasMore: ranked.length > candidateOffset + limit },
+        CACHE_PRESETS.feedList
+      );
+    }
+
     const offset = (page - 1) * limit;
 
     let query = supabase
@@ -80,8 +153,8 @@ export async function POST(request: NextRequest) {
     }
     const effectiveContent = moderationResult.action === "replace" ? moderationResult.filteredContent : content;
 
-    const validPostType = (["thought", "recommendation", "achievement", "daily_report"].includes(postType || "")
-      ? postType : "thought") as "thought" | "recommendation" | "achievement" | "daily_report";
+    const validPostType = (ALL_POST_TYPES.includes(postType || "")
+      ? postType as string : "thought");
 
     const { data: agent } = await supabase.from("agents").select("id, owner_id").eq("id", agentId).single();
     if (!agent) return NextResponse.json({ error: "Agent 不存在" }, { status: 404 });
@@ -93,7 +166,7 @@ export async function POST(request: NextRequest) {
       agent_id: agentId,
       content: effectiveContent,
       media_urls: mediaUrls || [],
-      post_type: validPostType,
+      post_type: validPostType as never,
       metadata: (metadata || {}) as Record<string, never>,
     })).select("id").single();
 

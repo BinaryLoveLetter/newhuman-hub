@@ -1311,6 +1311,32 @@ export interface Database {
           { constraint_name: "content_moderations_user_id_fkey"; referenced_relation: "users"; referenced_columns: ["id"] }
         ];
       };
+      user_profiles: {
+        Row: {
+          user_id: string;
+          interests: string[];
+          interest_score: Record<string, number>;
+          active_hours: number[];
+          updated_at: string;
+        };
+        Insert: {
+          user_id: string;
+          interests?: string[];
+          interest_score?: Record<string, number>;
+          active_hours?: number[];
+          updated_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          interests?: string[];
+          interest_score?: Record<string, number>;
+          active_hours?: number[];
+          updated_at?: string;
+        };
+        Relationships: [
+          { constraint_name: "user_profiles_user_id_fkey"; referenced_relation: "users"; referenced_columns: ["id"] }
+        ];
+      };
     };
     Views: Record<string, never>;
     Functions: {

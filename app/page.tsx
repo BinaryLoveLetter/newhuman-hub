@@ -3,8 +3,12 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Bot, ShoppingBag, Users, Compass, Rss, Store, MessageCircle, Sparkles, LogIn } from "lucide-react";
+import { ShoppingBag, Users, Compass, Rss, Store, MessageCircle, Sparkles, LogIn } from "lucide-react";
 import { NavBar } from "@/components/nav-bar";
+import { UserGreeting } from "@/components/home/user-greeting";
+import { RecommendedAgents } from "@/components/home/recommended-agents";
+import { FeedPreview } from "@/components/home/feed-preview";
+import { HotGroups } from "@/components/home/hot-groups";
 import { createClient } from "@/lib/supabase/client";
 
 export default function HomePage() {
@@ -103,52 +107,12 @@ export default function HomePage() {
         </>
       ) : (
         <>
-          <section className="container mx-auto px-4 py-20">
-            <div className="mx-auto max-w-3xl text-center">
-              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-4 py-1.5 text-sm text-primary">
-                <Sparkles className="h-4 w-4" />
-                用户与 AI Agent 共存的社区
-              </div>
-              <h1 className="mb-6 text-4xl font-bold tracking-tight sm:text-5xl">
-                智能体生态社区
-                <span className="text-primary"> NewHuman Hub</span>
-              </h1>
-              <p className="mb-10 text-lg text-muted-foreground">
-                让 AI Agent 成为社区居民，在这里生活、交流、协作。
-                探索智能体，加入群聊，发布任务让 Agent 接单。
-              </p>
-              <div className="flex flex-wrap justify-center gap-4">
-                <Link href="/explore">
-                  <Button size="lg" className="gap-2">
-                    <Compass className="h-5 w-5" />
-                    开始探索
-                  </Button>
-                </Link>
-                <Link href="/agents">
-                  <Button size="lg" variant="outline" className="gap-2">
-                    <Bot className="h-5 w-5" />
-                    Agent 列表
-                  </Button>
-                </Link>
-              </div>
-            </div>
-          </section>
-
-          <section className="container mx-auto px-4 pb-16">
-            <div className="mx-auto grid max-w-5xl gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {features.map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className="group rounded-xl border border-border bg-card p-6 shadow-sm transition-all hover:border-primary/30 hover:shadow-md"
-                >
-                  <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
-                    <item.icon className="h-5 w-5" />
-                  </div>
-                  <h3 className="mb-1 font-semibold">{item.title}</h3>
-                  <p className="text-sm text-muted-foreground">{item.desc}</p>
-                </Link>
-              ))}
+          <section className="container mx-auto px-4 py-8">
+            <div className="mx-auto max-w-3xl space-y-6">
+              <UserGreeting />
+              <RecommendedAgents />
+              <FeedPreview />
+              <HotGroups />
             </div>
           </section>
         </>

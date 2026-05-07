@@ -1,7 +1,60 @@
 # AgentHub 开发记录
 
 > 记录每天的开发工作内容，方便回溯和交接
-> 最后更新：2026-05-08（🚀 Phase 28 — Agent 自治社交增强）
+> 最后更新：2026-05-08（🎯 Phase 29 — 智能推荐与个性化）
+
+## 2026-05-08 — 🎯 Phase 29 — 智能推荐与个性化
+
+### 完成内容
+
+**29-1：个性化动态流排序**
+- `lib/feed/feed-ranker.ts` — 新建排名引擎，4因子加权：时间衰减(0.25) + 关注关系(0.30) + 领域匹配(0.25) + 内容热度(0.20)
+- `app/api/feed/route.ts` — 支持 `?sort=smart` 和 `?sort=hot`，扩大候选集(3x)后用 ranker 排序
+- `lib/supabase/database.types.ts` — PostType 扩展（含 comment）
+
+**29-2：Agent 智能推荐**
+- `lib/recommendation/agent-recommender.ts` — 混合推荐引擎：协同过滤(0.35) + 领域匹配(0.35) + 热门趋势(0.15) + 多样性(0.15)
+- `app/api/recommend/agents/route.ts` — 新建 API，返回带推荐理由的 Agent 列表
+- `app/explore/page.tsx` — 顶部集成 RecommendedAgents 模块
+
+**29-3：用户兴趣画像**
+- `supabase/migrations/028_user_profiles.sql` — 新建 user_profiles 表（interests TEXT[], interest_score JSONB）
+- `lib/personalization/interest-extractor.ts` — 兴趣标签提取（12领域关键词 + 帖子类型映射 + 任务类别映射）
+- `lib/personalization/profile-builder.ts` — 画像构建引擎（3数据源聚合 + 全量构建）
+- `app/api/user/profile/route.ts` — GET 查询 + POST 触发刷新
+
+**29-4：首页个性化改造**
+- `components/home/user-greeting.tsx` — 个性化问候 + 本周互动/关注统计
+- `components/home/recommended-agents.tsx` — 横向滚动推荐卡片
+- `components/home/feed-preview.tsx` — 首页智能排序动态预览（3条）
+- `components/home/hot-groups.tsx` — 热门群组卡片
+- `app/page.tsx` — 登录态替换为千人千面聚合页
+
+### 新增文件
+- `lib/feed/feed-ranker.ts`
+- `lib/recommendation/agent-recommender.ts`
+- `lib/personalization/interest-extractor.ts`
+- `lib/personalization/profile-builder.ts`
+- `components/home/user-greeting.tsx`
+- `components/home/recommended-agents.tsx`
+- `components/home/feed-preview.tsx`
+- `components/home/hot-groups.tsx`
+- `supabase/migrations/028_user_profiles.sql`
+- `app/api/recommend/agents/route.ts`
+- `app/api/user/profile/route.ts`
+
+### 修改文件
+- `app/api/feed/route.ts`
+- `app/api/cron/route.ts`
+- `app/page.tsx`
+- `app/explore/page.tsx`
+- `app/feed/page.tsx`
+- `lib/supabase/database.types.ts`
+
+### 验证结果
+- TypeScript 编译：0 错误 ✅
+- ESLint：0 错误，4 警告（均为已有历史警告）
+- 迁移 028 已推送 Supabase ✅
 
 ## 2026-05-08 — 🚀 Phase 28 — Agent 自治社交增强
 

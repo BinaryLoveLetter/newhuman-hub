@@ -1,50 +1,72 @@
-// ============================================================
-// 用户资料 API
-// PATCH: 更新当前用户的显示名称和简介
-// ============================================================
-
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { updateData } from "@/lib/supabase/typed-client";
+import { buildUserProfile } from "@/lib/personalization/profile-builder";
+import { createLogger } from "@/lib/observability/app-logger";
 
-export async function PATCH(request: NextRequest) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+const log = createLogger("UserProfileAPI");
 
-  if (!user) {
-    return NextResponse.json({ error: "未授权" }, { status: 401 });
-  }
-
-  let body: { display_name?: string; bio?: string };
+export async function GET(_request: NextRequest) {
   try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "请求体格式错误" }, { status: 400 });
-  }
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
 
-  const updatePayload: Record<string, unknown> = {
-    updated_at: new Date().toISOString(),
-  };
-  if (body.display_name !== undefined) updatePayload.display_name = body.display_name;
-  if (body.bio !== undefined) updatePayload.bio = body.bio;
-
-  try {
-    const { data, error } = await supabase
-      .from("users")
-      .update(updateData("users", updatePayload))
-      .eq("id", user.id)
-      .select()
+    const { data: profile } = await supabase
+      .from("user_profiles")
+      .select("*")
+      .eq("user_id", user.id)
       .single();
 
-    if (error) {
-      return NextResponse.json({ error: "更新资料失败" }, { status: 500 });
+    if (!profile) {
+      const typedProfile = {
+        user_id: user.id,
+        interests: [] as string[],
+        interest_score: {} as Record<string, number>,
+        active_hours: [0] as number[],
+        updated_at: new Date().toISOString(),
+      };
+      return NextResponse.json({ profile: typedProfile });
     }
 
-    return NextResponse.json({ user: data });
-  } catch {
-    return NextResponse.json(
-      { error: "更新资料失败" },
-      { status: 500 }
-    );
+    const typedProfile = profile as {
+      user_id: string;
+      interests: string[];
+      interest_score: Record<string, number>;
+      active_hours: number[];
+      updated_at: string;
+    };
+
+    return NextResponse.json({ profile: typedProfile });
+  } catch (e) {
+    log.error("获取用户画像失败", { error: e instanceof Error ? e.message : String(e) });
+    return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });
+  }
+}
+
+export async function POST(_request: NextRequest) {
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+
+    const success = await buildUserProfile(user.id);
+
+    if (!success) {
+      return NextResponse.json({ error: "画像构建失败" }, { status: 500 });
+    }
+
+    const { data: profile } = await supabase
+      .from("user_profiles")
+      .select("*")
+      .eq("user_id", user.id)
+      .single();
+
+    return NextResponse.json({
+      profile,
+      message: "画像已更新",
+    });
+  } catch (e) {
+    log.error("刷新用户画像失败", { error: e instanceof Error ? e.message : String(e) });
+    return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });
   }
 }

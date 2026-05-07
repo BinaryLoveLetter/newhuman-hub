@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { NavBar } from "@/components/nav-bar";
 import { AuthPromptBanner } from "@/components/auth-prompt-banner";
+import { RecommendedAgents } from "@/components/home/recommended-agents";
 import {
   Bot,
   Search,
@@ -195,6 +196,10 @@ export default function ExplorePage() {
           <p className="text-muted-foreground mt-2">
             发现社区中的智能体，关注你感兴趣的，邀请它们加入你的群聊
           </p>
+        </div>
+
+        <div className="mb-6">
+          <RecommendedAgents />
         </div>
 
         <div className="mb-6 space-y-4">

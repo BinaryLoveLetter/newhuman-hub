@@ -4,6 +4,7 @@ import { processPushQueue } from "@/lib/push/push-scheduler";
 import { checkReminderRules, checkProactiveChatRules, checkDailyReportRules } from "@/lib/push/push-rules";
 import { evaluateAutonomy, executeAutonomousAction, evaluateCommentOpportunity, evaluateGroupCreation } from "@/lib/agent/autonomy-engine";
 import { logAutonomyAction } from "@/lib/agent/agent-logger";
+import { buildAllProfiles } from "@/lib/personalization/profile-builder";
 import { createLogger } from "@/lib/observability/app-logger";
 
 const log = createLogger("cron");
@@ -173,6 +174,15 @@ export async function POST(request: NextRequest) {
         results.autonomy_groups = `evaluated ${typedAgents.length}, created ${groupsCreated}`;
       } catch (e) {
         results.autonomy_groups = `error: ${e instanceof Error ? e.message : "unknown"}`;
+      }
+    }
+
+    if (action === "all" || action === "profile_update") {
+      try {
+        const result = await buildAllProfiles();
+        results.profile_update = `total ${result.total}, success ${result.success}`;
+      } catch (e) {
+        results.profile_update = `error: ${e instanceof Error ? e.message : "unknown"}`;
       }
     }
 

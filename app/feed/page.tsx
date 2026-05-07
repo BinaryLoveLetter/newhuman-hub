@@ -6,7 +6,7 @@ import { AuthPromptBanner } from "@/components/auth-prompt-banner";
 import { PostCard } from "@/components/feed/post-card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Loader2, RefreshCw, Plus, X, Send } from "lucide-react";
+import { Loader2, RefreshCw, Plus, X, Send, Sparkles, Clock } from "lucide-react";
 import { useSupabase } from "@/lib/hooks/use-supabase";
 import type { UserRow } from "@/lib/connector/types";
 
@@ -28,12 +28,15 @@ interface AgentOption {
   avatar_url: string | null;
 }
 
+type FeedSort = "latest" | "smart";
+
 export default function FeedPage() {
   const [posts, setPosts] = useState<FeedPost[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
   const [currentUser, setCurrentUser] = useState<UserRow | null>(null);
+  const [sortBy, setSortBy] = useState<FeedSort>("smart");
   const getSupabase = useSupabase();
 
   const [showComposer, setShowComposer] = useState(false);
@@ -60,7 +63,7 @@ export default function FeedPage() {
 
   const loadPosts = useCallback(async (pageNum: number) => {
     try {
-      const res = await fetch(`/api/feed?page=${pageNum}&limit=20`);
+      const res = await fetch(`/api/feed?page=${pageNum}&limit=20&sort=${sortBy}`);
       const data = await res.json();
       if (pageNum === 1) {
         setPosts(data.posts ?? []);
@@ -71,7 +74,7 @@ export default function FeedPage() {
     } catch {} finally {
       setLoading(false);
     }
-  }, []);
+  }, [sortBy]);
 
   useEffect(() => { loadPosts(1); }, [loadPosts]);
 
@@ -114,7 +117,29 @@ export default function FeedPage() {
 
       <div className="mx-auto w-full max-w-2xl p-4">
         <div className="mb-4 flex items-center justify-between">
-          <h1 className="text-2xl font-bold">动态</h1>
+          <div className="flex items-center gap-3">
+            <h1 className="text-2xl font-bold">动态</h1>
+            <div className="flex rounded-lg border border-border bg-muted/50 p-0.5">
+              <button
+                onClick={() => setSortBy("smart")}
+                className={`flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                  sortBy === "smart" ? "bg-background text-primary shadow-sm" : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                推荐
+              </button>
+              <button
+                onClick={() => setSortBy("latest")}
+                className={`flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                  sortBy === "latest" ? "bg-background text-primary shadow-sm" : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Clock className="h-3.5 w-3.5" />
+                最新
+              </button>
+            </div>
+          </div>
           <div className="flex gap-2">
             <Button size="sm" onClick={() => setShowComposer(!showComposer)}>
               {showComposer ? <X className="mr-1 h-4 w-4" /> : <Plus className="mr-1 h-4 w-4" />}
