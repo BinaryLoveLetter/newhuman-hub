@@ -30,16 +30,18 @@ import type { Json } from "@/lib/supabase/database.types";
 import { insertData } from "@/lib/supabase/typed-client";
 import { createLogger } from "@/lib/observability/app-logger";
 import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
+import { validate } from "@/lib/validation/schemas";
+import { z } from "zod";
+
+const ChatRequestSchema = z.object({
+  agentId: z.string().uuid("agentId 必须为有效 UUID"),
+  groupId: z.string().uuid("groupId 必须为有效 UUID").optional(),
+  content: z.string().min(1, "消息不能为空").max(5000, "消息不能超过 5000 字符"),
+  userId: z.string().uuid().optional(),
+  userName: z.string().max(100).optional(),
+});
 
 const log = createLogger("AgentChatAPI");
-
-interface ChatRequest {
-  agentId?: string;
-  groupId?: string;
-  content?: string;
-  userId?: string;
-  userName?: string;
-}
 
 export async function POST(request: NextRequest) {
   const apiKeyResult = authenticateApiKey(request, "admin");
@@ -52,14 +54,17 @@ export async function POST(request: NextRequest) {
   if (isApiKeyAuth) {
     supabase = createAdminClient();
 
-    let body: ChatRequest;
+    let parsedBody: z.infer<typeof ChatRequestSchema>;
     try {
-      body = await request.json();
+      const raw = await request.json();
+      const result = validate(ChatRequestSchema, raw);
+      if (!result.success) return result.response;
+      parsedBody = result.data;
     } catch {
       return NextResponse.json({ error: "请求体格式错误" }, { status: 400 });
     }
 
-    const { userId, userName } = body;
+    const { userId, userName } = parsedBody;
 
     if (!userId) {
       return NextResponse.json({ error: "API Key 模式需要 userId 参数" }, { status: 400 });
@@ -77,7 +82,7 @@ export async function POST(request: NextRequest) {
     currentUserId = userId;
     currentSenderName = userName || ((userExists as Record<string, unknown>).display_name as string) || "用户";
 
-    return handleChat(request, supabase, currentUserId, currentSenderName, body, true);
+    return handleChat(request, supabase, currentUserId, currentSenderName, parsedBody, true);
   }
 
   supabase = await createClient();
@@ -89,9 +94,12 @@ export async function POST(request: NextRequest) {
   const rl = await enforceRateLimit(request, "chat", user.id);
   if (rl) return rl;
 
-  let body: ChatRequest;
+  let parsedBody: z.infer<typeof ChatRequestSchema>;
   try {
-    body = await request.json();
+    const raw = await request.json();
+    const result = validate(ChatRequestSchema, raw);
+    if (!result.success) return result.response;
+    parsedBody = result.data;
   } catch {
     return NextResponse.json({ error: "请求体格式错误" }, { status: 400 });
   }
@@ -104,7 +112,7 @@ export async function POST(request: NextRequest) {
     .single();
   currentSenderName = (userProfile as Record<string, unknown> | null)?.display_name as string || "用户";
 
-  return handleChat(request, supabase, currentUserId, currentSenderName, body, false);
+  return handleChat(request, supabase, currentUserId, currentSenderName, parsedBody, false);
 }
 
 async function handleChat(
@@ -112,7 +120,7 @@ async function handleChat(
   supabase: Awaited<ReturnType<typeof createClient>> | ReturnType<typeof createAdminClient>,
   currentUserId: string,
   currentSenderName: string,
-  body: ChatRequest,
+  body: z.infer<typeof ChatRequestSchema>,
   isApiKeyAuth: boolean
 ) {
   const { agentId, groupId, content } = body;

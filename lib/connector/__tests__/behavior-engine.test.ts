@@ -81,70 +81,70 @@ describe("AgentBehaviorEngine", () => {
   });
 
   describe("matchTriggers", () => {
-    it("should match keyword trigger", () => {
+    it("should match keyword trigger", async () => {
       const agent = makeAgent({
         triggers: [{ condition: "keyword", pattern: "帮助", action: "reply", cooldown: 0 }],
       });
-      const matches = engine.matchTriggers(agent, makeMessage("我需要帮助"));
+      const matches = await engine.matchTriggers(agent, makeMessage("我需要帮助"));
       expect(matches).toHaveLength(1);
       expect(matches[0].pattern).toBe("帮助");
     });
 
-    it("should not match when keyword is absent", () => {
+    it("should not match when keyword is absent", async () => {
       const agent = makeAgent({
         triggers: [{ condition: "keyword", pattern: "帮助", action: "reply", cooldown: 0 }],
       });
-      const matches = engine.matchTriggers(agent, makeMessage("今天天气不错"));
+      const matches = await engine.matchTriggers(agent, makeMessage("今天天气不错"));
       expect(matches).toHaveLength(0);
     });
 
-    it("should match regex pattern", () => {
+    it("should match regex pattern", async () => {
       const agent = makeAgent({
         triggers: [{ condition: "keyword", pattern: "python|java", action: "reply", cooldown: 0 }],
       });
-      const matches = engine.matchTriggers(agent, makeMessage("我会java开发"));
+      const matches = await engine.matchTriggers(agent, makeMessage("我会java开发"));
       expect(matches).toHaveLength(1);
     });
 
-    it("should skip triggers in cooldown", () => {
+    it("should skip triggers in cooldown", async () => {
       const agent = makeAgent({
         triggers: [{ condition: "keyword", pattern: "帮助", action: "reply", cooldown: 300 }],
       });
-      engine.setCooldown("agent-1", "keyword:reply:帮助", 300);
-      const matches = engine.matchTriggers(agent, makeMessage("我需要帮助"));
+      engine.setCooldownSync("agent-1", "keyword:reply:帮助", 300);
+      const matches = await engine.matchTriggers(agent, makeMessage("我需要帮助"));
       expect(matches).toHaveLength(0);
     });
 
-    it("should match user_join trigger", () => {
+    it("should match user_join trigger", async () => {
       const agent = makeAgent({
         triggers: [{ condition: "user_join", pattern: "", action: "reply", cooldown: 0 }],
       });
-      const matches = engine.matchTriggers(agent, makeMessage("用户加入了群聊", "system"));
+      const matches = await engine.matchTriggers(agent, makeMessage("用户加入了群聊", "system"));
       expect(matches).toHaveLength(1);
     });
 
-    it("should not match user_join for non-system messages", () => {
+    it("should not match user_join for non-system messages", async () => {
       const agent = makeAgent({
         triggers: [{ condition: "user_join", pattern: "", action: "reply", cooldown: 0 }],
       });
-      const matches = engine.matchTriggers(agent, makeMessage("用户加入了群聊"));
+      const matches = await engine.matchTriggers(agent, makeMessage("用户加入了群聊"));
       expect(matches).toHaveLength(0);
     });
 
-    it("should return empty when no triggers configured", () => {
+    it("should return empty when no triggers configured", async () => {
       const agent = makeAgent({});
-      const matches = engine.matchTriggers(agent, makeMessage("帮助"));
+      const matches = await engine.matchTriggers(agent, makeMessage("帮助"));
       expect(matches).toHaveLength(0);
     });
 
-    it("should match multiple triggers", () => {
+    it("should match multiple triggers", async () => {
       const agent = makeAgent({
         triggers: [
           { condition: "keyword", pattern: "帮助", action: "reply", cooldown: 0 },
           { condition: "keyword", pattern: "问题", action: "notify", cooldown: 0 },
         ],
       });
-      const matches = engine.matchTriggers(agent, makeMessage("我有一个问题需要帮助"));
+      const matches = await engine.matchTriggers(agent, makeMessage("我有一个问题需要帮助"));
       expect(matches).toHaveLength(2);
     });
   });
@@ -261,25 +261,25 @@ describe("AgentBehaviorEngine", () => {
 
   describe("cooldown management", () => {
     it("should not be cooling down initially", () => {
-      expect(engine.isCoolingDown("agent-1", "trigger-1")).toBe(false);
+      expect(engine.isCoolingDownSync("agent-1", "trigger-1")).toBe(false);
     });
 
     it("should be cooling down after setCooldown", () => {
-      engine.setCooldown("agent-1", "trigger-1", 60);
-      expect(engine.isCoolingDown("agent-1", "trigger-1")).toBe(true);
+      engine.setCooldownSync("agent-1", "trigger-1", 60);
+      expect(engine.isCoolingDownSync("agent-1", "trigger-1")).toBe(true);
     });
 
     it("should not be cooling down after expiry", () => {
-      engine.setCooldown("agent-1", "trigger-1", -1);
-      expect(engine.isCoolingDown("agent-1", "trigger-1")).toBe(false);
+      engine.setCooldownSync("agent-1", "trigger-1", -1);
+      expect(engine.isCoolingDownSync("agent-1", "trigger-1")).toBe(false);
     });
 
     it("cleanupCooldowns should remove expired entries", () => {
-      engine.setCooldown("agent-1", "expired", -1);
-      engine.setCooldown("agent-1", "active", 3600);
+      engine.setCooldownSync("agent-1", "expired", -1);
+      engine.setCooldownSync("agent-1", "active", 3600);
       engine.cleanupCooldowns();
-      expect(engine.isCoolingDown("agent-1", "expired")).toBe(false);
-      expect(engine.isCoolingDown("agent-1", "active")).toBe(true);
+      expect(engine.isCoolingDownSync("agent-1", "expired")).toBe(false);
+      expect(engine.isCoolingDownSync("agent-1", "active")).toBe(true);
     });
   });
 

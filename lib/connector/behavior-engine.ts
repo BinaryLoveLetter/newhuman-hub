@@ -12,8 +12,27 @@ import {
   type CapabilityDeclaration,
 } from "./types";
 
-/** 冷却记录：key = "agentId:triggerKey"，value = 上次触发时间戳 */
+/** 冷却记录：key = "agentId:triggerKey"，value = 过期时间戳（毫秒） */
 type CooldownMap = Map<string, number>;
+
+type SupabaseLike = {
+  from: (table: string) => {
+    select: (columns: string) => {
+      eq: (col: string, val: string) => {
+        eq: (col: string, val: string) => {
+          single: () => Promise<{ data: { expires_at: string } | null; error: unknown }>;
+        };
+      };
+    };
+    upsert: (data: unknown) => {
+      eq?: (col: string, val: string) => { eq: (col: string, val: string) => { select: () => Promise<{ error: unknown }> } };
+      select?: () => Promise<{ error: unknown }>;
+    };
+    delete: () => {
+      lt: (col: string, val: string) => Promise<{ error: unknown }>;
+    };
+  };
+};
 
 export class AgentBehaviorEngine {
   private cooldowns: CooldownMap = new Map();
@@ -33,14 +52,14 @@ export class AgentBehaviorEngine {
    * 检查消息是否匹配 Agent 的触发规则
    * 返回所有匹配的触发规则（已排除冷却中的）
    */
-  matchTriggers(agent: AgentRow, message: AgentMessage): BehaviorTrigger[] {
+  async matchTriggers(agent: AgentRow, message: AgentMessage, db?: SupabaseLike): Promise<BehaviorTrigger[]> {
     const behavior = this.parseBehavior(agent);
     if (!behavior.triggers || behavior.triggers.length === 0) return [];
 
     const matched: BehaviorTrigger[] = [];
 
     for (const trigger of behavior.triggers) {
-      if (this.isCoolingDown(agent.id, this.buildCooldownKey(trigger))) {
+      if (await this.isCoolingDown(agent.id, this.buildCooldownKey(trigger), db)) {
         continue;
       }
 
@@ -193,21 +212,85 @@ export class AgentBehaviorEngine {
   }
 
   /**
-   * 检查冷却时间
+   * 检查冷却时间（内存优先，miss 时查 DB）
    */
-  isCoolingDown(agentId: string, triggerKey: string): boolean {
+  async isCoolingDown(
+    agentId: string,
+    triggerKey: string,
+    db?: SupabaseLike
+  ): Promise<boolean> {
     const key = `${agentId}:${triggerKey}`;
     const lastTriggered = this.cooldowns.get(key);
-    if (!lastTriggered) return false;
+    if (lastTriggered) {
+      return Date.now() < lastTriggered;
+    }
 
-    const now = Date.now();
-    return now < lastTriggered;
+    if (!db) return false;
+
+    try {
+      const { data, error } = await db
+        .from("agent_trigger_cooldowns")
+        .select("expires_at")
+        .eq("agent_id", agentId)
+        .eq("trigger_key", triggerKey)
+        .single();
+
+      if (error || !data) return false;
+
+      const expiresAt = new Date(data.expires_at).getTime();
+      if (Date.now() < expiresAt) {
+        this.cooldowns.set(key, expiresAt);
+        return true;
+      }
+    } catch {
+      // DB 不可用时降级为通过
+    }
+
+    return false;
   }
 
   /**
-   * 记录触发时间（设置冷却）
+   * 同步冷却检查（仅内存，向后兼容）
    */
-  setCooldown(agentId: string, triggerKey: string, cooldownSeconds: number): void {
+  isCoolingDownSync(agentId: string, triggerKey: string): boolean {
+    const key = `${agentId}:${triggerKey}`;
+    const lastTriggered = this.cooldowns.get(key);
+    if (!lastTriggered) return false;
+    return Date.now() < lastTriggered;
+  }
+
+  /**
+   * 记录触发时间（设置冷却）—— 内存 + 可选 DB 持久化
+   */
+  async setCooldown(
+    agentId: string,
+    triggerKey: string,
+    cooldownSeconds: number,
+    db?: SupabaseLike
+  ): Promise<void> {
+    const key = `${agentId}:${triggerKey}`;
+    const expiresAt = Date.now() + cooldownSeconds * 1000;
+    this.cooldowns.set(key, expiresAt);
+
+    if (!db) return;
+
+    try {
+      await db
+        .from("agent_trigger_cooldowns")
+        .upsert({
+          agent_id: agentId,
+          trigger_key: triggerKey,
+          expires_at: new Date(expiresAt).toISOString(),
+        } as never);
+    } catch {
+      // 内存已写入，DB 失败不阻塞
+    }
+  }
+
+  /**
+   * 同步设置冷却（仅内存，向后兼容）
+   */
+  setCooldownSync(agentId: string, triggerKey: string, cooldownSeconds: number): void {
     const key = `${agentId}:${triggerKey}`;
     this.cooldowns.set(key, Date.now() + cooldownSeconds * 1000);
   }
@@ -220,14 +303,25 @@ export class AgentBehaviorEngine {
   }
 
   /**
-   * 清理过期的冷却记录
+   * 清理过期的冷却记录（内存 + DB）
    */
-  cleanupCooldowns(): void {
+  async cleanupCooldowns(db?: SupabaseLike): Promise<void> {
     const now = Date.now();
     for (const [key, expiry] of this.cooldowns) {
       if (now >= expiry) {
         this.cooldowns.delete(key);
       }
+    }
+
+    if (!db) return;
+
+    try {
+      await db
+        .from("agent_trigger_cooldowns")
+        .delete()
+        .lt("expires_at", new Date().toISOString());
+    } catch {
+      // 忽略 DB 清理失败
     }
   }
 

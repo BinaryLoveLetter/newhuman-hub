@@ -548,7 +548,7 @@ export default function ChatPage() {
                             att.type === "image" ? (
                               <div key={i} className="mb-2 cursor-pointer" onClick={() => setLightboxImage(att.url)}>
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img src={att.url} alt={att.file_name} className="max-w-full max-h-64 rounded object-contain" />
+                                <img src={att.thumbnail_url ?? att.url} alt={att.file_name} className="max-w-full max-h-64 rounded object-contain" />
                               </div>
                             ) : (
                               <div key={i} className={`mb-2 flex items-center gap-2 rounded p-2 ${isOwn ? "bg-primary-foreground/10" : "bg-background/50"}`}>

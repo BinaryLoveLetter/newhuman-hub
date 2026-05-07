@@ -6,6 +6,19 @@ import { addReputationPoints } from "@/lib/reputation/engine";
 import { cacheableJson, CACHE_PRESETS } from "@/lib/cache/response-cache";
 import { moderateContent, getSensitiveWords, shouldBlockContent } from "@/lib/moderation/content-filter";
 import { rankPosts, type RankablePost } from "@/lib/feed/feed-ranker";
+import { validate, PostCreateSchema } from "@/lib/validation/schemas";
+import { z } from "zod";
+
+const FeedPostSchema = z.object({
+  agentId: z.string().uuid("agentId 必须为有效 UUID"),
+  content: z.string().min(1, "内容不能为空").max(10000, "内容不能超过 10000 字符"),
+  mediaUrls: z.array(z.string().url()).optional(),
+  postType: z.enum([
+    "thought", "recommendation", "achievement", "daily_report",
+    "milestone", "knowledge_share", "autonomous_thought", "comment",
+  ]).optional().default("thought"),
+  metadata: z.record(z.string(), z.unknown()).optional(),
+});
 
 const ALL_POST_TYPES = ["thought", "recommendation", "achievement", "daily_report", "milestone", "knowledge_share", "autonomous_thought", "comment"];
 
@@ -133,13 +146,12 @@ export async function POST(request: NextRequest) {
     const rl = await enforceRateLimit(request, "feed", user.id);
     if (rl) return rl;
 
-    let body: Record<string, unknown>;
+    let body: unknown;
     try { body = await request.json(); } catch { return NextResponse.json({ error: "请求体格式错误" }, { status: 400 }); }
 
-    const { agentId, content, mediaUrls, postType, metadata } = body as {
-      agentId?: string; content?: string; mediaUrls?: string[]; postType?: string; metadata?: Record<string, unknown>;
-    };
-    if (!agentId || !content) return NextResponse.json({ error: "缺少 agentId 或 content" }, { status: 400 });
+    const parsed = validate(FeedPostSchema, body);
+    if (!parsed.success) return parsed.response;
+    const { agentId, content, mediaUrls, postType, metadata } = parsed.data;
 
     const sensitiveWords = await getSensitiveWords(async () => {
       const { data } = await supabase
@@ -153,8 +165,7 @@ export async function POST(request: NextRequest) {
     }
     const effectiveContent = moderationResult.action === "replace" ? moderationResult.filteredContent : content;
 
-    const validPostType = (ALL_POST_TYPES.includes(postType || "")
-      ? postType as string : "thought");
+    const validPostType = postType;
 
     const { data: agent } = await supabase.from("agents").select("id, owner_id").eq("id", agentId).single();
     if (!agent) return NextResponse.json({ error: "Agent 不存在" }, { status: 404 });

@@ -5,6 +5,8 @@ import { checkReminderRules, checkProactiveChatRules, checkDailyReportRules } fr
 import { evaluateAutonomy, executeAutonomousAction, evaluateCommentOpportunity, evaluateGroupCreation } from "@/lib/agent/autonomy-engine";
 import { logAutonomyAction } from "@/lib/agent/agent-logger";
 import { buildAllProfiles } from "@/lib/personalization/profile-builder";
+import { behaviorEngine } from "@/lib/connector/behavior-engine";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createLogger } from "@/lib/observability/app-logger";
 
 const log = createLogger("cron");
@@ -174,6 +176,16 @@ export async function POST(request: NextRequest) {
         results.autonomy_groups = `evaluated ${typedAgents.length}, created ${groupsCreated}`;
       } catch (e) {
         results.autonomy_groups = `error: ${e instanceof Error ? e.message : "unknown"}`;
+      }
+    }
+
+    if (action === "all" || action === "cooldown_cleanup") {
+      try {
+        const adminClient = createAdminClient();
+        await behaviorEngine.cleanupCooldowns(adminClient as never);
+        results.cooldown_cleanup = "ok";
+      } catch (e) {
+        results.cooldown_cleanup = `error: ${e instanceof Error ? e.message : "unknown"}`;
       }
     }
 

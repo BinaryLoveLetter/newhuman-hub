@@ -13,7 +13,7 @@ export async function GET(_request: NextRequest) {
 
     const { data: profile } = await supabase
       .from("user_profiles")
-      .select("*")
+      .select("user_id, interests, interest_score, active_hours, updated_at")
       .eq("user_id", user.id)
       .single();
 
@@ -57,7 +57,7 @@ export async function POST(_request: NextRequest) {
 
     const { data: profile } = await supabase
       .from("user_profiles")
-      .select("*")
+      .select("user_id, interests, interest_score, active_hours, updated_at")
       .eq("user_id", user.id)
       .single();
 

@@ -248,6 +248,9 @@ export class MemoryManager {
 
     const chunks = chunkText(params.content, this.config.maxChunkTokens);
     const embeddings = await generateEmbeddings(chunks);
+    if (!embeddings.length || embeddings.every(e => !e.length)) {
+      log.warn("嵌入服务不可用，知识将以无向量形式存储", { agentId: params.agentId });
+    }
 
     const chunkRows = chunks.map((chunk, i) => ({
       knowledge_id: knowledgeData.id,

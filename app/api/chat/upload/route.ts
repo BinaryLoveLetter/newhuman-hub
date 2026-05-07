@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { validateFile, isImageFile, validateMagicNumber } from "@/lib/chat/attachment-handler";
+import { generateThumbnail } from "@/lib/chat/thumbnail-generator";
 import { createLogger } from "@/lib/observability/app-logger";
 import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 
@@ -58,6 +59,28 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "文件上传失败" }, { status: 500 });
   }
 
+  let thumbnailUrl: string | undefined;
+
+  if (isImage) {
+    const thumbBuffer = await generateThumbnail(buffer);
+    if (thumbBuffer) {
+      const thumbPath = `chat/${groupId}/thumb_${filePath.split("/").pop()}`;
+      const { error: thumbError } = await supabase.storage
+        .from("chat-files")
+        .upload(thumbPath, thumbBuffer, { contentType: "image/webp" });
+
+      if (!thumbError) {
+        const { data: thumbSigned } = await supabase.storage
+          .from("chat-files")
+          .createSignedUrl(thumbPath, 3600);
+
+        if (thumbSigned) {
+          thumbnailUrl = thumbSigned.signedUrl;
+        }
+      }
+    }
+  }
+
   const { data: signedData, error: signedError } = await supabase.storage
     .from("chat-files")
     .createSignedUrl(filePath, 3600);
@@ -70,6 +93,7 @@ export async function POST(request: NextRequest) {
   const attachment = {
     type: isImage ? "image" as const : "file" as const,
     url: signedData.signedUrl,
+    thumbnail_url: thumbnailUrl,
     file_size: file.size,
     file_name: file.name,
     mime_type: file.type,

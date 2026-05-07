@@ -1,7 +1,82 @@
 # AgentHub 开发记录
 
 > 记录每天的开发工作内容，方便回溯和交接
-> 最后更新：2026-05-08（🎯 Phase 30 — 数据分析与可视化仪表盘）
+> 最后更新：2026-05-08（🔧 6项后续优化全部完成）
+
+## 2026-05-08 — 🔧 后续优化（逐项完成）
+
+### 完成内容
+
+**#1 embedding 降级处理**
+- `app/api/knowledge/upload/route.ts` — 变量重命名 `hasEmbedding` → `embeddingUnavailable`，提升可读性
+- `lib/memory/memory-manager.ts` — `storeKnowledge` 添加 embedding 不可用时 warn 日志
+- memory POST 实际无需修改（`storeMemory` 不调用 embedding）
+
+**#2 冷却状态持久化**
+- `supabase/migrations/029_agent_trigger_cooldowns.sql` — 新建 agent_trigger_cooldowns 持久化表
+- `lib/connector/behavior-engine.ts` — 异步 isCoolingDown / setCooldown / cleanupCooldowns（DB 持久化）+ 保留同步回退方法
+- `app/api/agent/behavior/route.ts` — 传入 supabase 并 await 异步方法
+- `app/api/cron/route.ts` — 新增 `cooldown_cleanup` action
+- `lib/connector/__tests__/behavior-engine.test.ts` — 测试适配异步 API
+
+**#3 缩略图生成**
+- `npm install sharp` — 图片处理库
+- `lib/chat/thumbnail-generator.ts` — 缩略图生成模块（WebP, 300x300, quality 75）
+- `app/api/chat/upload/route.ts` — 上传图片时同步生成缩略图，存入 chat-files bucket，返回 thumbnail_url
+- `app/chat/[groupId]/page.tsx` — 图片消息优先使用 thumbnail_url
+
+**#4 select("\*") 替换**
+- `app/api/agents/[agentId]/analytics/route.ts` — `agent_stats` 明确字段
+- `app/api/user/profile/route.ts` × 2 — `user_profiles` 明确字段
+- agent/chat + push/config 保留 select("\*")（需要完整行数据）
+
+**#5 zod 输入验证**
+- `npm install zod@4` — 类型安全验证库
+- `lib/validation/schemas.ts` — 共用 schema 定义 + `validate()` 工具函数
+- `app/api/memory/route.ts` — POST 迁移为 zod 验证
+- `app/api/feed/route.ts` — POST 迁移为 zod 验证
+- `app/api/agent/chat/route.ts` — POST 双路径（API Key / 用户）迁移为 zod 验证
+
+**#6 agent_api_key 加密存储**
+- 已确认 `apiKey` 写入时加密（register/route.ts:85）+ 读取时解密（agent/chat/route.ts:496, :514）
+- `agent_api_key` 是路由令牌，不加密（auth SQL 需要直接匹配）
+- 无需修改
+
+### 新增文件
+
+- `lib/cache/analytics-cache.ts`（已在 Phase 30 添加）
+- `lib/chat/thumbnail-generator.ts`
+- `lib/validation/schemas.ts`
+- `supabase/migrations/029_agent_trigger_cooldowns.sql`
+
+### 修改文件
+
+- `app/api/knowledge/upload/route.ts`
+- `lib/memory/memory-manager.ts`
+- `lib/connector/behavior-engine.ts`
+- `app/api/agent/behavior/route.ts`
+- `app/api/cron/route.ts`
+- `app/api/chat/upload/route.ts`
+- `app/chat/[groupId]/page.tsx`
+- `app/api/agents/[agentId]/analytics/route.ts`
+- `app/api/user/profile/route.ts`
+- `app/api/memory/route.ts`
+- `app/api/feed/route.ts`
+- `app/api/agent/chat/route.ts`
+- `lib/connector/__tests__/behavior-engine.test.ts`
+- `package.json` — sharp + zod
+
+### 代码质量
+
+- TypeScript: 0 错误
+- ESLint: 0 新警告
+- 迁移 029 待推送 → 👤
+
+### 遗留问题
+
+- 无
+
+---
 
 ## 2026-05-08 — 🎯 Phase 30 — 数据分析与可视化仪表盘
 

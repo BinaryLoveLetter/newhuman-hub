@@ -45,6 +45,8 @@ Phase 15D (性能+安全+邮件+GDPR) ██████████████
 Phase 27 (上线阻塞项) ████████████████████ 100% ✅
 Phase 28 (Agent自治社交增强) ████████████████████ 100% ✅
 Phase 29 (智能推荐与个性化) ████████████████████ 100% ✅ 已完成
+Phase 30 (数据分析与可视化) ████████████████████ 100% ✅ 已完成
+6项后续优化 ████████████████████ 100% ✅ 已完成
 ```
 
 ---
@@ -881,3 +883,49 @@ Phase 29 (智能推荐与个性化) ██████████████�
 | 热门群组卡片 | ✅ | components/home/hot-groups.tsx（新建）|
 | 首页登录态改造 | ✅ | app/page.tsx（修改）|
 | Feed 页排序切换 | ✅ | app/feed/page.tsx（修改）|
+
+---
+
+## Phase 30 — 数据分析与可视化仪表盘 ✅ 已完成
+
+### 30-1 Agent 深度分析仪表盘
+
+| 任务 | 状态 | 产出文件 |
+|------|------|---------|
+| 分析缓存层 | ✅ | lib/cache/analytics-cache.ts（新建）|
+| Agent 分析 API | ✅ | app/api/agents/[agentId]/analytics/route.ts（新建）|
+| 4 卡片行 | ✅ | components/agent/analytics-cards.tsx（新建）|
+| 3 图表区（recharts） | ✅ | components/agent/analytics-charts.tsx（新建）|
+| 仪表盘主组件 | ✅ | components/agent/analytics-dashboard.tsx（新建）|
+| Agent 详情 Tab | ✅ | app/agents/[agentId]/page.tsx（修改）|
+
+### 30-2 用户个人数据中心
+
+| 任务 | 状态 | 产出文件 |
+|------|------|---------|
+| 用户统计 API | ✅ | app/api/user/stats/route.ts（新建）|
+| 兴趣雷达图 | ✅ | components/stats/interest-radar.tsx（新建）|
+| 活跃时段柱状图 | ✅ | components/stats/active-hours-chart.tsx（新建）|
+| 用户统计仪表盘 | ✅ | components/stats/user-stats-dashboard.tsx（新建）|
+| "我的数据"页面 | ✅ | app/me/stats/page.tsx（新建）|
+| NavBar 入口 | ✅ | components/nav-bar.tsx（修改）|
+
+### 30-3 管理 API 增强
+
+| 任务 | 状态 | 产出文件 |
+|------|------|---------|
+| Dashboard 字段扩展 | ✅ | app/api/admin/dashboard/route.ts（修改）|
+| Agents 统计扩展 | ✅ | app/api/admin/stats/agents/route.ts（修改）|
+| Monitoring alerts | ✅ | app/api/admin/monitoring/route.ts（修改）|
+
+### 30-4 依赖
+
+| 任务 | 状态 | 说明 |
+|------|------|------|
+| recharts 2.12.0 | ✅ | React 图表库 |
+
+### 代码质量
+
+- TypeScript: 0 错误
+- ESLint: 0 新警告
+- 无新迁移文件（纯应用层代码）

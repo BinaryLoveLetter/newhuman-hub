@@ -4,6 +4,17 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { memoryManager } from "@/lib/memory/memory-manager";
 import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 import { authenticateApiKey } from "@/lib/middleware/api-key-auth";
+import { createLogger } from "@/lib/observability/app-logger";
+import { validate, MemoryCreateSchema } from "@/lib/validation/schemas";
+import { z } from "zod";
+
+const MemoryPostSchema = MemoryCreateSchema.extend({
+  groupId: z.string().uuid().optional(),
+  importance: z.number().min(0).max(1).optional(),
+  memoryType: z.enum(["short_term", "long_term"]).default("short_term"),
+});
+
+const log = createLogger("MemoryAPI");
 
 export async function GET(request: NextRequest) {
   const apiKeyResult = authenticateApiKey(request, "readonly");
@@ -78,36 +89,29 @@ export async function POST(request: NextRequest) {
 
   let supabase: Awaited<ReturnType<typeof createClient>> | ReturnType<typeof createAdminClient>;
 
-  let body: {
-    agentId?: string;
-    userId?: string;
-    groupId?: string;
-    memoryType?: "short_term" | "long_term";
-    content?: string;
-    importance?: number;
-  };
+  let body: unknown;
   try {
     body = await request.json();
   } catch {
     return NextResponse.json({ error: "请求体格式错误" }, { status: 400 });
   }
 
-  if (!body.agentId || !body.content || !body.memoryType) {
-    return NextResponse.json({ error: "缺少必要参数" }, { status: 400 });
-  }
+  const parsed = validate(MemoryPostSchema, body);
+  if (!parsed.success) return parsed.response;
+  const input = parsed.data;
 
   if (isApiKeyAuth) {
     supabase = createAdminClient();
-    const { data: agent } = await supabase.from("agents").select("id").eq("id", body.agentId).single();
+    const { data: agent } = await supabase.from("agents").select("id").eq("id", input.agentId).single();
     if (!agent) return NextResponse.json({ error: "Agent 不存在" }, { status: 404 });
 
     const memory = await memoryManager.storeMemory({
-      agentId: body.agentId,
-      userId: body.userId,
-      groupId: body.groupId,
-      memoryType: body.memoryType,
-      content: body.content,
-      importance: body.importance,
+      agentId: input.agentId,
+      userId: input.userId,
+      groupId: input.groupId,
+      memoryType: input.memoryType,
+      content: input.content,
+      importance: input.importance,
     }, supabase);
 
     if (!memory) return NextResponse.json({ error: "存储失败" }, { status: 500 });
@@ -121,19 +125,19 @@ export async function POST(request: NextRequest) {
   const { data: agent } = await supabase
     .from("agents")
     .select("owner_id")
-    .eq("id", body.agentId)
+    .eq("id", input.agentId)
     .single();
   if (!agent || (agent as unknown as { owner_id: string }).owner_id !== user.id) {
     return NextResponse.json({ error: "无权操作此 Agent" }, { status: 403 });
   }
 
   const memory = await memoryManager.storeMemory({
-    agentId: body.agentId,
-    userId: body.userId,
-    groupId: body.groupId,
-    memoryType: body.memoryType,
-    content: body.content,
-    importance: body.importance,
+    agentId: input.agentId,
+    userId: input.userId,
+    groupId: input.groupId,
+    memoryType: input.memoryType,
+    content: input.content,
+    importance: input.importance,
   });
 
   if (!memory) return NextResponse.json({ error: "存储失败" }, { status: 500 });

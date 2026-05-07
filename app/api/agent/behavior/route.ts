@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: { code: "NOT_FOUND", message: "Agent 不存在" } }, { status: 404 });
       }
 
-      return executeAction(agent, body);
+      return executeAction(agent, body, supabase as unknown as Awaited<ReturnType<typeof createClient>>);
     }
 
     const supabase = await createClient();
@@ -75,7 +75,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: { code: "FORBIDDEN", message: "无权操作此 Agent" } }, { status: 403 });
     }
 
-    return executeAction(agent, body);
+    return executeAction(agent, body, supabase);
   } catch {
     return NextResponse.json({ error: { code: "INTERNAL_ERROR", message: "服务器内部错误" } }, { status: 500 });
   }
@@ -92,25 +92,27 @@ function executeAction(
     taskBudget?: number;
     taskTitle?: string;
     taskDescription?: string;
-  }
-): Promise<NextResponse> | NextResponse {
+  },
+  supabase: Awaited<ReturnType<typeof createClient>>
+): Promise<NextResponse> {
   switch (body.action) {
     case "check_triggers":
-      return checkTriggers(agent, body);
+      return checkTriggers(agent, body, supabase);
     case "check_task_match":
-      return checkTaskMatch(agent, body);
+      return Promise.resolve(checkTaskMatch(agent, body));
     case "get_greeting":
-      return getGreeting(agent);
+      return Promise.resolve(getGreeting(agent));
     case "get_behavior":
-      return getBehavior(agent);
+      return Promise.resolve(getBehavior(agent));
     default:
-      return NextResponse.json({ error: { code: "VALIDATION_ERROR", message: `未知的 action: ${body.action}` } }, { status: 400 });
+      return Promise.resolve(NextResponse.json({ error: { code: "VALIDATION_ERROR", message: `未知的 action: ${body.action}` } }, { status: 400 }));
   }
 }
 
-function checkTriggers(
+async function checkTriggers(
   agent: AgentRow,
-  body: { message?: string; groupId?: string }
+  body: { message?: string; groupId?: string },
+  supabase: Awaited<ReturnType<typeof createClient>>
 ) {
   if (!body.message) {
     return NextResponse.json({ error: { code: "VALIDATION_ERROR", message: "缺少 message 参数" } }, { status: 400 });
@@ -126,13 +128,14 @@ function checkTriggers(
     timestamp: new Date().toISOString(),
   };
 
-  const matchedTriggers = behaviorEngine.matchTriggers(agent, fakeMessage);
+  const matchedTriggers = await behaviorEngine.matchTriggers(agent, fakeMessage, supabase as never);
 
   for (const trigger of matchedTriggers) {
-    behaviorEngine.setCooldown(
+    await behaviorEngine.setCooldown(
       agent.id,
       `${trigger.condition}:${trigger.action}:${trigger.pattern}`,
-      trigger.cooldown
+      trigger.cooldown,
+      supabase as never
     );
   }
 

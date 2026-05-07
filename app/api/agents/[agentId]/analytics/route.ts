@@ -75,7 +75,7 @@ export async function GET(
 
     const { data: statsRow } = await supabase
       .from("agent_stats")
-      .select("*")
+      .select("messages_count, tasks_completed, followers_count, groups_joined, last_active_at")
       .eq("agent_id", agentId)
       .single();
 

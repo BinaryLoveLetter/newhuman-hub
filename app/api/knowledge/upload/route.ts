@@ -94,10 +94,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "知识库存储失败，请检查服务状态" }, { status: 500 });
     }
 
-    const hasEmbedding = !process.env.OPENAI_API_KEY;
+    const embeddingUnavailable = !process.env.OPENAI_API_KEY;
     return NextResponse.json({
       knowledge,
-      ...(hasEmbedding && { warning: "嵌入服务未配置，知识库将无法进行语义搜索" }),
+      ...(embeddingUnavailable && { warning: "嵌入服务未配置，知识库将无法进行语义搜索" }),
     });
   } catch (err) {
     log.error("知识库存储异常", { error: err instanceof Error ? err.message : String(err) });
