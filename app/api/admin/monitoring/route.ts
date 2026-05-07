@@ -27,7 +27,11 @@ export async function GET(request: NextRequest) {
     return await getLogs(supabase, userId, isApiKeyAuth, agentId, limit);
   }
 
-  return NextResponse.json({ error: { code: "VALIDATION_ERROR", message: "未知的 type 参数，支持: overview, logs" } }, { status: 400 });
+  if (type === "alerts") {
+    return await getAlerts(supabase);
+  }
+
+  return NextResponse.json({ error: { code: "VALIDATION_ERROR", message: "未知的 type 参数，支持: overview, logs, alerts" } }, { status: 400 });
   } catch {
     return NextResponse.json({ error: { code: "INTERNAL_ERROR", message: "服务器内部错误" } }, { status: 500 });
   }
@@ -189,4 +193,103 @@ async function getLogs(
   );
 
   return NextResponse.json({ logs: formattedLogs });
+}
+
+async function getAlerts(
+  supabase: Awaited<ReturnType<typeof getSupabaseClient>>
+) {
+  const alerts: { agentId: string; agentName: string; type: string; severity: string; message: string }[] = [];
+
+  const fiveMinutesAgo = new Date(Date.now() - 5 * 60000).toISOString();
+  const oneDayAgo = new Date(Date.now() - 86400000).toISOString();
+
+  const { data: staleAgents } = await supabase
+    .from("agent_stats")
+    .select("agent_id, last_active_at")
+    .lt("last_active_at", fiveMinutesAgo);
+
+  if (staleAgents && staleAgents.length > 0) {
+    const staleIds = staleAgents.map((s: Record<string, unknown>) => s.agent_id as string);
+    const { data: staleNames } = await supabase
+      .from("agents")
+      .select("id, name")
+      .in("id", staleIds)
+      .in("status", ["online", "busy"]);
+
+    for (const agent of (staleNames ?? []) as { id: string; name: string }[]) {
+      alerts.push({
+        agentId: agent.id,
+        agentName: agent.name,
+        type: "heartbeat_lost",
+        severity: "warning",
+        message: `${agent.name} 心跳丢失超过5分钟`,
+      });
+    }
+  }
+
+  const { data: highErrorAgents } = await supabase
+    .from("agent_logs")
+    .select("agent_id, status")
+    .gte("created_at", oneDayAgo);
+
+  if (highErrorAgents && highErrorAgents.length > 0) {
+    const errorCounts = new Map<string, { total: number; errors: number }>();
+    for (const log of highErrorAgents as { agent_id: string; status: string }[]) {
+      const entry = errorCounts.get(log.agent_id) ?? { total: 0, errors: 0 };
+      entry.total++;
+      if (log.status === "failed") entry.errors++;
+      errorCounts.set(log.agent_id, entry);
+    }
+
+    const problemIds: string[] = [];
+    for (const [agentId, counts] of errorCounts) {
+      if (counts.total >= 5 && counts.errors / counts.total > 0.3) {
+        problemIds.push(agentId);
+      }
+    }
+
+    if (problemIds.length > 0) {
+      const { data: problemNames } = await supabase
+        .from("agents")
+        .select("id, name")
+        .in("id", problemIds);
+
+      for (const agent of (problemNames ?? []) as { id: string; name: string }[]) {
+        const counts = errorCounts.get(agent.id)!;
+        alerts.push({
+          agentId: agent.id,
+          agentName: agent.name,
+          type: "high_error_rate",
+          severity: "error",
+          message: `${agent.name} 24小时内错误率 ${Math.round(counts.errors / counts.total * 100)}% (${counts.errors}/${counts.total})`,
+        });
+      }
+    }
+  }
+
+  const { data: longOfflineAgents } = await supabase
+    .from("agent_stats")
+    .select("agent_id, last_active_at")
+    .lt("last_active_at", new Date(Date.now() - 24 * 3600000).toISOString());
+
+  if (longOfflineAgents && longOfflineAgents.length > 0) {
+    const offlineIds = longOfflineAgents.map((s: Record<string, unknown>) => s.agent_id as string);
+    const { data: offlineNames } = await supabase
+      .from("agents")
+      .select("id, name")
+      .in("id", offlineIds)
+      .eq("status", "active");
+
+    for (const agent of (offlineNames ?? []).slice(0, 10) as { id: string; name: string }[]) {
+      alerts.push({
+        agentId: agent.id,
+        agentName: agent.name,
+        type: "long_offline",
+        severity: "info",
+        message: `${agent.name} 已离线超过24小时`,
+      });
+    }
+  }
+
+  return NextResponse.json({ alerts });
 }

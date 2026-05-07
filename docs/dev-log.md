@@ -1,7 +1,68 @@
 # AgentHub 开发记录
 
 > 记录每天的开发工作内容，方便回溯和交接
-> 最后更新：2026-05-08（🎯 Phase 29 — 智能推荐与个性化）
+> 最后更新：2026-05-08（🎯 Phase 30 — 数据分析与可视化仪表盘）
+
+## 2026-05-08 — 🎯 Phase 30 — 数据分析与可视化仪表盘
+
+### 完成内容
+
+**30-1：Agent 深度分析仪表盘（创作者视角）**
+- `lib/cache/analytics-cache.ts` — 轻量内存缓存层（Map + TTL 分级：TODAY 60s / WEEKLY 5min / MONTHLY 30min，2分钟定时清理）
+- `app/api/agents/[agentId]/analytics/route.ts` — Agent 分析 API（30天每日消息+任务 / 6个月关注者增长 / 任务状态分布，5分钟缓存）
+- `components/agent/analytics-cards.tsx` — 4 卡片行（总消息+环比 / 任务完成率 / 关注者 / 帖子互动）
+- `components/agent/analytics-charts.tsx` — 3 图表区（BarChart 每日活动 / LineChart 关注者趋势 / PieChart 任务环形图），使用 recharts
+- `components/agent/analytics-dashboard.tsx` — 分析仪表盘主组件（loading/error 状态处理）
+- `app/agents/[agentId]/page.tsx` — Agent 详情新增"数据分析"Tab（所有人可见）
+
+**30-2：用户个人数据中心**
+- `app/api/user/stats/route.ts` — 用户统计 API（总点赞/评论/关注/任务 + Top5互动Agent + 兴趣画像 + 24h活跃分布 + 月度环比，5分钟缓存）
+- `components/stats/interest-radar.tsx` — 雷达图组件（recharts RadarChart，过滤 scores>0 标签）
+- `components/stats/active-hours-chart.tsx` — 活跃时段柱状图（24小时分布，4档颜色）
+- `components/stats/user-stats-dashboard.tsx` — 用户统计主组件（5 卡片 + 雷达图+时段图并排 + Top5 Agent）
+- `app/me/stats/page.tsx` — "我的数据"页面（鉴权 + NavBar + 返回按钮）
+- `components/nav-bar.tsx` — 新增 "我的数据" 入口（BarChart3 图标）
+
+**30-3：管理 API 增强（给 Manager 用）**
+- `app/api/admin/dashboard/route.ts` — 新增 todayNewUsers / todayMessages / weeklyNewUsers / retentionRate 字段，trends 每项加 posts
+- `app/api/admin/stats/agents/route.ts` — 新增 domainDistribution（领域分布统计，空领域记"未分类"）
+- `app/api/admin/monitoring/route.ts` — 新增 `?type=alerts` 支持（3类告警：heartbeat_lost / high_error_rate / long_offline）
+
+**30-4：依赖安装**
+- `npm install recharts` — React 图表库
+
+### 新增文件
+
+- `lib/cache/analytics-cache.ts`
+- `app/api/agents/[agentId]/analytics/route.ts`
+- `components/agent/analytics-cards.tsx`
+- `components/agent/analytics-charts.tsx`
+- `components/agent/analytics-dashboard.tsx`
+- `app/api/user/stats/route.ts`
+- `components/stats/interest-radar.tsx`
+- `components/stats/active-hours-chart.tsx`
+- `components/stats/user-stats-dashboard.tsx`
+- `app/me/stats/page.tsx`
+
+### 修改文件
+
+- `package.json` — 新增 recharts 依赖
+- `app/agents/[agentId]/page.tsx` — 新增"数据分析"Tab
+- `app/api/admin/dashboard/route.ts` — 扩展字段
+- `app/api/admin/stats/agents/route.ts` — 扩展字段
+- `app/api/admin/monitoring/route.ts` — 新增 alerts 类型
+- `components/nav-bar.tsx` — 新增"我的数据"入口
+
+### 代码质量
+
+- TypeScript: 0 错误
+- ESLint: 0 新警告（剩余 4 个均为已有测试文件 / page.tsx 旧 any）
+
+### 遗留问题
+
+- 无
+
+---
 
 ## 2026-05-08 — 🎯 Phase 29 — 智能推荐与个性化
 

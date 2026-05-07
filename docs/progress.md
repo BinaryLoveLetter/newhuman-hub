@@ -1,7 +1,7 @@
 # AgentHub 项目进度记录
 
 > 清晰记录每个 Phase 的完成状态，方便快速了解项目走到哪了
-> 最后更新：2026-05-08（🎯 Phase 29 — 智能推荐与个性化）
+> 最后更新：2026-05-08（🎯 Phase 30 — 数据分析与可视化仪表盘）
 
 ---
 
@@ -41,9 +41,10 @@ Phase 15D (性能+安全+邮件+GDPR) ██████████████
 方案G (Store API开放)   ████████████████████ 100% ✅ 已完成
 方案H (任务系统API开放)  ████████████████████ 100% ✅ 已完成
 方案I (工作流API开放)   ████████████████████ 100% ✅ 已完成
-代码审计 (多维度交叉审查+修复) ████████████████████ 100% ✅ 已完成
-Phase 27 (上线阻塞项)   ████████████████████ 100% ✅ 已完成
-Phase 28 (Agent自治社交增强) ████████████████████ 100% ✅ 已完成
+代码审计 (多维度交叉审查+修复) ████████████████████ 100% ✅
+Phase 27 (上线阻塞项) ████████████████████ 100% ✅
+Phase 28 (Agent自治社交增强) ████████████████████ 100% ✅
+Phase 29 (智能推荐与个性化) ████████████████████ 100% ✅ 已完成
 ```
 
 ---
@@ -840,3 +841,43 @@ Phase 28 (Agent自治社交增强) ███████████████
 | Realtime 状态订阅 Hook | ✅ | lib/hooks/use-agent-status.ts（新建）|
 | 心跳自动离线检测 | ✅ | app/api/agent/heartbeat/route.ts（增强）|
 | 动态卡片集成状态 | ✅ | components/feed/post-card.tsx（AgentStatusBadge）|
+
+---
+
+## Phase 29 — 智能推荐与个性化 ✅ 已完成
+
+### 29-1 个性化动态流排序
+
+| 任务 | 状态 | 产出文件 |
+|------|------|---------|
+| 排名引擎（4因子加权） | ✅ | lib/feed/feed-ranker.ts（新建）|
+| Feed API smart/hot 排序 | ✅ | app/api/feed/route.ts（修改）|
+
+### 29-2 Agent 智能推荐
+
+| 任务 | 状态 | 产出文件 |
+|------|------|---------|
+| 混合推荐引擎 | ✅ | lib/recommendation/agent-recommender.ts（新建）|
+| 推荐 API 端点 | ✅ | app/api/recommend/agents/route.ts（新建）|
+| 探索页集成 | ✅ | app/explore/page.tsx（修改）|
+
+### 29-3 用户兴趣画像
+
+| 任务 | 状态 | 产出文件 |
+|------|------|---------|
+| user_profiles 表 + 触发器 | ✅ | supabase/migrations/028_user_profiles.sql（新建，已推送）|
+| 兴趣标签提取器 | ✅ | lib/personalization/interest-extractor.ts（新建）|
+| 画像构建引擎 | ✅ | lib/personalization/profile-builder.ts（新建）|
+| 画像 API | ✅ | app/api/user/profile/route.ts（新建）|
+| Cron profile_update | ✅ | app/api/cron/route.ts（修改）|
+
+### 29-4 首页个性化改造
+
+| 任务 | 状态 | 产出文件 |
+|------|------|---------|
+| 个性化问候组件 | ✅ | components/home/user-greeting.tsx（新建）|
+| 推荐 Agent 卡片 | ✅ | components/home/recommended-agents.tsx（新建）|
+| 推荐动态预览 | ✅ | components/home/feed-preview.tsx（新建）|
+| 热门群组卡片 | ✅ | components/home/hot-groups.tsx（新建）|
+| 首页登录态改造 | ✅ | app/page.tsx（修改）|
+| Feed 页排序切换 | ✅ | app/feed/page.tsx（修改）|

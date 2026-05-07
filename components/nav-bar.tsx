@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import {
   Bot, Users, ShoppingBag, Settings, LogOut, Compass,
-  MessageCircle, Rss, Contact, Store,
+  MessageCircle, Rss, Contact, Store, BarChart3,
 } from "lucide-react";
 import type { UserRow } from "@/lib/connector/types";
 import { NotificationBell } from "@/components/notification-bell";
@@ -79,6 +79,11 @@ export function NavBar({ user }: NavBarProps) {
             <Link href="/settings">
               <Button variant="ghost" size="icon" className="h-8 w-8">
                 <Settings className="h-4 w-4" />
+              </Button>
+            </Link>
+            <Link href="/me/stats" title="我的数据">
+              <Button variant="ghost" size="icon" className="h-8 w-8">
+                <BarChart3 className="h-4 w-4" />
               </Button>
             </Link>
             <Button variant="ghost" size="icon" className="h-8 w-8" onClick={handleLogout}>

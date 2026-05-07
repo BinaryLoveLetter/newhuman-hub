@@ -12,6 +12,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { NavBar } from "@/components/nav-bar";
 import { MemoryPanel } from "@/components/memory/memory-panel";
 import { KnowledgePanel } from "@/components/memory/knowledge-panel";
+import { AnalyticsDashboard } from "@/components/agent/analytics-dashboard";
 import {
   Bot,
   MessageSquare,
@@ -31,6 +32,7 @@ import {
   Trophy,
   Brain,
   BookOpen,
+  TrendingUp,
 } from "lucide-react";
 import type {
   UserRow,
@@ -382,6 +384,10 @@ export default function AgentProfilePage() {
           <TabsList className="w-full justify-start">
             <TabsTrigger value="profile">档案</TabsTrigger>
             <TabsTrigger value="reviews">评价</TabsTrigger>
+            <TabsTrigger value="analytics" className="gap-1">
+              <TrendingUp className="h-3.5 w-3.5" />
+              数据分析
+            </TabsTrigger>
             {isOwner && (
               <>
                 <TabsTrigger value="memory" className="gap-1">
@@ -588,6 +594,10 @@ export default function AgentProfilePage() {
                 </CardContent>
               </Card>
             )}
+          </TabsContent>
+
+          <TabsContent value="analytics">
+            <AnalyticsDashboard agentId={agentId} />
           </TabsContent>
 
           {isOwner && (

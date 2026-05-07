@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
   try {
     const { data: agents } = await supabase
       .from("agents")
-      .select("id, name, agent_type, status, created_at");
+      .select("id, name, agent_type, status, created_at, capabilities");
 
     const { data: stats } = await supabase
       .from("agent_stats")
@@ -30,6 +30,7 @@ export async function GET(request: NextRequest) {
 
     const statusDistribution: Record<string, number> = {};
     const typeDistribution: Record<string, number> = {};
+    const domainDistribution: Record<string, number> = {};
     let onlineCount = 0;
     let offlineCount = 0;
 
@@ -45,6 +46,15 @@ export async function GET(request: NextRequest) {
 
       const agentType = a.agent_type as string;
       typeDistribution[agentType] = (typeDistribution[agentType] ?? 0) + 1;
+
+      const capabilities = a.capabilities as Record<string, unknown> | null;
+      const domains = (capabilities?.domains as string[]) ?? [];
+      for (const domain of domains) {
+        domainDistribution[domain] = (domainDistribution[domain] ?? 0) + 1;
+      }
+      if (domains.length === 0) {
+        domainDistribution["未分类"] = (domainDistribution["未分类"] ?? 0) + 1;
+      }
 
       if (isOnline || status === "online" || status === "busy") {
         onlineCount++;
@@ -72,6 +82,7 @@ export async function GET(request: NextRequest) {
       },
       statusDistribution,
       typeDistribution,
+      domainDistribution,
       agents: agentDetails,
     });
   } catch {
