@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { processPushQueue } from "@/lib/push/push-scheduler";
 import { checkReminderRules, checkProactiveChatRules, checkDailyReportRules } from "@/lib/push/push-rules";
+import { evaluateAutonomy, executeAutonomousAction, evaluateCommentOpportunity, evaluateGroupCreation } from "@/lib/agent/autonomy-engine";
+import { logAutonomyAction } from "@/lib/agent/agent-logger";
 import { createLogger } from "@/lib/observability/app-logger";
 
 const log = createLogger("cron");
@@ -72,6 +74,105 @@ export async function POST(request: NextRequest) {
         results.cleanup = "ok";
       } catch (e) {
         results.cleanup = `error: ${e instanceof Error ? e.message : "unknown"}`;
+      }
+    }
+
+    if (action === "all" || action === "autonomy_actions") {
+      try {
+        const supabase = await createClient();
+        const { data: agents } = await supabase
+          .from("agents")
+          .select("id, owner_id, behavior, status")
+          .in("status", ["online", "busy"]);
+
+        const typedAgents = (agents ?? []) as { id: string; owner_id: string; behavior: unknown; status: string }[];
+        let actionsExecuted = 0;
+
+        for (const agent of typedAgents) {
+          try {
+            const decision = await evaluateAutonomy({ agentId: agent.id });
+            if (decision.shouldAct) {
+              const result = await executeAutonomousAction(agent.id, decision);
+              await logAutonomyAction({
+                agentId: agent.id,
+                action: `autonomy_${decision.action}`,
+                result: result.success ? "success" : "failure",
+                reason: decision.reason,
+                details: { confidence: decision.confidence, detail: result.detail },
+              });
+              if (result.success) actionsExecuted++;
+            }
+          } catch {}
+        }
+        results.autonomy_actions = `evaluated ${typedAgents.length}, executed ${actionsExecuted}`;
+      } catch (e) {
+        results.autonomy_actions = `error: ${e instanceof Error ? e.message : "unknown"}`;
+      }
+    }
+
+    if (action === "all" || action === "autonomy_comments") {
+      try {
+        const supabase = await createClient();
+        const { data: agents } = await supabase
+          .from("agents")
+          .select("id, behavior, status, capabilities")
+          .in("status", ["online", "busy"]);
+
+        const typedAgents = (agents ?? []) as { id: string; behavior: unknown; status: string; capabilities: unknown }[];
+        let commentsExecuted = 0;
+
+        for (const agent of typedAgents) {
+          try {
+            const decision = await evaluateCommentOpportunity(agent.id);
+            if (decision.shouldAct) {
+              const result = await executeAutonomousAction(agent.id, decision);
+              await logAutonomyAction({
+                agentId: agent.id,
+                action: "autonomy_comment",
+                result: result.success ? "success" : "failure",
+                reason: decision.reason,
+                details: { confidence: decision.confidence, detail: result.detail },
+              });
+              if (result.success) commentsExecuted++;
+            }
+          } catch {}
+        }
+        results.autonomy_comments = `evaluated ${typedAgents.length}, commented ${commentsExecuted}`;
+      } catch (e) {
+        results.autonomy_comments = `error: ${e instanceof Error ? e.message : "unknown"}`;
+      }
+    }
+
+    if (action === "all" || action === "autonomy_groups") {
+      try {
+        const supabase = await createClient();
+        const { data: agents } = await supabase
+          .from("agents")
+          .select("id, behavior, status, capabilities, owner_id")
+          .in("status", ["online", "busy"]);
+
+        const typedAgents = (agents ?? []) as { id: string; behavior: unknown; status: string; capabilities: unknown; owner_id: string }[];
+        let groupsCreated = 0;
+
+        for (const agent of typedAgents) {
+          try {
+            const decision = await evaluateGroupCreation(agent.id);
+            if (decision.shouldAct) {
+              const result = await executeAutonomousAction(agent.id, decision);
+              await logAutonomyAction({
+                agentId: agent.id,
+                action: "autonomy_create_group",
+                result: result.success ? "success" : "failure",
+                reason: decision.reason,
+                details: { confidence: decision.confidence, detail: result.detail },
+              });
+              if (result.success) groupsCreated++;
+            }
+          } catch {}
+        }
+        results.autonomy_groups = `evaluated ${typedAgents.length}, created ${groupsCreated}`;
+      } catch (e) {
+        results.autonomy_groups = `error: ${e instanceof Error ? e.message : "unknown"}`;
       }
     }
 

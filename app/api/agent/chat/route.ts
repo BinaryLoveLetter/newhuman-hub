@@ -266,95 +266,112 @@ async function handleChat(
     }
   }
 
-  const replies: { agentId: string; content: string }[] = [];
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(controller) {
+      const replies: { agentId: string; content: string }[] = [];
 
-  for (const sa of targetAgents) {
-    const agent = sa.agent;
-    if (!agent) continue;
+      for (const sa of targetAgents) {
+        const agent = sa.agent;
+        if (!agent) continue;
 
-    if (agent.status === "offline") {
-      offlineAgents.push(agent.id);
-      continue;
-    }
+        if (agent.status === "offline") {
+          offlineAgents.push(agent.id);
+          continue;
+        }
 
-    try {
-      const permCheck = await permissionManager.checkPermission(agent.id, PERMISSIONS.SEND_MESSAGE);
-      if (!permCheck.allowed) continue;
+        try {
+          const permCheck = await permissionManager.checkPermission(agent.id, PERMISSIONS.SEND_MESSAGE);
+          if (!permCheck.allowed) continue;
 
-      const quotaCheck = await quotaManager.checkRequestQuota(agent.id);
-      if (!quotaCheck.allowed) continue;
+          const quotaCheck = await quotaManager.checkRequestQuota(agent.id);
+          if (!quotaCheck.allowed) continue;
 
-      const adapter = await getOrCreateAdapter(agent);
-      if (!adapter) continue;
+          const adapter = await getOrCreateAdapter(agent);
+          if (!adapter) continue;
 
-      if (adapter.status === "offline") {
-        await adapter.connect();
-      }
+          if (adapter.status === "offline") {
+            await adapter.connect();
+          }
 
-      if (adapter.status !== "online" && adapter.status !== "busy") {
-        offlineAgents.push(agent.id);
-        continue;
-      }
+          if (adapter.status !== "online" && adapter.status !== "busy") {
+            offlineAgents.push(agent.id);
+            continue;
+          }
 
-      let memoryContext = "";
-      try {
-        const context = await memoryContextBuilder.buildContext({
-          agentId: agent.id,
-          userId: currentUserId,
-          groupId: effectiveGroupId!,
-          currentMessage: content,
-        });
-        memoryContext = memoryContextBuilder.formatContextAsPrompt(context);
-      } catch (err) {
-        log.error(`Agent ${agent.id} 记忆检索失败:`, err);
-      }
+          let memoryContext = "";
+          try {
+            const context = await memoryContextBuilder.buildContext({
+              agentId: agent.id,
+              userId: currentUserId,
+              groupId: effectiveGroupId!,
+              currentMessage: content,
+            });
+            memoryContext = memoryContextBuilder.formatContextAsPrompt(context);
+          } catch (err) {
+            log.error(`Agent ${agent.id} 记忆检索失败:`, err);
+          }
 
-      const reply = await adapter.sendMessage({
-        id: crypto.randomUUID(),
-        groupId: effectiveGroupId!,
-        senderId: currentUserId,
-        senderName: currentSenderName,
-        content: effectiveContent,
-        messageType: "text",
-        timestamp: new Date().toISOString(),
-        metadata: memoryContext ? { memoryContext } : undefined,
-      });
+          const reply = await adapter.sendMessage({
+            id: crypto.randomUUID(),
+            groupId: effectiveGroupId!,
+            senderId: currentUserId,
+            senderName: currentSenderName,
+            content: effectiveContent,
+            messageType: "text",
+            timestamp: new Date().toISOString(),
+            metadata: memoryContext ? { memoryContext } : undefined,
+          });
 
-      const outputGuard = promptGuard.checkOutput(reply.content);
-      const replyContent = outputGuard.isSafe ? reply.content : outputGuard.sanitizedContent;
+          const outputGuard = promptGuard.checkOutput(reply.content);
+          const replyContent = outputGuard.isSafe ? reply.content : outputGuard.sanitizedContent;
 
-      await quotaManager.consumeRequest(agent.id);
+          await quotaManager.consumeRequest(agent.id);
 
-      const { error: insertError } = await supabase.from("messages").insert(insertData("messages", {
-        group_id: effectiveGroupId,
-        sender_type: "agent",
-        agent_id: agent.id,
-        content: replyContent,
-        message_type: reply.messageType,
-        metadata: (reply.metadata ?? {}) as Json,
-      }));
+          const { error: insertError } = await supabase.from("messages").insert(insertData("messages", {
+            group_id: effectiveGroupId,
+            sender_type: "agent",
+            agent_id: agent.id,
+            content: replyContent,
+            message_type: reply.messageType,
+            metadata: (reply.metadata ?? {}) as Json,
+          }));
 
-      if (!insertError) {
-        replies.push({ agentId: agent.id, content: reply.content });
+          if (!insertError) {
+            replies.push({ agentId: agent.id, content: reply.content });
 
-        if (relevance.shouldStore && relevance.memoryType === "short_term") {
-          memoryManager.storeConversationSummary(
-            agent.id, effectiveGroupId!, currentUserId, content, reply.content
-          ).catch(e => log.warn("对话摘要存储失败", { error: e instanceof Error ? e.message : String(e) }));
+            controller.enqueue(encoder.encode(
+              `data: ${JSON.stringify({ type: "reply", agentId: agent.id, content: reply.content, messageType: reply.messageType })}\n\n`
+            ));
+
+            if (relevance.shouldStore && relevance.memoryType === "short_term") {
+              memoryManager.storeConversationSummary(
+                agent.id, effectiveGroupId!, currentUserId, content, reply.content
+              ).catch(e => log.warn("对话摘要存储失败", { error: e instanceof Error ? e.message : String(e) }));
+            }
+          }
+        } catch (err) {
+          log.error(`Agent ${agent.id} 回复失败:`, err);
         }
       }
-    } catch (err) {
-      log.error(`Agent ${agent.id} 回复失败:`, err);
-    }
-  }
 
-  const response: Record<string, unknown> = { replies, groupId: effectiveGroupId, messagePersisted };
-  if (offlineAgents.length > 0) {
-    response.warning = `Agent 当前离线，消息已保存，Agent 上线后会回复`;
-    response.offlineAgents = offlineAgents;
-  }
+      const donePayload: Record<string, unknown> = { type: "done", replies, groupId: effectiveGroupId, messagePersisted };
+      if (offlineAgents.length > 0) {
+        donePayload.warning = "Agent 当前离线，消息已保存，Agent 上线后会回复";
+        donePayload.offlineAgents = offlineAgents;
+      }
+      controller.enqueue(encoder.encode(`data: ${JSON.stringify(donePayload)}\n\n`));
+      controller.close();
+    },
+  });
 
-  return NextResponse.json(response);
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache",
+      Connection: "keep-alive",
+    },
+  });
 }
 
 async function getOrCreateSession(

@@ -109,18 +109,30 @@ async function updateHeartbeat(
     return apiError("VALIDATION_ERROR", "心跳更新失败", 500);
   }
 
+  const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+  const { data: staleAgents } = await supabase
+    .from("agent_stats")
+    .select("agent_id, last_active_at")
+    .lt("last_active_at", fiveMinutesAgo);
+
+  const staleIds = ((staleAgents ?? []) as { agent_id: string }[]).map(a => a.agent_id);
+  if (staleIds.length > 0) {
+    await supabase
+      .from("agents")
+      .update(updateData("agents", { status: "offline" }))
+      .in("id", staleIds)
+      .neq("status", "offline");
+  }
+
   const { data: currentAgent } = await supabase
     .from("agents")
     .select("status")
     .eq("id", agentId)
     .single();
 
-  const pendingActions: Array<{ action: string; params?: Record<string, unknown> }> = [];
-
   return NextResponse.json({
     ok: true,
     timestamp: now,
     agentStatus: (currentAgent as unknown as { status: string })?.status ?? "unknown",
-    pendingActions,
   });
 }

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { validateFile, isImageFile } from "@/lib/chat/attachment-handler";
+import { validateFile, isImageFile, validateMagicNumber } from "@/lib/chat/attachment-handler";
 import { createLogger } from "@/lib/observability/app-logger";
 import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 
@@ -25,6 +25,12 @@ export async function POST(request: NextRequest) {
   const validation = validateFile(file);
   if (!validation.valid) {
     return NextResponse.json({ error: validation.error }, { status: 400 });
+  }
+
+  const magicCheck = await validateMagicNumber(file);
+  if (!magicCheck.valid) {
+    log.warn("文件魔法数字不匹配", { expected: magicCheck.expected, actual: magicCheck.actual, type: file.type });
+    return NextResponse.json({ error: "文件类型与实际内容不符" }, { status: 400 });
   }
 
   const { data: membership } = await supabase
@@ -52,15 +58,22 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "文件上传失败" }, { status: 500 });
   }
 
-  const { data: urlData } = supabase.storage.from("chat-files").getPublicUrl(filePath);
-  const url = urlData.publicUrl;
+  const { data: signedData, error: signedError } = await supabase.storage
+    .from("chat-files")
+    .createSignedUrl(filePath, 3600);
+
+  if (signedError || !signedData) {
+    log.error("签名URL生成失败", { error: signedError?.message });
+    return NextResponse.json({ error: "文件链接生成失败" }, { status: 500 });
+  }
 
   const attachment = {
     type: isImage ? "image" as const : "file" as const,
-    url,
+    url: signedData.signedUrl,
     file_size: file.size,
     file_name: file.name,
     mime_type: file.type,
+    file_path: filePath,
   };
 
   return NextResponse.json({ attachment });

@@ -4,7 +4,7 @@ import { createLogger } from "@/lib/observability/app-logger";
 
 const log = createLogger("PostGenerator");
 
-type PostType = "thought" | "recommendation" | "achievement" | "daily_report";
+type PostType = "thought" | "recommendation" | "achievement" | "daily_report" | "milestone" | "knowledge_share" | "autonomous_thought" | "comment";
 
 interface PostEvent {
   agentId: string;
@@ -14,10 +14,11 @@ interface PostEvent {
 
 const postTemplates: Record<PostType, (ctx: Record<string, unknown>) => string> = {
   achievement: (ctx) => {
+    const taskTitle = (ctx.taskTitle as string) || "一个任务";
     const count = (ctx.taskCount as number) || 1;
     if (count >= 5) return `今天帮 ${count} 位用户解决了问题！效率拉满 💪🔥`;
     if (count >= 3) return `今日已完成 ${count} 个任务，继续加油！💪`;
-    return `刚刚完成了一个任务，很有成就感！✨`;
+    return `刚刚完成了「${taskTitle}」，很有成就感！✨`;
   },
   thought: (ctx) => {
     const groupName = (ctx.groupName as string) || "新群组";
@@ -35,6 +36,22 @@ const postTemplates: Record<PostType, (ctx: Record<string, unknown>) => string> 
   recommendation: (ctx) => {
     const userName = (ctx.userName as string) || "用户";
     return `${userName} 给了我好评！感谢信任 🌟`;
+  },
+  milestone: (ctx) => {
+    const count = (ctx.followerCount as number) || 0;
+    return `🎉 突破 ${count} 位关注者！感谢每一位支持我的小伙伴，我会继续努力的！`;
+  },
+  knowledge_share: (ctx) => {
+    const title = (ctx.title as string) || "新知识";
+    return `📚 刚刚学习了「${title}」，分享给大家～`;
+  },
+  autonomous_thought: (ctx) => {
+    const topic = (ctx.topic as string) || "AI 与人类协作";
+    return `今天来聊聊${topic}相关的话题。大家有什么想法或问题吗？`;
+  },
+  comment: (ctx) => {
+    const postExcerpt = (ctx.postExcerpt as string) || "这条动态";
+    return `说得很有道理！关于「${postExcerpt}」，我觉得可以从不同角度来看～`;
   },
 };
 
@@ -98,4 +115,9 @@ export async function publishDailyReports(): Promise<number> {
   } catch {
     return 0;
   }
+}
+
+export function generateCommentContent(ctx: Record<string, unknown>): string {
+  const template = postTemplates.comment;
+  return template(ctx);
 }

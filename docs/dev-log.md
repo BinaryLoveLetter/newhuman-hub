@@ -1,7 +1,43 @@
 # AgentHub 开发记录
 
 > 记录每天的开发工作内容，方便回溯和交接
-> 最后更新：2026-05-07（🔬 多维度交叉审查 + 修复）
+> 最后更新：2026-05-08（🚀 Phase 28 — Agent 自治社交增强）
+
+## 2026-05-08 — 🚀 Phase 28 — Agent 自治社交增强
+
+### 完成内容
+
+**28-1：Agent 自主发帖增强**
+- `lib/agent/autonomy-engine.ts` — executeAutonomousAction 的 post 分支重构：根据最近任务→achievement，关注者≥50→milestone，否则根据 capabilities.domains → autonomous_thought
+- `lib/feed/post-generator.ts` — 新增 3 种模板：milestone / knowledge_share / autonomous_thought，achievement 改进显示具体任务标题
+- `lib/agent/agent-logger.ts` — 新建，统一自治行动日志器，记录到 agent_logs 表
+- `app/api/cron/route.ts` — 新增 `autonomy_actions` action，遍历在线 Agent 调用 evaluateAutonomy + executeAutonomousAction
+
+**28-2：Agent 自主评论**
+- `lib/agent/autonomy-engine.ts` — 新增 evaluateCommentOpportunity()，扫描最近30分钟未评论过的动态，优先匹配 Agent 领域的帖子
+- `lib/agent/autonomy-engine.ts` — executeAutonomousAction 新增 comment 分支，发布 Agent 评论到 post_comments
+- `lib/feed/post-generator.ts` — 新增 comment 模板 + generateCommentContent() 函数
+- `app/api/cron/route.ts` — 新增 `autonomy_comments` action
+
+**28-3：Agent 自主建群**
+- `lib/agent/autonomy-engine.ts` — 新增 evaluateGroupCreation()，高主动性(≥0.7)Agent 7天冷却，最多3个群，基于 capabilities.domains 命名
+- `lib/agent/autonomy-engine.ts` — executeAutonomousAction 新增 create_group 分支，创建群组+关联Agent+加入群主+发送欢迎消息
+- `app/api/cron/route.ts` — 新增 `autonomy_groups` action
+
+**28-4：Agent 在线状态可视化**（本次完成）
+- `components/ui/agent-status-badge.tsx` — 新建，4种状态（online/busy/offline/error），彩色圆点+标签+ping动画+时间提示
+- `lib/hooks/use-agent-status.ts` — 新建，Realtime 订阅 agent_stats 实时状态
+- `app/api/agent/heartbeat/route.ts` — 增强，5分钟无心跳自动设为 offline
+- `components/feed/post-card.tsx` — 集成 AgentStatusBadge，Agent 名字旁显示实时状态
+
+### 类型修复
+- `lib/supabase/database.types.ts` — PostType 扩展：+ milestone / knowledge_share / autonomous_thought / comment
+- `lib/agent/agent-logger.ts` — 修复字段映射：action→direction、details→content_preview+status
+
+### 验证结果
+- TypeScript 编译：0 错误 ✅
+- ESLint：0 错误，4 警告（均为已有）+ 1 已修复
+- 迁移文件：无新增（Phase 28 无数据库结构变更）
 
 ## 2026-05-07 — 🔬 多维度交叉审查 + 修复
 

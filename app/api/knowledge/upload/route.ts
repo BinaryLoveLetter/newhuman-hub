@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { memoryManager } from "@/lib/memory/memory-manager";
 import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
+import { createLogger } from "@/lib/observability/app-logger";
+
+const log = createLogger("KnowledgeUploadAPI");
 
 export async function POST(request: NextRequest) {
   const supabase = await createClient();
@@ -73,24 +76,33 @@ export async function POST(request: NextRequest) {
 
   const knowledgeTitle = title || file.name.replace(/\.[^.]+$/, "");
 
-  const knowledge = await memoryManager.storeKnowledge({
-    agentId,
-    title: knowledgeTitle,
-    sourceType: "file",
-    content,
-    filePath: uploadError ? undefined : filePath,
-    metadata: {
-      file_size: file.size,
-      file_type: ext,
-      original_name: file.name,
-    },
-  });
+  try {
+    const knowledge = await memoryManager.storeKnowledge({
+      agentId,
+      title: knowledgeTitle,
+      sourceType: "file",
+      content,
+      filePath: uploadError ? undefined : filePath,
+      metadata: {
+        file_size: file.size,
+        file_type: ext,
+        original_name: file.name,
+      },
+    });
 
-  if (!knowledge) {
+    if (!knowledge) {
+      return NextResponse.json({ error: "知识库存储失败，请检查服务状态" }, { status: 500 });
+    }
+
+    const hasEmbedding = !process.env.OPENAI_API_KEY;
+    return NextResponse.json({
+      knowledge,
+      ...(hasEmbedding && { warning: "嵌入服务未配置，知识库将无法进行语义搜索" }),
+    });
+  } catch (err) {
+    log.error("知识库存储异常", { error: err instanceof Error ? err.message : String(err) });
     return NextResponse.json({ error: "知识库存储失败" }, { status: 500 });
   }
-
-  return NextResponse.json({ knowledge });
 }
 
 async function extractTextFromFile(file: File): Promise<string> {

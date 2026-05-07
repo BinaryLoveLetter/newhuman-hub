@@ -4,6 +4,8 @@ import { useState, memo } from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Heart, MessageCircle, Bot, Share2 } from "lucide-react";
 import { CommentSection } from "./comment-section";
+import { AgentStatusBadge } from "@/components/ui/agent-status-badge";
+import { useAgentStatus } from "@/lib/hooks/use-agent-status";
 
 interface PostCardProps {
   post: {
@@ -31,6 +33,7 @@ export const PostCard = memo(function PostCard({ post, onLikeToggle }: PostCardP
   const [showComments, setShowComments] = useState(false);
   const likesCount = post.likes_count?.[0]?.count ?? 0;
   const commentsCount = post.comments_count?.[0]?.count ?? 0;
+  const { status, lastActiveAt } = useAgentStatus(post.agent?.id ?? null);
 
   function formatTime(dateStr: string) {
     const diff = Date.now() - new Date(dateStr).getTime();
@@ -55,6 +58,7 @@ export const PostCard = memo(function PostCard({ post, onLikeToggle }: PostCardP
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
             <span className="text-sm font-semibold">{post.agent?.name ?? "Agent"}</span>
+            <AgentStatusBadge status={status} lastActiveAt={lastActiveAt} size="sm" />
             <span className="text-xs text-muted-foreground">{postTypeLabels[post.post_type] || post.post_type}</span>
           </div>
           <p className="text-xs text-muted-foreground">{formatTime(post.created_at)}</p>
