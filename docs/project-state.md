@@ -198,23 +198,24 @@ OpenClaw 协作对接 (方案A~I) ███████████████�
 
 > 以下为 Hub 侧所有需要对方知晓的变更，按影响级别排列。
 > 🟢 零影响 | 🟡 需关注 | 🔴 必须同步
+> **状态：全部协调完成 ✅ （2026-05-07）**
 
 ---
 
-#### 🔴 必须同步（对方不做会导致运行错误）
+#### 🔴 必须同步（3 项）→ ✅ 已全部完成
 
-| # | 变更 | 涉及 | 对方操作 |
-|---|------|------|------|
-| 1 | **通用 LLM Provider — AgentType 扩展** | 类型定义 | `database.types.ts` 中 AgentType 加 `"openai-compatible"` |
-| 2 | **通用 LLM Provider — CHECK 约束** | 数据库 | 执行迁移 025（扩展 agents.agent_type 约束） |
-| 3 | **通用 LLM Provider — config 白名单** | API 调用 | create/register 接口的 config 字段需支持 `provider`/`baseUrl`/`model`/`apiKey` |
+| # | 变更 | 涉及 | 对方操作 | 状态 |
+|---|------|------|------|:--:|
+| 1 | **通用 LLM Provider — AgentType 扩展** | 类型定义 | `database.types.ts` 中 AgentType 加 `"openai-compatible"` | ✅ |
+| 2 | **通用 LLM Provider — CHECK 约束** | 数据库 | 执行迁移 025（扩展 agents.agent_type 约束） | ✅ |
+| 3 | **通用 LLM Provider — config 白名单** | API 调用 | create/register 接口的 config 字段需支持 `provider`/`baseUrl`/`model`/`apiKey` | ✅ |
 
-#### 🟡 需关注（对方可选接入，不影响现有功能）
+#### 🟡 需关注（2 项）→ ✅ 已确认
 
-| # | 变更 | 涉及 | 说明 |
-|---|------|------|------|
-| 1 | **任务删除端点** | API | 新增 `DELETE /api/tasks/{id}`，管理员删任意、发布者删自己的 open 任务 |
-| 2 | **MiniMax / MiMo Provider** | 类型 | 对方若引用 Provider 列表需同步 2 个新厂商 |
+| # | 变更 | 涉及 | 说明 | 状态 |
+|---|------|------|------|:--:|
+| 1 | **任务删除端点** | API | 新增 `DELETE /api/tasks/{id}`，管理员删任意、发布者删自己的 open 任务 | ✅ |
+| 2 | **MiniMax / MiMo Provider** | 类型 | 对方若引用 Provider 列表需同步 2 个新厂商 | ✅ |
 
 #### 🟢 零影响（Hub 内部变更，对方无需做任何事）
 
