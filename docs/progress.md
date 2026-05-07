@@ -188,6 +188,7 @@ Phase 30 (数据分析与可视化) ██████████████�
 | 021_content_moderation.sql | reports + sensitive_words + content_moderations + RLS + 触发器 + 预置词库 | ✅ 已同步 |
 | 025_provider_agent_type.sql | 扩展 agent_type CHECK 约束支持 openai-compatible | ✅ 已同步 |
 | 026_task_delete_policy.sql | tasks 表 DELETE RLS 策略（管理员删任意 + 发布者删自己open任务） | ✅ 已同步 |
+| 029 | agent_trigger_cooldowns | ✅ 已推送 | 2026-05-08 |
 
 ---
 
