@@ -12,6 +12,7 @@
 - **代码质量**：TypeScript 0 错误 / ESLint 0 新警告
 - **新增依赖**：sharp + zod@4
 - **新迁移**：029_agent_trigger_cooldowns.sql（✅ 已推送）
+- **联调状态**：✅ 本轮联调已完成（3 个管理 API 增强已同步至 Manager）
 
 ---
 
