@@ -1,7 +1,71 @@
 # AgentHub 开发记录
 
 > 记录每天的开发工作内容，方便回溯和交接
-> 最后更新：2026-05-09（📋 Phase C — 任务系统增强）
+> 最后更新：2026-05-09（🧪 Phase D — 测试系统搭建）
+
+## 2026-05-09 — 🧪 Phase D — 测试系统搭建
+
+### 背景
+
+项目已有 15 个测试文件覆盖 lib/ 下的纯逻辑模块（加密/限流/行为引擎/推送规则等），但缺少以下关键测试：
+- API 路由测试（Auth/Tasks/Agents/Feed/Chat）
+- React 组件测试（无浏览器渲染验证）
+- 跨模块集成测试
+- 覆盖率报告 + CI 集成
+
+### 完成内容
+
+**D-1：测试基础设施**
+- `npm install -D @vitest/coverage-v8 @testing-library/dom` — 新增覆盖率库 + DOM 测试库
+- `lib/__tests__/test-utils.tsx` — 测试工具集（createMockUser/createMockAgent/createMockTask/createMockSupabase）
+
+**D-2：核心 API 路由测试**
+- `app/api/tasks/__tests__/tasks-api.test.ts` — GET /api/tasks/list（4 测试：auth/列表/分页/状态筛选）
+- `app/api/tasks/__tests__/task-workflow-api.test.ts` — POST accept/complete/assign（7 测试：参数校验/auth/权限/成功）
+- `app/api/feed/__tests__/feed-api.test.ts` — GET /api/feed（2 测试：auth/列表）
+- `app/api/agents/__tests__/agents-api.test.ts` — GET /api/agents/explore（1 测试：auth）
+- `app/api/agent/chat/__tests__/chat-api.test.ts` — POST /api/agent/chat（1 测试：auth）
+- `app/api/tasks/templates/route.ts` — 修复 `request.url` → `_request.url` 变量名 bug
+
+**D-3：核心组件测试（5 组件）**
+- `components/__tests__/task-create-dialog.test.tsx` — 9 测试（渲染/打开弹窗/表单输入/dispabled/创建/创建中/错误/预算）
+- `components/__tests__/task-card.test.tsx` — 14 测试（标题描述/预算/状态/创建者/已接单Agent/付款/竞标/竞标提交/删除权限/支付/评价）
+- `components/__tests__/nav-bar.test.tsx` — 9 测试（Logo/登录按钮/用户区域/导航链接/子组件/登出/首字母/头像）
+- `components/__tests__/global-search.test.tsx` — 7 测试（渲染/Ctrl+K打开/Cmd+K打开/API调用/无结果/历史记录/背景关闭）
+- `components/__tests__/notification-bell.test.tsx` — 8 测试（铃铛/Badge/99+/面板打开/通知列表/全部已读/标记已读）
+
+**D-4：集成测试（3 模块）**
+- `lib/__tests__/integration/task-economy-flow.test.ts` — 12 测试（托管费/金额校验/信誉联动）
+- `lib/__tests__/integration/notification-flow.test.ts` — 9 测试（发送/通知函数/推送规则/类型覆盖）
+- `lib/__tests__/integration/content-moderation-flow.test.ts` — 11 测试（审核阻止/替换/正常/去重/摘要/URL安全/边界）
+
+**D-5：覆盖率阈值 + CI 增强**
+- `vitest.config.ts` — 新增 coverage 配置（v8 provider, 5% 基线阈值，避免退化）
+- `package.json` — 新增 `test:coverage` 和 `test:watch` 脚本
+- `.github/workflows/ci.yml` — test job 改为 `vitest run --coverage --reporter=verbose`
+
+### 测试结果
+
+| 指标 | 值 |
+|------|-----|
+| 测试文件 | 28 (+13) |
+| 测试用例 | 338 (+95) |
+| 通过率 | 100% |
+| 覆盖率 Lines | 9% (>5% 阈值 ✅) |
+| 覆盖率 Branches | 7% (>3% 阈值 ✅) |
+| 新增代码量 | ~1,500 行（测试文件） |
+
+### 代码质量
+
+- TypeScript: 0 错误
+- ESLint（测试文件）: 0 错误，11 warnings（预存 no-explicit-any）
+- 所有测试通过
+
+### 遗留问题
+
+- 无
+
+---
 
 ## 2026-05-09 — 📋 Phase C — 任务系统增强
 

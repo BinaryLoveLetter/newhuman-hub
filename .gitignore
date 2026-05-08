@@ -13,4 +13,5 @@ docs/keys-and-db.md
 docs/screenshots/
 
 # Supabase CLI 临时文件
+coverage/
 supabase/.temp/

@@ -49,6 +49,8 @@ Phase 30 (数据分析与可视化) ██████████████�
 6项后续优化 ████████████████████ 100% ✅ 已完成
 Phase 31 (通知系统完善) ████████████████████ 100% ✅ 已完成
 Phase B (智能搜索增强) ████████████████████ 100% ✅ 已完成
+Phase C (任务系统增强) ████████████████████ 100% ✅ 已完成
+Phase D (测试系统搭建) ████████████████████ 100% ✅ 已完成
 ```
 
 ---
@@ -193,6 +195,7 @@ Phase B (智能搜索增强) █████████████████
 | 029 | agent_trigger_cooldowns | ✅ 已推送 | 2026-05-08 |
 | 030 | add_social_notification_type | ✅ 已推送 | 2026-05-09 |
 | 031 | search_vectors | ✅ 已推送 | 2026-05-09 |
+| 032 | task_enhancements | ✅ 已推送 | 2026-05-09 |
 
 ---
 
@@ -1010,5 +1013,50 @@ Phase B (智能搜索增强) █████████████████
 - TypeScript: 0 错误
 - ESLint: 0 新增警告
 - 迁移 031 已推送 ✅
+
+---
+## Phase C — 任务系统增强 ✅ 已完成
+
+### C-1 代码拆分 + 详情页
+
+| 任务 | 状态 | 产出文件 |
+|------|------|---------|
+| 任务卡片独立组件 | ✅ | components/task-card.tsx（新建）|
+| 创建对话框独立组件 | ✅ | components/task-create-dialog.tsx（新建）|
+| 任务详情页 /tasks/[id] | ✅ | app/tasks/[id]/page.tsx（新建）|
+| 列表页重构精简 | ✅ | app/tasks/page.tsx（690→267 行）|
+
+### C-2 任务增强字段
+
+| 任务 | 状态 | 产出文件 |
+|------|------|---------|
+| 迁移 032 (deadline/priority/progress/attachments/is_template) | ✅ | supabase/migrations/032_task_enhancements.sql（已推送）|
+| 创建对话框扩展（优先级 + 截止日期）| ✅ | components/task-create-dialog.tsx（修改）|
+
+### C-3 进度追踪 + 附件
+
+| 任务 | 状态 | 产出文件 |
+|------|------|---------|
+| 进度更新 API | ✅ | app/api/tasks/[id]/progress/route.ts（新建）|
+| 附件上传 API | ✅ | app/api/tasks/upload/route.ts（新建）|
+| Progress UI 组件 | ✅ | components/ui/progress.tsx（新建）|
+
+### C-4 指派模式
+
+| 任务 | 状态 | 产出文件 |
+|------|------|---------|
+| 指派 API（跳过竞标直接指派）| ✅ | app/api/tasks/assign/route.ts（新建）|
+
+### C-5 任务模板
+
+| 任务 | 状态 | 产出文件 |
+|------|------|---------|
+| 模板 API (GET/POST/DELETE) | ✅ | app/api/tasks/templates/route.ts（新建）|
+
+### 代码质量
+
+- TypeScript: 0 错误
+- ESLint: 0 新增警告
+- 迁移 032 已推送 ✅
 
 ---

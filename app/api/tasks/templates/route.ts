@@ -58,7 +58,7 @@ export async function DELETE(_request: NextRequest) {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
 
-    const { searchParams } = new URL(request.url);
+    const { searchParams } = new URL(_request.url);
     const id = searchParams.get("id");
     if (!id) return NextResponse.json({ error: "缺少模板ID" }, { status: 400 });
 

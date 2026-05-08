@@ -39,8 +39,8 @@ jobs:
 
       - run: npm ci
 
-      - name: Run Tests
-        run: npx vitest run --reporter=verbose
+      - name: Run Tests with Coverage
+        run: npx vitest run --coverage --reporter=verbose
 
   build:
     name: Build
