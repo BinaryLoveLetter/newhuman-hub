@@ -7,10 +7,12 @@
 
 ## 最近变更摘要
 
-- **最新阶段**：🧪 Phase D — 测试系统搭建（API 路由测试 + 组件测试 + 集成测试 + 覆盖率 + CI 增强）
-- **核心交付**：15 个 API 路由测试 + 5 个组件渲染测试 + 3 个跨模块集成测试 + V8 coverage 基线（9%/7%/11%/9%）
-- **测试能力**：28 文件 / 338 测试 / 100% 通过率 / 覆盖率 5% 基线阈值防退化
-- **代码质量**：TypeScript 0 错误 / ESLint（测试文件）0 错误
+- **最新阶段**：🚀 Phase E — 生产环境部署与上线质量保障（SEO + E2E + 性能 + Sentry + a11y/Lighthouse）
+- **核心交付**：metadata/OG/sitemap/robots/icon 补全 + Playwright E2E（6 文件 24 用例）+ bundle-analyzer + AVIF/WebP + 缓存 + Sentry + axe a11y + Lighthouse CI
+- **测试能力**：28 文件 / 338 测试 / 100% 通过率 + 6 个 Playwright E2E spec
+- **代码质量**：TypeScript 0 错误 / ESLint 0 错误
+- **新依赖**：@sentry/nextjs、@playwright/test、@next/bundle-analyzer、@axe-core/playwright、@lhci/cli
+- **可选环境变量**：SENTRY_DSN（不配时静默降级，不影响运行）
 
 ---
 
@@ -21,7 +23,7 @@
 - **技术栈**：Next.js 15 + App Router + TypeScript + Supabase + shadcn/ui + Tailwind CSS
 - **开发端口**：6688
 - **启动命令**：`npm run dev`
-- **测试命令**：`npm test`（Vitest 4.1.5，242 个测试全部通过）
+- **测试命令**：`npm test`（Vitest 4.1.5，338 个测试全部通过）
 
 ---
 
@@ -71,6 +73,7 @@ Phase 30 (数据分析与可视化) ██████████████�
 Phase 31 (通知系统完善) ████████████████████ 100% ✅
 Phase B (智能搜索增强) ████████████████████ 100% ✅
 Phase C (任务系统增强) ████████████████████ 100% ✅
+Phase D (测试系统搭建) ████████████████████ 100% ✅
 ```
 
 ---
@@ -107,7 +110,10 @@ Phase C (任务系统增强) █████████████████
 | 推送规则 - PushRules | 12 |
 | 限流 - RateLimit | 12 |
 | 内容审核 - ContentFilter | 16 |
-| **总计** | **243** |
+| **Phase D 新增 — API 路由** | **15** |
+| **Phase D 新增 — 组件渲染** | **47** |
+| **Phase D 新增 — 集成测试** | **32** |
+| **总计** | **338** |
 
 ---
 

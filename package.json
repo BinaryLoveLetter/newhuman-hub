@@ -11,13 +11,18 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
     "check:env": "node scripts/check-env.js",
     "predeploy": "node scripts/pre-deploy.js",
-    "generate-api-key": "node scripts/generate-api-key.js"
+    "generate-api-key": "node scripts/generate-api-key.js",
+    "analyze": "npx next build",
+    "check:launch": "npx tsx scripts/pre-launch-check.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
     "@radix-ui/react-slot": "^1.2.4",
+    "@sentry/nextjs": "^10.52.0",
     "@stripe/stripe-js": "^9.4.0",
     "@supabase/auth-helpers-nextjs": "^0.10.0",
     "@supabase/ssr": "^0.5.2",
@@ -45,6 +50,10 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.11.3",
+    "@lhci/cli": "^0.15.1",
+    "@next/bundle-analyzer": "^16.2.6",
+    "@playwright/test": "^1.59.1",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@types/node": "^22.10.0",

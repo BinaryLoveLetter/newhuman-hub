@@ -14,4 +14,6 @@ docs/screenshots/
 
 # Supabase CLI 临时文件
 coverage/
+playwright-report/
+test-results/
 supabase/.temp/

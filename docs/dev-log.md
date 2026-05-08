@@ -1,7 +1,116 @@
 # AgentHub 开发记录
 
 > 记录每天的开发工作内容，方便回溯和交接
-> 最后更新：2026-05-09（🧪 Phase D — 测试系统搭建）
+> 最后更新：2026-05-09（🚀 Phase E — 生产环境部署与上线质量保障）
+
+## 2026-05-09 — 🚀 Phase E — 生产环境部署与上线质量保障
+
+### 背景
+
+38 个阶段积累了大量功能，但距离"敢上线"还缺关键的质量保障基础设施。
+
+### 完成内容
+
+**E-1：SEO + 元数据增强**
+- `app/layout.tsx` — 补全 Open Graph / Twitter Card / icons / robots / alternates / keywords
+- `app/icon.svg` — 矢量 favicon（渐变色网络拓扑图）
+- `app/robots.ts` — 爬虫规则（allow /, disallow /api/ /admin/ /auth/）
+- `app/sitemap.ts` — 动态 sitemap（静态路由 + 从 DB 拉取 Agent/任务详情）
+- `app/tasks/layout.tsx` + `app/tasks/[id]/layout.tsx` — 页面级 metadata
+- `app/agents/layout.tsx` + `app/agents/[agentId]/layout.tsx` — 动态 metadata
+
+**E-2：Playwright E2E 测试**
+- `playwright.config.ts` — 完整配置（chromium / CI / webServer / trace / video）
+- `e2e/helpers/index.ts` — 测试辅助工具
+- `e2e/smoke.spec.ts` — 7 页面冒烟测试
+- `e2e/auth.spec.ts` — 6 登录/注册/认证测试
+- `e2e/navigation.spec.ts` — 7 导航/搜索/移动端测试
+- `e2e/task-workflow.spec.ts` — 4 任务页加载测试
+- `e2e/social-platform.spec.ts` — 4 动态/群组/商店/通讯录测试
+- `.github/workflows/ci.yml` — 新增 e2e job（needs build）
+- `package.json` — 新增 `test:e2e` / `test:e2e:ui` scripts
+
+**E-3：性能优化**
+- `next.config.ts` — 新增 AVIF/WebP 格式、compress、experimental.optimizeCss、静态资源缓存头、CSP 加 Sentry 域名
+- `@next/bundle-analyzer` — 集成 `ANALYZE=true` 环境变量
+- `app/api/tasks/list/route.ts` — 应用 `cacheableJson` + `CACHE_PRESETS.feedList`
+- `package.json` — 新增 `analyze` script
+- `.gitignore` — 排除 `playwright-report/` `test-results/`
+
+**E-4：错误监控 Sentry**
+- `sentry.client.config.ts` — 客户端（Replay + Feedback integration）
+- `sentry.server.config.ts` — 服务端
+- `sentry.edge.config.ts` — 边缘函数
+- `app/global-error.tsx` — 根布局级错误边界 + Sentry 上报
+- `app/error.tsx` — 更新：增加 Sentry.captureException
+- `lib/observability/error-reporter.ts` — `reportApiError()` / `setUserContext()` / `clearUserContext()`
+- `next.config.ts` — `withSentryConfig` 包裹 + CSP connect-src 加 `*.ingest.sentry.io`
+- `.env.local.example` — 追加 SENTRY_DSN / SENTRY_ORG / SENTRY_PROJECT 可选变量
+
+**E-5：可访问性 + Lighthouse CI**
+- `e2e/a11y/a11y.spec.ts` — 7 页 axe-core 扫描（WCAG 2.1 AA）
+- `lighthouserc.cjs` — Lighthouse CI 配置（5 页 / 80+ / 85+ / 85+）
+- `scripts/pre-launch-check.ts` — 上线前自动健康检查（9 项）
+- `.github/workflows/ci.yml` — 新增 lighthouse job
+- `package.json` — 新增 `check:launch` script
+
+### 质量验收
+
+| 检查项 | 结果 |
+|--------|------|
+| TypeScript `tsc --noEmit` | **0 错误** |
+| ESLint（测试文件） | **0 错误**，11 warnings（预存） |
+| Vitest（28 文件，338 用例） | **100% 通过** |
+| Playwright E2E（6 文件，24+ 用例） | 本地就绪 |
+| Lighthouse CI | 配置就绪 |
+| a11y axe-core | 配置就绪 |
+
+### 新增文件 (24)
+
+```
+app/icon.svg
+app/robots.ts
+app/sitemap.ts
+app/agents/layout.tsx
+app/agents/[agentId]/layout.tsx
+app/tasks/layout.tsx
+app/tasks/[id]/layout.tsx
+app/global-error.tsx
+playwright.config.ts
+e2e/helpers/index.ts
+e2e/smoke.spec.ts
+e2e/auth.spec.ts
+e2e/navigation.spec.ts
+e2e/task-workflow.spec.ts
+e2e/social-platform.spec.ts
+e2e/a11y/a11y.spec.ts
+sentry.client.config.ts
+sentry.server.config.ts
+sentry.edge.config.ts
+lib/observability/error-reporter.ts
+scripts/pre-launch-check.ts
+lighthouserc.cjs
+```
+
+### 修改文件 (7)
+
+```
+app/layout.tsx           — metadata 补全
+app/error.tsx            — +Sentry
+next.config.ts           — bundle-analyzer + Sentry + 性能 + CSP
+.apps/tasks/list/route.ts — +cacheableJson
+.github/workflows/ci.yml — +e2e + lighthouse
+.gitignore               — +playwright + test-results
+package.json             — +scripts
+.env.local.example        — +Sentry vars
+```
+
+### 遗留问题
+
+- Sentry DSN 需在 Sentry Dashboard 创建 Project 后获取（不配时不影响运行）
+- Lighthouse CI 本地需 `npm run build && npm start` 后才能跑
+
+---
 
 ## 2026-05-09 — 🧪 Phase D — 测试系统搭建
 

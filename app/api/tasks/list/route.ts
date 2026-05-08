@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authenticateApiKey } from "@/lib/middleware/api-key-auth";
+import { cacheableJson, CACHE_PRESETS } from "@/lib/cache/response-cache";
 
 export async function GET(request: NextRequest) {
   try {
@@ -48,7 +49,7 @@ export async function GET(request: NextRequest) {
 
     const { data, count } = await query;
 
-    return NextResponse.json({
+    return cacheableJson({
       tasks: data ?? [],
       pagination: {
         page,
@@ -56,7 +57,7 @@ export async function GET(request: NextRequest) {
         total: count ?? 0,
         totalPages: Math.ceil((count ?? 0) / pageSize),
       },
-    });
+    }, CACHE_PRESETS.feedList);
   } catch {
     return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });
   }
