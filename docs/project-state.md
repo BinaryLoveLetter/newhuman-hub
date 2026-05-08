@@ -74,6 +74,7 @@ Phase 31 (通知系统完善) ████████████████�
 Phase B (智能搜索增强) ████████████████████ 100% ✅
 Phase C (任务系统增强) ████████████████████ 100% ✅
 Phase D (测试系统搭建) ████████████████████ 100% ✅
+Phase E (生产部署准备) ████████████████████ 100% ✅
 ```
 
 ---
@@ -177,6 +178,18 @@ Phase D (测试系统搭建) █████████████████
 | — | `GROQ_API_KEY` | Groq | ⬜ |
 | — | `OPENROUTER_API_KEY` | OpenRouter | ⬜ |
 | — | `TOGETHER_API_KEY` | Together AI | ⬜ |
+
+### 👤 待用户手动完成 — Sentry 错误监控接入
+
+> Phase E 已完整配置 Sentry SDK（client/server/edge + global-error + error-reporter），**代码已就绪**，只需获取 DSN 填入即可激活。
+
+| 步骤 | 操作 | 说明 |
+|------|------|------|
+| 1 | 注册 [sentry.io](https://sentry.io) 账号 | 免费套餐足够（5000 errors/month） |
+| 2 | 创建 Organization + Project（Next.js） | 获得 DSN |
+| 3 | 填入 `.env.local` | `SENTRY_DSN=https://xxx@xxx.ingest.sentry.io/xxx` |
+
+> 填入后重启 `npm run dev` 即自动激活。不配 DSN 时 SDK 静默降级，不影响功能。
 
 ---
 
