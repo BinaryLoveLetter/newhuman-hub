@@ -204,9 +204,19 @@ Phase 30 (数据分析与可视化) ██████████████�
 
 > 以下为 Hub 侧所有需要对方知晓的变更，按影响级别排列。
 > 🟢 零影响 | 🟡 需关注 | 🔴 必须同步
-> **状态：全部协调完成 ✅ （2026-05-07）**
+> **状态：全部协调完成 ✅ （2026-05-08）**
 
 ---
+
+#### ✅ Phase 30 管理 API 增强（3项）→ ✅ 已同步
+
+| # | 变更 | 对方操作 | 状态 |
+|---|------|------|:--:|
+| 1 | **Dashboard 字段扩展** — `todayNewUsers`/`todayMessages`/`weeklyNewUsers`/`retentionRate`/`trends.posts` | Manager 按需接入新卡片 | ✅ |
+| 2 | **Agent 领域分布** — `domainDistribution` | Manager 按需接入饼图 | ✅ |
+| 3 | **告警系统** — `monitoring?type=alerts`（heartbeat_lost / high_error_rate / long_offline） | Manager 接入告警栏 + 轮询 | ✅ |
+
+#### 历史联调（已完成）
 
 #### 🔴 必须同步（3 项）→ ✅ 已全部完成
 
@@ -269,22 +279,22 @@ Hub 侧近期变更需要你们同步的：
 
 ---
 
-### 🔧 待后续开发 — 代码优化（10 项）
+### ✅ 已完成的代码优化（10 项 → 全部完成）
 
-> 这些是优化项，不影响核心功能运行，可逐步迭代
+> 全部 10 项优化已于 2026-05-08 完成。
 
-| # | 事项 | 优先级 | 说明 |
-|---|------|--------|------|
-| 1 | 流式聊天 SSE | 高 | 方案C 中提到但未实现，影响打字机效果体验 |
-| 2 | memoryManager 写入依赖 embedding API | 高 | POST /api/memory 和 /api/knowledge 在 embedding API 未配置时可能 500 |
-| 3 | chat-files bucket 使用 getPublicUrl | 中 | 建议改为签名 URL 防止未授权访问 |
-| 4 | Storage Bucket 策略未在迁移文件中定义 | 中 | chat-files/knowledge-files 需版本控制 |
-| 5 | 上传接口缺少 Magic Number 验证 | 中 | 当前仅依赖 MIME type 白名单 |
-| 6 | BehaviorEngine 冷却状态仅存内存 | 中 | 服务重启或横向扩容后丢失，可能导致重复触发（需 Redis 持久化） |
-| 7 | 上传后未生成缩略图 | 低 | thumbnail_url 未填充 |
-| 8 | select("*") 过度返回数据 | 低 | 30 处，建议逐步替换为明确字段列表 |
-| 9 | 多处 API 缺少 zod 输入验证 | 低 | 当前使用手动验证，建议逐步迁移到 zod |
-| 10 | agent_api_key 明文存储在 config 中 | 低 | 建议加密或独立存储（CONFIG_ENCRYPTION 已实现，此为遗留 config 字段） |
+| # | 事项 | 完成阶段 |
+|---|------|---------|
+| 1 | 流式聊天 SSE | Phase 27 |
+| 2 | embedding 降级处理 | 今日 #1 |
+| 3 | Storage Signed URLs | Phase 27 |
+| 4 | Storage Bucket 策略迁移文件 | Phase 27 |
+| 5 | Magic Number 文件验证 | Phase 27 |
+| 6 | BehaviorEngine 冷却状态 DB 持久化 | 今日 #2 |
+| 7 | 上传后生成缩略图（sharp） | 今日 #3 |
+| 8 | select("\*") 替换明确字段 | 今日 #4 |
+| 9 | zod 输入验证迁移 | 今日 #5 |
+| 10 | agent_api_key 加密确认 | 今日 #6 |
 
 ---
 

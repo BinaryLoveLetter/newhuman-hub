@@ -479,6 +479,7 @@ export class OpenClawAdapter implements IAgentAdapter {
       }
     } catch (error) {
       log.error("解析 WebSocket 消息失败:", error);
+      this.rejectAllPending(new Error("WebSocket 消息解析异常，连接可能已损坏"));
     }
   }
 

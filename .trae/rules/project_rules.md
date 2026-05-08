@@ -89,3 +89,27 @@
 ## 新对话恢复
 
 新对话开始时，先读取 `docs/project-state.md`，再按需读取子文件恢复上下文。
+
+## 文档与 Git 发布规则
+
+### 4 个核心文档的 Git 策略
+
+| 文件 | Git 提交 | 原因 |
+|------|---------|------|
+| `docs/project-state.md` | ✅ 提交 | 无敏感信息 |
+| `docs/progress.md` | ✅ 提交 | 无敏感信息 |
+| `docs/dev-log.md` | ✅ 提交 | 无敏感信息 |
+| `docs/keys-and-db.md` | ❌ gitignore | 含真实密钥/Token |
+
+### 密钥文档模板
+
+- 模板文件：`docs/keys-and-db.example.md`（已提交，含占位符和结构说明）
+- 真实文件：`docs/keys-and-db.md`（gitignored，填实际密钥）
+- 新成员接入时：复制 `.example.md` → 填入真实值
+
+### `.gitignore` 策略
+
+- `docs/keys-and-db.md` — 精准排除（不排除其他 3 个文档）
+- `docs/screenshots/` — 排除本地截图
+- `.env.local` — 排除环境变量（已存在）
+- 启动时 `.gitignore` 应做此检查，不完整则自动修复

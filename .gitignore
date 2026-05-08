@@ -7,7 +7,10 @@ node_modules
 
 # AI 参考文件（不提交到 Git）
 .ai-ref/
-docs/
+
+# 本地密钥文档（不提交，用 docs/keys-and-db.example.md 模板代替）
+docs/keys-and-db.md
+docs/screenshots/
 
 # Supabase CLI 临时文件
 supabase/.temp/
