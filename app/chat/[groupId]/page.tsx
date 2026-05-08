@@ -11,7 +11,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { NavBar } from "@/components/nav-bar";
 import {
   Send, Bot, User, ArrowLeft, Plus, Loader2,
-  Paperclip, Image as ImageIcon, X, Download, Reply,
+  Paperclip, Image as ImageIcon, X, Download, Reply, Search,
 } from "lucide-react";
 import { validateFile, isImageFile, formatFileSize, getFileIcon, type AttachmentMeta } from "@/lib/chat/attachment-handler";
 import { VoiceRecorder } from "@/components/chat/voice-recorder";
@@ -21,6 +21,19 @@ import { insertData } from "@/lib/supabase/typed-client";
 import { createLogger } from "@/lib/observability/app-logger";
 
 const log = createLogger("ChatPage");
+
+function highlightMsgSearch(text: string, query: string): React.ReactNode {
+  if (!query || query.length < 1) return text;
+  try {
+    const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const parts = text.split(new RegExp(`(${escaped})`, "gi"));
+    return parts.map((part, i) =>
+      part.toLowerCase() === query.toLowerCase()
+        ? <mark key={i} className="bg-yellow-200 dark:bg-yellow-800 rounded px-0.5">{part}</mark>
+        : part
+    );
+  } catch { return text; }
+}
 
 interface MessageWithSender extends MessageRow {
   sender?: UserRow | null;
@@ -60,6 +73,12 @@ export default function ChatPage() {
   const [reactions, setReactions] = useState<Record<string, ReactionInfo[]>>({});
   const [isDM, setIsDM] = useState(false);
   const [dmOtherUser, setDmOtherUser] = useState<UserRow | null>(null);
+  const [msgSearchOpen, setMsgSearchOpen] = useState(false);
+  const [msgSearchQuery, setMsgSearchQuery] = useState("");
+  const [msgSearchResults, setMsgSearchResults] = useState<Array<{ id: string; content: string; sender_type: string; sender_id: string; created_at: string; groupId: string; groupName: string; groupAvatar: string | null; score: number }>>([]);
+  const [msgSearchLoading, setMsgSearchLoading] = useState(false);
+  const [msgSearchTotal, setMsgSearchTotal] = useState(0);
+  const msgSearchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -78,6 +97,19 @@ export default function ChatPage() {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
   }, []);
+
+  const searchMessages = useCallback(async (q: string) => {
+    if (!q.trim()) { setMsgSearchResults([]); setMsgSearchTotal(0); return; }
+    setMsgSearchLoading(true);
+    try {
+      const res = await fetch(`/api/search/messages?q=${encodeURIComponent(q)}&groupId=${groupId}&limit=20`);
+      if (res.ok) {
+        const data = await res.json();
+        setMsgSearchResults(data.messages ?? []);
+        setMsgSearchTotal(data.total ?? 0);
+      }
+    } catch { setMsgSearchResults([]); setMsgSearchTotal(0); } finally { setMsgSearchLoading(false); }
+  }, [groupId]);
 
   const userCacheRef = useRef<Map<string, UserRow>>(new Map());
 
@@ -493,13 +525,64 @@ export default function ChatPage() {
         <div className="flex flex-1 flex-col" onDrop={handleDrop} onDragOver={e => e.preventDefault()}>
           <div className="flex items-center gap-3 border-b px-4 py-3">
             <Button variant="ghost" size="icon" onClick={() => router.push(isDM ? "/contacts" : "/messages")}><ArrowLeft className="h-4 w-4" /></Button>
-            <div>
+            <div className="flex-1">
               <h2 className="font-semibold">{isDM ? (dmOtherUser?.display_name ?? "私聊") : (groupName || "群聊")}</h2>
               <p className="text-xs text-muted-foreground">
                 {isDM ? `@${dmOtherUser?.username ?? ""}` : `${groupAgents.length} 个智能体 · 点击侧边栏智能体可 @提及`}
               </p>
             </div>
+            <Button variant="ghost" size="icon" onClick={() => setMsgSearchOpen(o => !o)} title="搜索消息"><Search className="h-4 w-4" /></Button>
           </div>
+
+          {msgSearchOpen && (
+            <div className="border-b px-4 py-2 space-y-2">
+              <div className="flex items-center gap-2">
+                <Search className="h-4 w-4 text-muted-foreground shrink-0" />
+                <input
+                  value={msgSearchQuery}
+                  onChange={e => {
+                    setMsgSearchQuery(e.target.value);
+                    if (msgSearchDebounceRef.current) clearTimeout(msgSearchDebounceRef.current);
+                    msgSearchDebounceRef.current = setTimeout(() => searchMessages(e.target.value), 300);
+                  }}
+                  placeholder="搜索聊天消息..."
+                  className="flex-1 border-0 outline-none bg-transparent text-sm"
+                  autoFocus
+                />
+                {msgSearchLoading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
+                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setMsgSearchOpen(false); setMsgSearchQuery(""); setMsgSearchResults([]); }}><X className="h-3.5 w-3.5" /></Button>
+              </div>
+              {msgSearchResults.length > 0 && (
+                <div className="max-h-60 overflow-y-auto space-y-1">
+                  {msgSearchResults.map((m, i) => (
+                    <div
+                      key={m.id}
+                      className="flex items-start gap-2 p-2 rounded hover:bg-accent cursor-pointer text-sm"
+                      onClick={() => {
+                        const msgIndex = messages.findIndex(msg => msg.id === m.id);
+                        if (msgIndex >= 0) virtualizer.scrollToIndex(msgIndex, { align: "center" });
+                        setMsgSearchOpen(false);
+                        setMsgSearchQuery("");
+                        setMsgSearchResults([]);
+                      }}
+                    >
+                      <span className="text-[10px] text-muted-foreground shrink-0 w-6 text-right">{i + 1}</span>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs text-muted-foreground">{new Date(m.created_at).toLocaleString()}</p>
+                        <p className="line-clamp-2">{highlightMsgSearch(m.content, msgSearchQuery)}</p>
+                      </div>
+                    </div>
+                  ))}
+                  {msgSearchTotal > 20 && (
+                    <p className="text-xs text-muted-foreground text-center py-1">共 {msgSearchTotal} 条结果，显示前 20 条</p>
+                  )}
+                </div>
+              )}
+              {!msgSearchLoading && msgSearchQuery.trim() && msgSearchResults.length === 0 && (
+                <p className="text-xs text-muted-foreground text-center py-2">未找到相关消息</p>
+              )}
+            </div>
+          )}
 
           <div className="flex-1 overflow-auto p-4" ref={scrollRef}>
             <div style={{ height: `${virtualizer.getTotalSize()}px`, width: "100%", position: "relative" }}>

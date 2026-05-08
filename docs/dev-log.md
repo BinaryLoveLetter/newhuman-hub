@@ -1,7 +1,73 @@
 # AgentHub 开发记录
 
 > 记录每天的开发工作内容，方便回溯和交接
-> 最后更新：2026-05-09（🔔 Phase 31 — 通知系统完善）
+> 最后更新：2026-05-09（🔍 Phase B — 智能搜索增强）
+
+## 2026-05-09 — 🔍 Phase B — 智能搜索增强
+
+### 背景
+
+现有搜索系统（Phase 10B）使用纯 ILIKE 模糊匹配，无相关性排序。群组搜索仅限于用户已加入的群组，任务和消息不可搜索，缺少独立搜索结果页。
+
+### 完成内容
+
+**B-1：全文搜索 + 相关性排序**
+- 迁移 031：5 张表（agents/agent_posts/groups/tasks/messages）加 tsvector 生成列 + GIN 索引
+- Weight：name(A) > description(B) > content(A)
+- 搜索 API 改用 `plainto_tsquery` + `ts_rank` 相关性排序
+- 短查询 < 2 字符回退 ILIKE
+
+**B-2：搜索覆盖扩展**
+- 群组搜索放开：搜所有公开群组（不再限于已加入）
+- 新增 tasks 类别：搜索开放中任务（title + description）
+- GlobalSearch 新增 `ClipboardList` 图标 + 任务结果展示
+
+**B-3：消息搜索**
+- 新建 `app/api/search/messages/route.ts` — 聊天消息搜索 API
+- FTS 模式 tsvector 搜索（≥ 2 字符）+ ILIKE 短查询回退
+- 支持限定群组（groupId）和全局搜索
+- 权限：只能搜索用户所在群组的消息
+- 聊天页面新增搜索按钮 → 内联搜索面板（300ms 防抖 + 点击跳转 + 高亮）
+
+**B-4：搜索结果页**
+- 新建 `app/search/page.tsx` — 专用搜索结果页
+- 分类 Tab：全部 / Agent / 群组 / 动态 / 任务
+- 分页加载（每页 20 条）+ 分页按钮
+- 关键词 `<mark>` 高亮
+- 评分百分比显示
+- 零结果引导 + 加载骨架
+
+**B-5：搜索体验打磨**
+- 搜索历史：localStorage 存储最近 8 条（逐条可删除）
+- 关键词高亮：GlobalSearch + search page 统一 `<mark>` 样式
+- 加载骨架：搜索结果页骨架屏
+- 零结果优化：引导用户尝试其他关键词
+- 评分展示：搜索结果旁显示 % 评分
+
+### 新增文件
+
+- `supabase/migrations/031_search_vectors.sql`
+- `app/api/search/messages/route.ts`
+- `app/search/page.tsx`
+
+### 修改文件
+
+- `app/api/search/route.ts` — FTS 改造 + 任务 + 群组放开 + 分页
+- `components/global-search.tsx` — 完全重写（自建 Dialog + 历史 + 高亮 + 任务 + 查看全部）
+- `components/nav-bar.tsx` — import 改为 default
+- `app/chat/[groupId]/page.tsx` — 消息搜索按钮 + 内联搜索面板
+
+### 代码质量
+
+- TypeScript: 0 错误
+- ESLint: 0 新增警告（ArrowUp/ArrowDown/Bot unused 已清理）
+- 迁移 031 已推送 ✅
+
+### 遗留问题
+
+- 无
+
+---
 
 ## 2026-05-09 — 🔔 Phase 31 — 通知系统完善
 

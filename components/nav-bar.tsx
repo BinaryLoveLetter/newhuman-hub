@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import type { UserRow } from "@/lib/connector/types";
 import { NotificationBell } from "@/components/notification-bell";
-import { GlobalSearch } from "@/components/global-search";
+import GlobalSearch from "@/components/global-search";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 interface NavBarProps {

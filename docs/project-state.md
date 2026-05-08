@@ -7,10 +7,10 @@
 
 ## 最近变更摘要
 
-- **最新阶段**：🔔 Phase 31 — 通知系统完善（社交事件触发）
-- **核心交付**：notifications CHECK 约束扩展 "social" + notify() 核心函数（偏好检查+免打扰）+ 4 个社交通知 helper + 5 个 API 接入通知触发（点赞/评论/任务完成/关注/Agent回复）
+- **最新阶段**：🔍 Phase B — 智能搜索增强（FTS + 5 表 tsvector + 消息搜索 + 搜索结果页）
+- **核心交付**：tsvector 全文搜索 + ts_rank 相关性排序（替代 ILIKE）、任务纳入全局搜索、群组搜索放开、消息搜索 API + 聊天页内搜索、/search 专用结果页（Tab + 分页 + 高亮）、搜索历史（localStorage）
 - **代码质量**：TypeScript 0 错误 / ESLint 0 新警告
-- **新迁移**：030_add_social_notification_type.sql（✅ 已推送）
+- **新迁移**：031_search_vectors.sql（✅ 已推送）
 
 ---
 
