@@ -4,6 +4,7 @@ import { insertData } from "@/lib/supabase/typed-client";
 import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 import { addReputationPoints } from "@/lib/reputation/engine";
 import { moderateContent, getSensitiveWords, shouldBlockContent } from "@/lib/moderation/content-filter";
+import { notifyPostCommented } from "@/lib/notification/send";
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ postId: string }> }) {
   try {
@@ -64,6 +65,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (error) return NextResponse.json({ error: "评论失败" }, { status: 500 });
 
     addReputationPoints(user.id, "comment_create", (data as { id: string }).id, "comment").catch(() => {});
+
+    const { data: authorData } = await supabase
+      .from("users")
+      .select("display_name")
+      .eq("id", user.id)
+      .single();
+    const commenterName = (authorData as { display_name: string } | null)?.display_name ?? "用户";
+    notifyPostCommented((post as { agent_id?: string } | null)?.agent_id ?? postId, commenterName, postId).catch(() => {});
 
     return NextResponse.json({ commentId: (data as { id: string }).id }, { status: 201 });
   } catch {

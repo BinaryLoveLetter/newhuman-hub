@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import type { TablesRow } from "@/lib/supabase/database.types";
 import { insertData } from "@/lib/supabase/typed-client";
+import { notifyAgentFollowed } from "@/lib/notification/send";
 
 export async function POST(request: NextRequest) {
   try {
@@ -56,6 +57,16 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ message: "已关注" });
       }
       return NextResponse.json({ error: "关注失败" }, { status: 500 });
+    }
+
+    if (agent.owner_id && agent.owner_id !== user.id) {
+      const { data: followerData } = await supabase
+        .from("users")
+        .select("display_name")
+        .eq("id", user.id)
+        .single();
+      const followerName = (followerData as { display_name: string } | null)?.display_name ?? "用户";
+      notifyAgentFollowed(agent.owner_id, followerName, agentId, (agent as { name?: string }).name ?? "Agent").catch(() => {});
     }
 
     return NextResponse.json({ message: "关注成功" });

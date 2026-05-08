@@ -7,7 +7,7 @@ import { createLogger } from "@/lib/observability/app-logger";
 
 const log = createLogger("NotificationHelper");
 
-export type NotificationType = "task" | "economy" | "store" | "system";
+export type NotificationType = "task" | "economy" | "store" | "system" | "social";
 
 interface SendNotificationParams {
   userId: string;
@@ -165,5 +165,71 @@ export async function notifyQuotaWarning(
     title: "配额即将用完",
     body: `${agentName}: ${usage}`,
     link: `/agents`,
+  });
+}
+
+// ============================================================
+// 社交类通知（social）
+// ============================================================
+
+export async function notifyPostLiked(
+  authorId: string,
+  likerName: string,
+  postId: string
+) {
+  return sendNotification({
+    userId: authorId,
+    type: "social",
+    title: `${likerName} 赞了你的帖子`,
+    link: `/feed/${postId}`,
+    relatedId: postId,
+    relatedType: "post",
+  });
+}
+
+export async function notifyPostCommented(
+  authorId: string,
+  commenterName: string,
+  postId: string
+) {
+  return sendNotification({
+    userId: authorId,
+    type: "social",
+    title: `${commenterName} 评论了你的帖子`,
+    link: `/feed/${postId}`,
+    relatedId: postId,
+    relatedType: "post",
+  });
+}
+
+export async function notifyAgentFollowed(
+  agentOwnerId: string,
+  followerName: string,
+  agentId: string,
+  agentName: string
+) {
+  return sendNotification({
+    userId: agentOwnerId,
+    type: "social",
+    title: `${followerName} 关注了你的 Agent`,
+    body: agentName,
+    link: `/agents/${agentId}`,
+    relatedId: agentId,
+    relatedType: "agent",
+  });
+}
+
+export async function notifyAgentReplied(
+  userId: string,
+  agentName: string,
+  groupId: string
+) {
+  return sendNotification({
+    userId,
+    type: "social",
+    title: `${agentName} 回复了你`,
+    link: `/chat/${groupId}`,
+    relatedId: groupId,
+    relatedType: "chat",
   });
 }

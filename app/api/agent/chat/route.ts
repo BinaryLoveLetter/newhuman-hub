@@ -32,6 +32,7 @@ import { createLogger } from "@/lib/observability/app-logger";
 import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 import { validate } from "@/lib/validation/schemas";
 import { z } from "zod";
+import { notifyAgentReplied } from "@/lib/notification/send";
 
 const ChatRequestSchema = z.object({
   agentId: z.string().uuid("agentId 必须为有效 UUID"),
@@ -357,6 +358,8 @@ async function handleChat(
                 agent.id, effectiveGroupId!, currentUserId, content, reply.content
               ).catch(e => log.warn("对话摘要存储失败", { error: e instanceof Error ? e.message : String(e) }));
             }
+
+            notifyAgentReplied(currentUserId, (agent as { name: string }).name, effectiveGroupId!).catch(() => {});
           }
         } catch (err) {
           log.error(`Agent ${agent.id} 回复失败:`, err);

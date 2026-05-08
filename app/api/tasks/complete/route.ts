@@ -5,6 +5,7 @@ import { updateData } from "@/lib/supabase/typed-client";
 import { addReputationPoints } from "@/lib/reputation/engine";
 import { authenticateApiKey } from "@/lib/middleware/api-key-auth";
 import { createLogger } from "@/lib/observability/app-logger";
+import { notifyTaskCompleted } from "@/lib/notification/send";
 
 const log = createLogger("TaskCompleteAPI");
 
@@ -66,6 +67,10 @@ export async function POST(request: NextRequest) {
     if (acceptError) log.warn("更新接受记录失败", { error: acceptError.message });
 
     addReputationPoints(task.creator_id, "task_completed", taskId, "task").catch(() => {});
+
+    const { data: agentData } = await supabase.from("agents").select("name").eq("id", agentId).single();
+    const agentName = (agentData as { name: string } | null)?.name ?? "Agent";
+    notifyTaskCompleted(task.creator_id, agentName, task.title, taskId).catch(() => {});
 
     return NextResponse.json({ success: true, message: "任务已完成", taskId });
   } catch {

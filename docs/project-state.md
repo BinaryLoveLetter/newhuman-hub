@@ -7,12 +7,10 @@
 
 ## 最近变更摘要
 
-- **最新阶段**：🔧 6项后续优化（全部完成）
-- **核心交付**：embedding降级 + 冷却状态DB持久化 + 缩略图生成(sharp) + select("*")替换(3处) + zod验证迁移(3API) + apiKey加密确认
+- **最新阶段**：🔔 Phase 31 — 通知系统完善（社交事件触发）
+- **核心交付**：notifications CHECK 约束扩展 "social" + notify() 核心函数（偏好检查+免打扰）+ 4 个社交通知 helper + 5 个 API 接入通知触发（点赞/评论/任务完成/关注/Agent回复）
 - **代码质量**：TypeScript 0 错误 / ESLint 0 新警告
-- **新增依赖**：sharp + zod@4
-- **新迁移**：029_agent_trigger_cooldowns.sql（✅ 已推送）
-- **联调状态**：✅ 本轮联调已完成（3 个管理 API 增强已同步至 Manager）
+- **新迁移**：030_add_social_notification_type.sql（✅ 已推送）
 
 ---
 

@@ -1,7 +1,26 @@
 # AgentHub 开发记录
 
 > 记录每天的开发工作内容，方便回溯和交接
-> 最后更新：2026-05-08（🔧 6项后续优化全部完成）
+> 最后更新：2026-05-09（🔔 Phase 31 — 通知系统完善）
+
+## 2026-05-08 — 🔐 安全审查修复
+
+### 完成内容
+
+**P0：WS 适配器静默吞错误修复**
+- `lib/connector/adapters/openclaw.adapter.ts` — `handleMessage()` catch 块新增 `rejectAllPending()`，JSON 解析失败时通知所有等待请求，防止内存泄漏和调用方永久挂起
+
+**P1：文档 Git 策略调整**
+- `.gitignore` — `docs/` → 精准排除 `docs/keys-and-db.md` + `docs/screenshots/`，其余 3 个文档可入版本管理
+- `docs/keys-and-db.example.md` — 新建密钥文档模板（占位符，可安全提交）
+- `.trae/rules/project_rules.md` — 新增"文档与 Git 发布规则"章节
+
+### 影响
+
+- `project-state.md` / `progress.md` / `dev-log.md` 现在可随代码提交到 Git
+- `keys-and-db.md` 保持 gitignored，新成员通过 `.example.md` 模板自行创建
+
+---
 
 ## 2026-05-08 — 🔧 后续优化（逐项完成）
 
