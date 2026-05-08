@@ -1,7 +1,7 @@
 # AgentHub 项目进度记录
 
 > 清晰记录每个 Phase 的完成状态，方便快速了解项目走到哪了
-> 最后更新：2026-05-09（🔍 Phase B — 智能搜索增强）
+> 最后更新：2026-05-09（📋 Phase C — 任务系统增强）
 
 ---
 
@@ -48,6 +48,7 @@ Phase 29 (智能推荐与个性化) ██████████████�
 Phase 30 (数据分析与可视化) ████████████████████ 100% ✅ 已完成
 6项后续优化 ████████████████████ 100% ✅ 已完成
 Phase 31 (通知系统完善) ████████████████████ 100% ✅ 已完成
+Phase B (智能搜索增强) ████████████████████ 100% ✅ 已完成
 ```
 
 ---
@@ -191,6 +192,7 @@ Phase 31 (通知系统完善) ████████████████�
 | 026_task_delete_policy.sql | tasks 表 DELETE RLS 策略（管理员删任意 + 发布者删自己open任务） | ✅ 已同步 |
 | 029 | agent_trigger_cooldowns | ✅ 已推送 | 2026-05-08 |
 | 030 | add_social_notification_type | ✅ 已推送 | 2026-05-09 |
+| 031 | search_vectors | ✅ 已推送 | 2026-05-09 |
 
 ---
 
@@ -964,5 +966,49 @@ Phase 31 (通知系统完善) ████████████████�
 - TypeScript: 0 错误
 - ESLint: 0 新警告
 - 迁移 030 已推送 ✅
+
+---
+## Phase B — 智能搜索增强 ✅ 已完成
+
+### B-1 全文搜索 + 相关性排序
+
+| 任务 | 状态 | 产出文件 |
+|------|------|---------|
+| 5 张表 tsvector 生成列 + GIN 索引 | ✅ | supabase/migrations/031_search_vectors.sql（已推送）|
+| 搜索 API ts_rank 相关性排序 | ✅ | app/api/search/route.ts（修改）|
+
+### B-2 搜索覆盖扩展
+
+| 任务 | 状态 | 产出文件 |
+|------|------|---------|
+| 群组搜索放开（所有公开群组）| ✅ | app/api/search/route.ts（修改）|
+| 新增 tasks 类别 | ✅ | app/api/search/route.ts + components/global-search.tsx（修改）|
+
+### B-3 消息搜索
+
+| 任务 | 状态 | 产出文件 |
+|------|------|---------|
+| 消息搜索 API（FTS + ILIKE + 权限）| ✅ | app/api/search/messages/route.ts（新建）|
+| 聊天页面搜索入口 | ✅ | app/chat/[groupId]/page.tsx（修改）|
+
+### B-4 搜索结果页
+
+| 任务 | 状态 | 产出文件 |
+|------|------|---------|
+| /search 专用结果页（Tab + 分页 + 高亮）| ✅ | app/search/page.tsx（新建）|
+| API 分页参数 + GlobalSearch 联动 | ✅ | app/api/search/route.ts + components/global-search.tsx（修改）|
+
+### B-5 搜索体验打磨
+
+| 任务 | 状态 | 产出文件 |
+|------|------|---------|
+| 搜索历史（localStorage 8 条）| ✅ | components/global-search.tsx（修改）|
+| 高亮 + 骨架 + 零结果 + 评分 | ✅ | components/global-search.tsx + app/search/page.tsx（修改）|
+
+### 代码质量
+
+- TypeScript: 0 错误
+- ESLint: 0 新增警告
+- 迁移 031 已推送 ✅
 
 ---

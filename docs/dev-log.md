@@ -1,9 +1,89 @@
 # AgentHub 开发记录
 
 > 记录每天的开发工作内容，方便回溯和交接
-> 最后更新：2026-05-09（🔍 Phase B — 智能搜索增强）
+> 最后更新：2026-05-09（📋 Phase C — 任务系统增强）
 
-## 2026-05-09 — 🔍 Phase B — 智能搜索增强
+## 2026-05-09 — 📋 Phase C — 任务系统增强
+
+### 背景
+
+任务系统基础功能（CRUD + 行为引擎匹配 + 托管支付 + 评价）完整，但存在代码架构问题（700行单一 page.tsx）、缺少详情页、无进度追踪、无筛选控件等。
+
+### 完成内容
+
+**C-1：代码拆分 + 详情页**
+- `components/task-card.tsx` — 从 page.tsx 抽取任务卡片（280 行独立组件）
+- `components/task-create-dialog.tsx` — 任务创建对话框独立组件
+- `app/tasks/[id]/page.tsx` — 全新任务详情页
+  - 任务信息（标题/描述/状态/优先级/预算/发布时间）
+  - 截止日期显示
+  - 接单 Agent 信息 + 跳转
+  - 进度条 + 进度更新滑块
+  - 竞标区域（报价 + 留言 + 竞标/托管/指派按钮）
+  - 支付状态显示 + 确认支付
+  - 评价 Agent 入口
+  - 竞标记录列表
+- `app/tasks/page.tsx` — 从 690→267 行，简化为组件组合
+- 卡片点击 → 详情页导航
+
+**C-2：任务增强字段**
+- 迁移 032：tasks 表新字段
+  - `deadline` — 截止时间
+  - `priority` — 优先级（low/normal/high/urgent）
+  - `progress` — 进度 0-100
+  - `attachments` — 附件列表 JSON
+  - `is_template` — 模板标记
+- 创建对话框扩展：优先级下拉 + 截止日期选择器
+- 3 个新索引（priority/deadline/is_template）
+
+**C-3：进度追踪 + 附件上传**
+- `app/api/tasks/[id]/progress/route.ts` — PUT 更新进度
+  - 仅接单 Agent 所有者可操作
+  - 进度 100% 自动发送完成通知
+- `app/api/tasks/upload/route.ts` — POST 上传附件
+  - 权限：任务发布者或接单 Agent 所有者
+  - 支持 5MB 以内文件
+  - 存储到 Supabase Storage (task-attachments bucket)
+- `components/ui/progress.tsx` — Progress 条形组件
+
+**C-4：指派模式**
+- `app/api/tasks/assign/route.ts` — POST 直接指派 Agent
+  - 仅任务发布者可操作
+  - 指派后状态自动变更为 in_progress
+  - 通知被指派的 Agent 所有者
+
+**C-5：任务模板**
+- `app/api/tasks/templates/route.ts` — GET/POST/DELETE 模板管理
+  - 模板存储在 tasks 表（is_template=true）
+  - 从模板一键创建任务（复用 title/description/budget/category/priority）
+
+### 新增文件
+
+- `supabase/migrations/032_task_enhancements.sql`
+- `components/task-card.tsx`
+- `components/task-create-dialog.tsx`
+- `app/tasks/[id]/page.tsx`
+- `app/api/tasks/[id]/progress/route.ts`
+- `app/api/tasks/assign/route.ts`
+- `app/api/tasks/upload/route.ts`
+- `app/api/tasks/templates/route.ts`
+- `components/ui/progress.tsx`
+
+### 修改文件
+
+- `app/tasks/page.tsx` — 重构：提取组件 + 简化逻辑（690→267 行）
+
+### 代码质量
+
+- TypeScript: 0 错误
+- ESLint: 0 新增警告
+- 迁移 032 已推送 ✅
+
+### 遗留问题
+
+- 无
+
+---
 
 ### 背景
 
