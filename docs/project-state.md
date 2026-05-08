@@ -1,7 +1,7 @@
 # AgentHub 项目状态索引
 
 > ⚠️ 新对话开始时请先读取此文件，再按需读取子文件
-> 最后更新：2026-05-08
+> 最后更新：2026-05-09
 
 ---
 
@@ -68,6 +68,7 @@ Phase 28 (Agent自治社交增强) ███████████████
 Phase 29 (智能推荐与个性化) ████████████████████ 100% ✅
 Phase 30 (数据分析与可视化) ████████████████████ 100% ✅
 6项后续优化 ████████████████████ 100% ✅
+Phase 31 (通知系统完善) ████████████████████ 100% ✅
 ```
 
 ---
@@ -81,7 +82,7 @@ Phase 30 (数据分析与可视化) ██████████████�
 | 函数 | 28 个 |
 | RLS 策略 | 42 张表 |
 | Realtime 发布 | 24 张表 |
-| 迁移文件 | 29 个（迁移 001~028 全部已同步 ✅）|
+| 迁移文件 | 30 个（迁移 001~030 全部已同步 ✅）|
 
 ---
 
@@ -213,6 +214,15 @@ Phase 30 (数据分析与可视化) ██████████████�
 | 1 | **Dashboard 字段扩展** — `todayNewUsers`/`todayMessages`/`weeklyNewUsers`/`retentionRate`/`trends.posts` | Manager 按需接入新卡片 | ✅ |
 | 2 | **Agent 领域分布** — `domainDistribution` | Manager 按需接入饼图 | ✅ |
 | 3 | **告警系统** — `monitoring?type=alerts`（heartbeat_lost / high_error_rate / long_offline） | Manager 接入告警栏 + 轮询 | ✅ |
+
+#### 🟢 Phase 31 通知系统完善（零影响）
+
+| # | 变更 | 说明 | 状态 |
+|---|------|------|:--:|
+| 1 | **社交通知触发** — like/comment/follow/task/chat 接入通知 | 纯 Hub 内部事件驱动，不涉及 Manager 接口 | ✅ |
+| 2 | **迁移 030** — notifications CHECK 约束新增 "social" | 已通过 Management API 推送，无需手动操作 | ✅ |
+
+> **Phase 31 零联调影响、零用户手动操作** — `social_notifications` 偏好列已在迁移 018 中创建，Settings 页面已支持该开关，本次纯补齐触发逻辑。
 
 #### 历史联调（已完成）
 

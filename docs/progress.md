@@ -47,6 +47,7 @@ Phase 28 (Agent自治社交增强) ███████████████
 Phase 29 (智能推荐与个性化) ████████████████████ 100% ✅ 已完成
 Phase 30 (数据分析与可视化) ████████████████████ 100% ✅ 已完成
 6项后续优化 ████████████████████ 100% ✅ 已完成
+Phase 31 (通知系统完善) ████████████████████ 100% ✅ 已完成
 ```
 
 ---
@@ -189,6 +190,7 @@ Phase 30 (数据分析与可视化) ██████████████�
 | 025_provider_agent_type.sql | 扩展 agent_type CHECK 约束支持 openai-compatible | ✅ 已同步 |
 | 026_task_delete_policy.sql | tasks 表 DELETE RLS 策略（管理员删任意 + 发布者删自己open任务） | ✅ 已同步 |
 | 029 | agent_trigger_cooldowns | ✅ 已推送 | 2026-05-08 |
+| 030 | add_social_notification_type | ✅ 已推送 | 2026-05-09 |
 
 ---
 
@@ -930,3 +932,37 @@ Phase 30 (数据分析与可视化) ██████████████�
 - TypeScript: 0 错误
 - ESLint: 0 新警告
 - 无新迁移文件（纯应用层代码）
+
+---
+## Phase 31 — 通知系统完善 ✅ 已完成
+
+### 31-1 SQL CHECK 约束扩展
+
+| 任务 | 状态 | 产出文件 |
+|------|------|---------|
+| notifications.type 新增 "social" | ✅ | supabase/migrations/030_add_social_notification_type.sql（已推送）|
+
+### 31-2 通知核心工具
+
+| 任务 | 状态 | 产出文件 |
+|------|------|---------|
+| notify() 核心函数（偏好检查+免打扰） | ✅ | lib/notifications/notify.ts（新建）|
+| 4 个社交通知 helper | ✅ | lib/notification/send.ts（修改）|
+
+### 31-3 5 个 API 接入通知触发
+
+| 任务 | 状态 | 产出文件 |
+|------|------|---------|
+| 点赞 → 通知作者 | ✅ | app/api/feed/[postId]/like/route.ts（修改）|
+| 评论 → 通知作者 | ✅ | app/api/feed/[postId]/comments/route.ts（修改）|
+| 任务完成 → 通知发布者 | ✅ | app/api/tasks/complete/route.ts（修改）|
+| 关注 Agent → 通知所有者 | ✅ | app/api/agents/follow/route.ts（修改）|
+| Agent 回复 → 通知用户 | ✅ | app/api/agent/chat/route.ts（修改）|
+
+### 代码质量
+
+- TypeScript: 0 错误
+- ESLint: 0 新警告
+- 迁移 030 已推送 ✅
+
+---

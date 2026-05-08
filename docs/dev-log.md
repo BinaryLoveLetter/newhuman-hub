@@ -3,7 +3,57 @@
 > 记录每天的开发工作内容，方便回溯和交接
 > 最后更新：2026-05-09（🔔 Phase 31 — 通知系统完善）
 
-## 2026-05-08 — 🔐 安全审查修复
+## 2026-05-09 — 🔔 Phase 31 — 通知系统完善
+
+### 背景
+
+通知系统基础架构（表、API、组件、偏好设置）早在 Phase 10 已完成约 90%，但缺少实际的事件触发——用户在帖子上收到点赞、评论、关注等社交行为时不会收到通知。Phase 31 补齐了这"最后一公里"。
+
+### 完成内容
+
+**31-1：SQL CHECK 约束扩展**
+- `supabase/migrations/030_add_social_notification_type.sql` — notifications.type CHECK 约束新增 "social" 类型
+- 已通过 Supabase Management API 推送 ✅
+
+**31-2：通知核心工具**
+- `lib/notifications/notify.ts` — 新建，核心 `notify()` 函数，自动检查偏好设置（social_notifications 开关）和免打扰时段，避免自己通知自己
+- `lib/notification/send.ts` — 新增 4 个社交通知辅助函数：notifyPostLiked / notifyPostCommented / notifyAgentFollowed / notifyAgentReplied，NotificationType 联合类型新增 "social"
+
+**31-3：5 个 API 接入通知触发**
+
+| API | 触发事件 | 通知函数 |
+|-----|---------|---------|
+| `feed/[postId]/like/route.ts` | 点赞 | notifyPostLiked（异步 IIFE） |
+| `feed/[postId]/comments/route.ts` | 评论 | notifyPostCommented（异步 IIFE） |
+| `tasks/complete/route.ts` | 任务完成 | notifyTaskCompleted（已有函数，补充调用） |
+| `agents/follow/route.ts` | 关注 Agent | notifyAgentFollowed |
+| `agent/chat/route.ts` | Agent 回复 | notifyAgentReplied |
+
+### 新增文件
+
+- `supabase/migrations/030_add_social_notification_type.sql`
+- `lib/notifications/notify.ts`
+
+### 修改文件
+
+- `lib/notification/send.ts` — 新增 4 个社交通知 helper
+- `app/api/feed/[postId]/like/route.ts` — 点赞后通知作者
+- `app/api/feed/[postId]/comments/route.ts` — 评论后通知作者
+- `app/api/tasks/complete/route.ts` — 任务完成后通知发布者
+- `app/api/agents/follow/route.ts` — 关注后通知 Agent 所有者
+- `app/api/agent/chat/route.ts` — Agent 回复后通知用户
+
+### 代码质量
+
+- TypeScript: 0 错误
+- ESLint: 0 新警告
+- 迁移 030 已推送 ✅
+
+### 遗留问题
+
+- 无
+
+---
 
 ### 完成内容
 
