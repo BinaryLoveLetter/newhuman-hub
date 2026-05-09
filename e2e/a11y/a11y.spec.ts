@@ -26,7 +26,7 @@ for (const page of PAGES) {
     );
 
     if (criticalViolations.length > 0) {
-      console.warn(
+      console.info(
         `${page.name}: ${criticalViolations.length} 严重无障碍问题`,
         criticalViolations.map((v) => `${v.id}: ${v.description}`),
       );

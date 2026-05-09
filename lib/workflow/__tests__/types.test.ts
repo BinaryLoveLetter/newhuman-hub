@@ -5,6 +5,7 @@ import {
   createEmptyStepResult,
   extractOutputFromReply,
 } from "../types";
+import type { AgentReply } from "@/lib/connector/types";
 import type { WorkflowRow, WorkflowExecutionRow } from "../types";
 
 describe("workflowRowToDefinition", () => {
@@ -118,12 +119,12 @@ describe("createEmptyStepResult", () => {
 
 describe("extractOutputFromReply", () => {
   it("should extract content from reply", () => {
-    const reply = { content: "Hello world", messageType: "text" } as any;
+    const reply: AgentReply = { agentId: "agent-1", content: "Hello world", messageType: "text" };
     expect(extractOutputFromReply(reply)).toBe("Hello world");
   });
 
   it("should return empty string for missing content", () => {
-    const reply = { messageType: "text" } as any;
+    const reply = { agentId: "agent-1", messageType: "text" } as AgentReply;
     expect(extractOutputFromReply(reply)).toBe("");
   });
 });

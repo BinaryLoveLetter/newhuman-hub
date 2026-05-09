@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { goTo, expectHasButton } from "./helpers";
+import { goTo } from "./helpers";
 
 test("任务广场可以打开", async ({ page }) => {
   await goTo(page, "/tasks");

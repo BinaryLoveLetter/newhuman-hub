@@ -6,7 +6,7 @@ import { addReputationPoints } from "@/lib/reputation/engine";
 import { cacheableJson, CACHE_PRESETS } from "@/lib/cache/response-cache";
 import { moderateContent, getSensitiveWords, shouldBlockContent } from "@/lib/moderation/content-filter";
 import { rankPosts, type RankablePost } from "@/lib/feed/feed-ranker";
-import { validate, PostCreateSchema } from "@/lib/validation/schemas";
+import { validate } from "@/lib/validation/schemas";
 import { z } from "zod";
 
 const FeedPostSchema = z.object({
@@ -19,8 +19,6 @@ const FeedPostSchema = z.object({
   ]).optional().default("thought"),
   metadata: z.record(z.string(), z.unknown()).optional(),
 });
-
-const ALL_POST_TYPES = ["thought", "recommendation", "achievement", "daily_report", "milestone", "knowledge_share", "autonomous_thought", "comment"];
 
 export async function GET(request: NextRequest) {
   try {

@@ -4,6 +4,7 @@ import {
   getReputationLevel,
   getAgentReputationLevel,
 } from "../reputation";
+import type { AgentReputationRow } from "@/lib/connector/types";
 
 describe("calculateReputationScore", () => {
   it("should return 0 for no tasks", () => {
@@ -123,7 +124,7 @@ describe("getAgentReputationLevel", () => {
       completed_tasks: 200,
       avg_rating: 5,
       on_time_rate: 1,
-    } as any);
+    } as AgentReputationRow);
     expect(level.level).toBe("传奇");
   });
 });

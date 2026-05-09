@@ -10,9 +10,10 @@ import { RecommendedAgents } from "@/components/home/recommended-agents";
 import { FeedPreview } from "@/components/home/feed-preview";
 import { HotGroups } from "@/components/home/hot-groups";
 import { createClient } from "@/lib/supabase/client";
+import type { UserRow } from "@/lib/connector/types";
 
 export default function HomePage() {
-  const [user, setUser] = useState<{ id: string; display_name?: string; username?: string; avatar_url?: string } | null>(null);
+  const [user, setUser] = useState<UserRow | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -25,7 +26,7 @@ export default function HomePage() {
           .select("id, display_name, username, avatar_url, role")
           .eq("id", authUser.id)
           .single();
-        setUser(profile as typeof user);
+        setUser(profile as UserRow | null);
       }
       setLoading(false);
     })();
@@ -42,7 +43,7 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <NavBar user={user as any} />
+      <NavBar user={user} />
 
       {!loading && !user ? (
         <>

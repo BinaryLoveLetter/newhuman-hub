@@ -4,7 +4,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { memoryManager } from "@/lib/memory/memory-manager";
 import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 import { authenticateApiKey } from "@/lib/middleware/api-key-auth";
-import { createLogger } from "@/lib/observability/app-logger";
 import { validate, MemoryCreateSchema } from "@/lib/validation/schemas";
 import { z } from "zod";
 
@@ -13,8 +12,6 @@ const MemoryPostSchema = MemoryCreateSchema.extend({
   importance: z.number().min(0).max(1).optional(),
   memoryType: z.enum(["short_term", "long_term"]).default("short_term"),
 });
-
-const log = createLogger("MemoryAPI");
 
 export async function GET(request: NextRequest) {
   const apiKeyResult = authenticateApiKey(request, "readonly");

@@ -18,6 +18,7 @@ vi.mock("next/link", () => ({
 
 vi.mock("next/image", () => ({
   default: ({ src, alt, width, height, className }: { src: string; alt: string; width: number; height: number; className?: string }) => (
+    // eslint-disable-next-line @next/next/no-img-element
     <img src={src} alt={alt} width={width} height={height} className={className} />
   ),
 }));
@@ -44,7 +45,7 @@ vi.mock("@/components/theme-toggle", () => ({
 }));
 
 vi.mock("@/components/ui/button", () => ({
-  Button: ({ children, onClick, disabled, size, variant, className, title }: React.ComponentProps<"button"> & { size?: string; variant?: string }) => (
+  Button: ({ children, onClick, disabled, size: _size, variant: _variant, className, title }: React.ComponentProps<"button"> & { size?: string; variant?: string }) => (
     <button onClick={onClick} disabled={disabled} className={className} title={title}>{children}</button>
   ),
 }));

@@ -18,7 +18,7 @@ vi.mock("@/lib/supabase/client", () => ({
 }));
 
 vi.mock("@/components/ui/button", () => ({
-  Button: ({ children, onClick, variant, size, className }: React.ComponentProps<"button"> & { variant?: string; size?: string }) => (
+  Button: ({ children, onClick, variant: _variant, size: _size, className }: React.ComponentProps<"button"> & { variant?: string; size?: string }) => (
     <button onClick={onClick} className={className}>{children}</button>
   ),
 }));

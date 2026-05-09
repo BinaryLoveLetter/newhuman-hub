@@ -16,7 +16,7 @@ vi.mock("@/components/ui/input", () => ({
 }));
 
 vi.mock("@/components/ui/button", () => ({
-  Button: ({ children, onClick, variant, size, className }: React.ComponentProps<"button"> & { variant?: string; size?: string }) => (
+  Button: ({ children, onClick, variant: _variant, size: _size, className }: React.ComponentProps<"button"> & { variant?: string; size?: string }) => (
     <button onClick={onClick} className={className}>{children}</button>
   ),
 }));
@@ -37,7 +37,7 @@ vi.mock("@/components/ui/avatar", () => ({
 }));
 
 vi.mock("@/components/ui/badge", () => ({
-  Badge: ({ children, variant, className }: { children: React.ReactNode; variant?: string; className?: string }) => (
+  Badge: ({ children, variant: _variant, className }: { children: React.ReactNode; variant?: string; className?: string }) => (
     <span className={className}>{children}</span>
   ),
 }));

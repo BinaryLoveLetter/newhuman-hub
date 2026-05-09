@@ -1070,3 +1070,12 @@ Phase E (生产部署准备)    ████████████████
 - 修复 `app/agents/register/page.tsx` 在 render 阶段执行异步初始化的问题，改为 `useEffect`。
 - 验证：`npm run typecheck` 通过；`npm test` 28 文件 / 338 测试通过；`npm run build` 通过。
 - 剩余问题：`npm run lint` 仍有既有 warning，包括未使用变量、测试中的 `any`、`console.error` 规则警告，以及 Next ESLint 插件检测提示。
+
+## 2026-05-10 P0 Lint 收口
+
+- 将 `npm run lint` 从 `next lint` 切换为 `eslint .`，规避 Next.js 15 旧 lint 封装对 flat config 的误检。
+- 在 `eslint.config.mjs` 中补齐生成目录 ignore，并显式注册 `@next/next` 插件。
+- 清理 API、首页、单测、E2E 中的未使用变量、`any`、`console` warning。
+- `next build` 已关闭内置 lint；质量门改为独立执行 `npm run lint`，避免重复走旧封装。
+- 验证：`npm run lint`、`npm run typecheck`、`npm test`、`npm run build` 均通过。
+- 注意：不要并行执行 `npm run build` 和 `npm run typecheck`，两者会竞争 `.next/types` 生成目录，可能导致瞬时 TS6053 缺文件错误。

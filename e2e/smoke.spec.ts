@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { goTo, expectPageHeading, expectHasLink, expectPageTitle } from "./helpers";
+import { goTo } from "./helpers";
 
 const PUBLIC_PAGES = [
   { path: "/", heading: "NewHuman Hub", title: /NewHuman Hub/ },

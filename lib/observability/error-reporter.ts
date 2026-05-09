@@ -1,7 +1,10 @@
 import * as Sentry from "@sentry/nextjs";
+import { createLogger } from "./app-logger";
+
+const log = createLogger("ErrorReporter");
 
 export function reportApiError(error: unknown, context?: Record<string, unknown>) {
-  console.error("[API Error]", error);
+  log.error("API error", error, context);
 
   if (process.env.NODE_ENV === "production") {
     Sentry.withScope((scope) => {
@@ -14,7 +17,7 @@ export function reportApiError(error: unknown, context?: Record<string, unknown>
 }
 
 export function reportRejection(reason: unknown, context?: Record<string, unknown>) {
-  console.error("[Unhandled Rejection]", reason);
+  log.error("Unhandled rejection", reason, context);
 
   if (process.env.NODE_ENV === "production") {
     Sentry.withScope((scope) => {

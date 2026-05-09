@@ -1,6 +1,7 @@
 import { dirname } from "path";
 import { fileURLToPath } from "url";
 import { FlatCompat } from "@eslint/eslintrc";
+import nextPlugin from "@next/eslint-plugin-next";
 import tsPlugin from "@typescript-eslint/eslint-plugin";
 import tsParser from "@typescript-eslint/parser";
 
@@ -15,8 +16,13 @@ const eslintConfig = [
   ...compat.extends("next/core-web-vitals"),
   {
     ignores: [
+      ".next/**",
+      "coverage/**",
+      "playwright-report/**",
+      "test-results/**",
       "packages/**",
       "scripts/**",
+      "lighthouserc.cjs",
       "postcss.config.mjs",
       "next.config.ts",
       "eslint.config.mjs",
@@ -30,6 +36,7 @@ const eslintConfig = [
       },
     },
     plugins: {
+      "@next/next": nextPlugin,
       "@typescript-eslint": tsPlugin,
     },
     rules: {
