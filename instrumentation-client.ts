@@ -10,15 +10,19 @@ Sentry.init({
   replaysSessionSampleRate: 0.1,
   replaysOnErrorSampleRate: 1.0,
 
-  integrations: [
-    Sentry.replayIntegration(),
-    Sentry.feedbackIntegration({
-      colorScheme: "light",
-    }),
-  ],
+  integrations: typeof window === "undefined"
+    ? []
+    : [
+        Sentry.replayIntegration(),
+        Sentry.feedbackIntegration({
+          colorScheme: "light",
+        }),
+      ],
 
   beforeSend(event) {
     if (process.env.NODE_ENV !== "production") return null;
     return event;
   },
 });
+
+export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;

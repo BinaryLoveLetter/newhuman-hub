@@ -1,5 +1,5 @@
 import { Ratelimit } from "@upstash/ratelimit";
-import { Redis } from "@upstash/redis";
+import { Redis } from "@upstash/redis/cloudflare";
 import { RATE_LIMIT_RULES, type RateLimitRuleName } from "./config";
 import { getRateLimitMultiplier, type TrustLevelName } from "@/lib/reputation/trust-levels";
 import { memoryRateLimit } from "./memory-limiter";

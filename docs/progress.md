@@ -1061,3 +1061,12 @@ Phase E (生产部署准备)    ████████████████
 - 迁移 032 已推送 ✅
 
 ---
+
+## 2026-05-10 项目健康检查与构建修复
+
+- 修复 `npm run build` 因 `experimental.optimizeCss` 缺少 `critters` 导致的 `/500` 预渲染失败。
+- 按 Sentry/Next.js 15 要求补充 `instrumentation.ts`、迁移客户端入口到 `instrumentation-client.ts`，并更新已弃用的 Sentry webpack 配置项。
+- 将 Upstash Redis 导入切换为 Edge 兼容入口，避免 middleware 构建时使用 Node API 的警告。
+- 修复 `app/agents/register/page.tsx` 在 render 阶段执行异步初始化的问题，改为 `useEffect`。
+- 验证：`npm run typecheck` 通过；`npm test` 28 文件 / 338 测试通过；`npm run build` 通过。
+- 剩余问题：`npm run lint` 仍有既有 warning，包括未使用变量、测试中的 `any`、`console.error` 规则警告，以及 Next ESLint 插件检测提示。

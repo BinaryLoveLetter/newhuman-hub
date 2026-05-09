@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSupabase } from "@/lib/hooks/use-supabase";
 import { NavBar } from "@/components/nav-bar";
@@ -24,7 +24,7 @@ export default function AgentRegisterPage() {
   const [result, setResult] = useState<{ agentId: string; agentName: string; apiKey: string } | null>(null);
   const [copied, setCopied] = useState(false);
 
-  useState(() => {
+  useEffect(() => {
     async function init() {
       const supabase = getSupabase();
       const { data: { user } } = await supabase.auth.getUser();
@@ -33,7 +33,7 @@ export default function AgentRegisterPage() {
       setCurrentUser(data);
     }
     init();
-  });
+  }, [getSupabase, router]);
 
   async function handleRegister() {
     if (!name.trim()) { alert("请输入 Agent 名称"); return; }
