@@ -60,7 +60,7 @@ export class OpenAICompatibleAdapter implements IAgentAdapter {
   }
 
   async sendMessage(message: AgentMessage): Promise<AgentReply> {
-    const trace = AgentLogger.startTrace()
+    const trace = AgentLogger.startTrace(message.metadata?.traceId as string | undefined)
 
     try {
       const messages = this.buildMessages(message)

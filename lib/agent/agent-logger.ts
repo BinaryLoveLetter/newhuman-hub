@@ -16,9 +16,11 @@ export async function logAutonomyAction(params: {
     const detailsStr = params.details ? JSON.stringify(params.details) : null;
     await supabase.from("agent_logs").insert(insertData("agent_logs", {
       agent_id: params.agentId,
-      direction: params.action,
+      direction: "outbound",
       content_preview: params.reason + (detailsStr ? ` | ${detailsStr}` : ""),
-      status: params.result === "success" ? "success" : params.result === "failure" ? "failed" : "skipped",
+      status: params.result === "failure" ? "error" : "success",
+      error_message: params.result === "failure" ? params.reason : null,
+      model: params.action,
     }));
     log.info("自治行动记录", { agentId: params.agentId, action: params.action, result: params.result });
   } catch (e) {

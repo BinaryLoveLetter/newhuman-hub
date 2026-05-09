@@ -62,7 +62,7 @@ export class OpenAIAdapter implements IAgentAdapter {
 
   /** 发送消息并获取完整回复 */
   async sendMessage(message: AgentMessage): Promise<AgentReply> {
-    const trace = AgentLogger.startTrace();
+    const trace = AgentLogger.startTrace(message.metadata?.traceId as string | undefined);
 
     try {
       const threadId = await this.getOrCreateThread(message.groupId);

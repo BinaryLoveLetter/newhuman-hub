@@ -1086,3 +1086,11 @@ Phase E (生产部署准备)    ████████████████
 - 为仅图标按钮补齐可访问性标签，覆盖主题切换、通知铃铛、导航栏、动态帖子卡片和认证提示横幅。
 - 重新验证：`npm run lint` 通过；`npm run typecheck` 通过；`npx playwright test --workers=1 --reporter=line` 43/43 通过；`npm test` 28 文件 / 338 测试通过；`npm run build` 通过。
 - 已知但非阻断的问题：开发服务在 Turbopack 下仍会提示 Sentry 与 Next 15.1.0 的兼容警告，以及 import-in-the-middle 版本提示。
+
+## 2026-05-10 P2 Agent 可观测性收口
+
+- Agent 聊天链路新增 inbound 日志，用户消息与适配器 outbound 回复共享同一个 `trace_id`，便于在 `agent_logs` 中追踪一次完整收发。
+- OpenAI、OpenClaw、OpenAI-compatible 适配器支持复用上游传入的 trace，保留原有自动生成 trace 的兼容行为。
+- 自治行动日志改为写入 `agent_logs` 已有约束允许的 `direction/status` 值，避免 `failed/skipped` 或自定义 direction 触发表约束错误。
+- 修正监控告警统计：错误率按 `error/timeout` 计算，长时间无心跳告警只检查在线或忙碌 Agent。
+- 验证：`npm run typecheck`、`npm run lint`、`npm test`、`npm run build` 均通过。

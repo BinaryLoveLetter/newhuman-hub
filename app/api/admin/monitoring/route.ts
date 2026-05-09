@@ -7,8 +7,8 @@ export async function GET(request: NextRequest) {
   try {
     const adminCheck = await requireAdmin(request, "readonly");
     if (!adminCheck.isAdmin && adminCheck.error) {
-    return adminCheck.error;
-  }
+      return adminCheck.error;
+    }
 
   const supabase = await getSupabaseClient(adminCheck);
   const isApiKeyAuth = adminCheck.authMode === "api-key";
@@ -237,7 +237,7 @@ async function getAlerts(
     for (const log of highErrorAgents as { agent_id: string; status: string }[]) {
       const entry = errorCounts.get(log.agent_id) ?? { total: 0, errors: 0 };
       entry.total++;
-      if (log.status === "failed") entry.errors++;
+      if (log.status === "error" || log.status === "timeout") entry.errors++;
       errorCounts.set(log.agent_id, entry);
     }
 
@@ -278,7 +278,7 @@ async function getAlerts(
       .from("agents")
       .select("id, name")
       .in("id", offlineIds)
-      .eq("status", "active");
+      .in("status", ["online", "busy"]);
 
     for (const agent of (offlineNames ?? []).slice(0, 10) as { id: string; name: string }[]) {
       alerts.push({

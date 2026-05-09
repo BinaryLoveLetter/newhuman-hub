@@ -33,6 +33,7 @@ import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 import { validate } from "@/lib/validation/schemas";
 import { z } from "zod";
 import { notifyAgentReplied } from "@/lib/notification/send";
+import { AgentLogger } from "@/lib/observability/logger";
 
 const ChatRequestSchema = z.object({
   agentId: z.string().uuid("agentId 必须为有效 UUID"),
@@ -321,6 +322,14 @@ async function handleChat(
             log.error(`Agent ${agent.id} 记忆检索失败:`, err);
           }
 
+          const traceId = AgentLogger.createTraceId();
+          await AgentLogger.logInbound({
+            agentId: agent.id,
+            groupId: effectiveGroupId!,
+            traceId,
+            contentPreview: effectiveContent,
+          });
+
           const reply = await adapter.sendMessage({
             id: crypto.randomUUID(),
             groupId: effectiveGroupId!,
@@ -329,7 +338,7 @@ async function handleChat(
             content: effectiveContent,
             messageType: "text",
             timestamp: new Date().toISOString(),
-            metadata: memoryContext ? { memoryContext } : undefined,
+            metadata: { ...(memoryContext ? { memoryContext } : {}), traceId },
           });
 
           const outputGuard = promptGuard.checkOutput(reply.content);

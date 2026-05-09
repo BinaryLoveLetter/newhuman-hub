@@ -78,9 +78,9 @@ export class AgentLogger {
   /**
    * 开始链路追踪（返回追踪上下文）
    */
-  static startTrace(): TraceContext {
+  static startTrace(traceId?: string): TraceContext {
     return {
-      traceId: AgentLogger.createTraceId(),
+      traceId: traceId ?? AgentLogger.createTraceId(),
       startTime: Date.now(),
     };
   }

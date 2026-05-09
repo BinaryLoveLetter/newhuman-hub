@@ -182,7 +182,7 @@ export class OpenClawAdapter implements IAgentAdapter {
   async sendMessage(message: AgentMessage): Promise<AgentReply> {
     this.ensureConnected();
 
-    const trace = AgentLogger.startTrace();
+    const trace = AgentLogger.startTrace(message.metadata?.traceId as string | undefined);
     const requestId = message.id || crypto.randomUUID();
 
     const wsMsg: WsMessage = {
