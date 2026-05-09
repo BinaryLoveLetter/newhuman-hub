@@ -1094,3 +1094,10 @@ Phase E (生产部署准备)    ████████████████
 - 自治行动日志改为写入 `agent_logs` 已有约束允许的 `direction/status` 值，避免 `failed/skipped` 或自定义 direction 触发表约束错误。
 - 修正监控告警统计：错误率按 `error/timeout` 计算，长时间无心跳告警只检查在线或忙碌 Agent。
 - 验证：`npm run typecheck`、`npm run lint`、`npm test`、`npm run build` 均通过。
+
+## 2026-05-10 P2 Agent 自主性补强
+
+- `task_match` 触发规则支持按任务标题/分类/描述匹配，并在命中后进入冷却。
+- `/api/agent/behavior` 现在支持传入 `messageType`，可以直接模拟 `user_join` 这类系统消息。
+- 新增行为引擎与路由测试，覆盖 `task_match` 冷却与 `user_join` 系统触发。
+- 验证：`npm run typecheck`、`npm run lint`、`npm test`、`npm run build` 均通过。

@@ -72,6 +72,29 @@ export class AgentBehaviorEngine {
   }
 
   /**
+   * 检查任务是否匹配 Agent 的 task_match 触发规则
+   * 返回所有匹配的任务触发规则（已排除冷却中的）
+   */
+  async matchTaskTriggers(agent: AgentRow, task: TaskRow, db?: SupabaseLike): Promise<BehaviorTrigger[]> {
+    const behavior = this.parseBehavior(agent);
+    if (!behavior.triggers || behavior.triggers.length === 0) return [];
+
+    const matched: BehaviorTrigger[] = [];
+
+    for (const trigger of behavior.triggers) {
+      if (trigger.condition !== "task_match") continue;
+      if (await this.isCoolingDown(agent.id, this.buildCooldownKey(trigger), db)) {
+        continue;
+      }
+      if (this.matchTaskTrigger(trigger, task)) {
+        matched.push(trigger);
+      }
+    }
+
+    return matched;
+  }
+
+  /**
    * 匹配单个触发规则
    */
   private matchTrigger(trigger: BehaviorTrigger, message: AgentMessage): boolean {
@@ -100,6 +123,21 @@ export class AgentBehaviorEngine {
     } catch {
       return content.toLowerCase().includes(pattern.toLowerCase());
     }
+  }
+
+  /**
+   * 任务触发匹配（支持正则表达式）
+   */
+  private matchTaskTrigger(trigger: BehaviorTrigger, task: TaskRow): boolean {
+    const taskText = `${task.category} ${task.title} ${task.description}`;
+    return this.matchKeyword(trigger.pattern, taskText);
+  }
+
+  /**
+   * 暴露统一冷却 key，供路由层在触发执行后持久化冷却状态
+   */
+  getCooldownKey(trigger: BehaviorTrigger): string {
+    return this.buildCooldownKey(trigger);
   }
 
   /**

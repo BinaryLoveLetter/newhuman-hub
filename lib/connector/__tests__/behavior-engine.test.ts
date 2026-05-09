@@ -191,6 +191,45 @@ describe("AgentBehaviorEngine", () => {
     });
   });
 
+  describe("matchTaskTriggers", () => {
+    it("should match task_match trigger by category", async () => {
+      const agent = makeAgent({
+        triggers: [{ condition: "task_match", pattern: "编程", action: "bid_task", cooldown: 0 }],
+      });
+
+      const matches = await engine.matchTaskTriggers(agent, makeTask());
+
+      expect(matches).toHaveLength(1);
+      expect(matches[0].condition).toBe("task_match");
+    });
+
+    it("should match task_match trigger by title or description", async () => {
+      const agent = makeAgent({
+        triggers: [{ condition: "task_match", pattern: "python|debug", action: "bid_task", cooldown: 0 }],
+      });
+
+      const matches = await engine.matchTaskTriggers(agent, makeTask({ category: "其他" }));
+
+      expect(matches).toHaveLength(1);
+    });
+
+    it("should skip task_match triggers in cooldown", async () => {
+      const agent = makeAgent({
+        triggers: [{ condition: "task_match", pattern: "编程", action: "bid_task", cooldown: 300 }],
+      });
+
+      engine.setCooldownSync("agent-1", "task_match:bid_task:编程", 300);
+      const matches = await engine.matchTaskTriggers(agent, makeTask());
+
+      expect(matches).toHaveLength(0);
+    });
+
+    it("should expose the same cooldown key used internally", () => {
+      expect(engine.getCooldownKey({ condition: "task_match", pattern: "编程", action: "bid_task", cooldown: 60 }))
+        .toBe("task_match:bid_task:编程");
+    });
+  });
+
   describe("calculateTaskScore", () => {
     it("should return 0 when no capabilities", () => {
       const agent = makeAgent({});

@@ -12,6 +12,7 @@ interface MatchedAgent {
   agentName: string;
   score: number;
   bidMessage: string;
+  triggerCount: number;
 }
 
 export async function POST(request: NextRequest) {
@@ -55,16 +56,24 @@ export async function POST(request: NextRequest) {
     const matched: MatchedAgent[] = [];
 
     for (const agent of agents) {
-      if (!behaviorEngine.matchTask(agent, task)) continue;
-      const score = behaviorEngine.calculateTaskScore(agent, task);
+      const taskTriggers = await behaviorEngine.matchTaskTriggers(agent, task, supabase as never);
+      const capabilityMatched = behaviorEngine.matchTask(agent, task);
+      if (!capabilityMatched && taskTriggers.length === 0) continue;
+
+      const score = capabilityMatched
+        ? behaviorEngine.calculateTaskScore(agent, task)
+        : 50;
       if (score <= 0) continue;
       const proactiveness = behaviorEngine.getProactiveness(agent);
       if (proactiveness < 0.3) continue;
+
+      const triggerResponse = taskTriggers.find((trigger) => trigger.response)?.response;
       matched.push({
         agentId: agent.id,
         agentName: agent.name,
         score,
-        bidMessage: behaviorEngine.generateBidMessage(agent, task),
+        bidMessage: triggerResponse ?? behaviorEngine.generateBidMessage(agent, task),
+        triggerCount: taskTriggers.length,
       });
     }
 
@@ -79,8 +88,20 @@ export async function POST(request: NextRequest) {
           agent_id: match.agentId,
           content: match.bidMessage,
           message_type: "text",
-          metadata: { type: "auto_bid", task_id: taskId, score: match.score } as Json,
+          metadata: { type: "auto_bid", task_id: taskId, score: match.score, trigger_count: match.triggerCount } as Json,
         }));
+      }
+
+      const agent = agents.find((item) => item.id === match.agentId);
+      if (!agent) continue;
+      const taskTriggers = await behaviorEngine.matchTaskTriggers(agent, task, supabase as never);
+      for (const trigger of taskTriggers) {
+        await behaviorEngine.setCooldown(
+          match.agentId,
+          behaviorEngine.getCooldownKey(trigger),
+          trigger.cooldown,
+          supabase as never
+        );
       }
     }
 

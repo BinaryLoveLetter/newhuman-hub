@@ -11,6 +11,7 @@ export async function POST(request: NextRequest) {
       agentId?: string;
       action?: "check_triggers" | "check_task_match" | "get_greeting" | "get_behavior";
       message?: string;
+      messageType?: "text" | "system";
       groupId?: string;
       taskId?: string;
       taskCategory?: string;
@@ -86,6 +87,7 @@ function executeAction(
   body: {
     action?: string;
     message?: string;
+    messageType?: "text" | "system";
     groupId?: string;
     taskId?: string;
     taskCategory?: string;
@@ -111,7 +113,7 @@ function executeAction(
 
 async function checkTriggers(
   agent: AgentRow,
-  body: { message?: string; groupId?: string },
+  body: { message?: string; messageType?: "text" | "system"; groupId?: string },
   supabase: Awaited<ReturnType<typeof createClient>>
 ) {
   if (!body.message) {
@@ -124,7 +126,7 @@ async function checkTriggers(
     senderId: "",
     senderName: "",
     content: body.message,
-    messageType: "text",
+    messageType: body.messageType ?? "text",
     timestamp: new Date().toISOString(),
   };
 
@@ -133,7 +135,7 @@ async function checkTriggers(
   for (const trigger of matchedTriggers) {
     await behaviorEngine.setCooldown(
       agent.id,
-      `${trigger.condition}:${trigger.action}:${trigger.pattern}`,
+      behaviorEngine.getCooldownKey(trigger),
       trigger.cooldown,
       supabase as never
     );
