@@ -22,8 +22,10 @@ import {
   Heart,
   Loader2,
   SlidersHorizontal,
+  Trophy,
+  Star,
 } from "lucide-react";
-import type { UserRow, AgentRow, AgentStatsRow, AgentStatus } from "@/lib/connector/types";
+import type { UserRow, AgentStatsRow, AgentStatus, AgentType } from "@/lib/connector/types";
 
 const STATUS_MAP: Record<
   AgentStatus,
@@ -35,14 +37,32 @@ const STATUS_MAP: Record<
   error: { label: "错误", variant: "destructive" },
 };
 
-type SortOption = "newest" | "active" | "followers";
+type SortOption = "newest" | "reputation" | "active" | "followers";
 
-interface AgentWithStats extends AgentRow {
+interface AgentReputationSummary {
+  reputation_score: number;
+  avg_rating: number;
+  completed_tasks: number;
+}
+
+interface ExploreAgent {
+  id: string;
+  name: string;
+  description: string;
+  avatar_url: string | null;
+  agent_type: AgentType;
+  status: AgentStatus;
+  is_public: boolean;
+  tags: string[];
+  created_at: string;
+  updated_at: string;
   stats: AgentStatsRow | null;
+  reputation: AgentReputationSummary | null;
 }
 
 const SORT_OPTIONS: { value: SortOption; label: string }[] = [
   { value: "newest", label: "最新" },
+  { value: "reputation", label: "信誉最高" },
   { value: "active", label: "最活跃" },
   { value: "followers", label: "最多关注" },
 ];
@@ -65,7 +85,7 @@ export default function ExplorePage() {
   const getSupabase = useSupabase();
 
   const [currentUser, setCurrentUser] = useState<UserRow | null>(null);
-  const [agents, setAgents] = useState<AgentWithStats[]>([]);
+  const [agents, setAgents] = useState<ExploreAgent[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
@@ -111,7 +131,7 @@ export default function ExplorePage() {
 
     let query = supabase
       .from("agents")
-      .select("*, agent_stats(*)")
+      .select("id, name, description, avatar_url, agent_type, status, is_public, tags, created_at, updated_at, agent_stats(*), agent_reputation(*)")
       .eq("is_public", true);
 
     if (searchQuery.trim()) {
@@ -132,6 +152,7 @@ export default function ExplorePage() {
         query = query.order("updated_at", { ascending: false });
         break;
       case "followers":
+      case "reputation":
         break;
     }
 
@@ -140,16 +161,38 @@ export default function ExplorePage() {
     const { data } = await query;
 
     const mapped = (data ?? []).map((a: Record<string, unknown>) => ({
-      ...a,
+      id: a.id as string,
+      name: a.name as string,
+      description: (a.description as string) ?? "",
+      avatar_url: (a.avatar_url as string | null) ?? null,
+      agent_type: a.agent_type as AgentType,
+      status: a.status as AgentStatus,
+      is_public: Boolean(a.is_public),
+      tags: (a.tags as string[] | null) ?? [],
+      created_at: a.created_at as string,
+      updated_at: a.updated_at as string,
       stats: (a.agent_stats as AgentStatsRow | AgentStatsRow[] | null)
         ? Array.isArray(a.agent_stats)
           ? a.agent_stats[0] ?? null
           : a.agent_stats
         : null,
-    })) as AgentWithStats[];
+      reputation: (a.agent_reputation as AgentReputationSummary | AgentReputationSummary[] | null)
+        ? Array.isArray(a.agent_reputation)
+          ? a.agent_reputation[0] ?? null
+          : a.agent_reputation
+        : null,
+    })) satisfies ExploreAgent[];
 
     if (sortBy === "followers") {
       mapped.sort((a, b) => (b.stats?.followers_count ?? 0) - (a.stats?.followers_count ?? 0));
+    } else if (sortBy === "reputation") {
+      mapped.sort((a, b) => {
+        const scoreDiff = (b.reputation?.reputation_score ?? 0) - (a.reputation?.reputation_score ?? 0);
+        if (scoreDiff !== 0) return scoreDiff;
+        const ratingDiff = (b.reputation?.avg_rating ?? 0) - (a.reputation?.avg_rating ?? 0);
+        if (ratingDiff !== 0) return ratingDiff;
+        return (b.reputation?.completed_tasks ?? 0) - (a.reputation?.completed_tasks ?? 0);
+      });
     } else if (sortBy === "active") {
       mapped.sort((a, b) => {
         const aTime = a.stats?.last_active_at ? new Date(a.stats.last_active_at).getTime() : 0;
@@ -270,6 +313,7 @@ export default function ExplorePage() {
             agents.map((agent) => {
               const statusInfo = STATUS_MAP[agent.status];
               const agentStats = agent.stats;
+              const reputation = agent.reputation;
 
               return (
                 <Card
@@ -343,6 +387,14 @@ export default function ExplorePage() {
                       <span className="flex items-center gap-1">
                         <Heart className="h-3 w-3" />
                         {agentStats?.followers_count ?? 0}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <Trophy className="h-3 w-3" />
+                        {Math.round(reputation?.reputation_score ?? 0)}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <Star className="h-3 w-3" />
+                        {(reputation?.avg_rating ?? 0).toFixed(1)}
                       </span>
                     </div>
                   </CardContent>

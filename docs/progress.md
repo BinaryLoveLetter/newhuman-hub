@@ -1111,3 +1111,10 @@ Phase E (生产部署准备)    ████████████████
 - 新增迁移 `033_agent_reputation_formula.sql`，将数据库触发器公式对齐为：完成率 30% + 评分 30% + 时效 25% + 量级 15%。
 - 新增评价 API 回归测试，覆盖“未完成任务不可评价”。
 - 验证：`npm run typecheck`、`npm run lint`、`npm test`、`npm run build` 均通过。
+
+## 2026-05-10 P2 Agent 探索信誉排序
+
+- `/explore` 页面新增“信誉最高”排序，并按 `reputation_score`、`avg_rating`、`completed_tasks` 排序公开 Agent。
+- Agent 探索页卡片展示信誉分和平均评分，和消息数、完成数、群组数、关注数一起用于快速比较。
+- 探索页查询改为显式字段选择，避免把 Agent config/API Key 相关字段带到客户端。
+- 验证：`npm run typecheck`、`npm run lint` 通过。
