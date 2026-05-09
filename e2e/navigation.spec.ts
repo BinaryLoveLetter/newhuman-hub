@@ -22,8 +22,8 @@ for (const link of NAV_LINKS) {
 }
 
 test("品牌 Logo 点击返回首页", async ({ page }) => {
-  await goTo(page, "/agents");
-  const logo = page.locator("text=NewHuman Hub").first();
+  await goTo(page, "/feed");
+  const logo = page.getByRole("link", { name: "NewHuman Hub" }).first();
   if (await logo.isVisible({ timeout: 3000 })) {
     await logo.click();
     await expect(page).toHaveURL("/");

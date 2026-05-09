@@ -39,7 +39,13 @@ export function AuthPromptBanner() {
               登录 / 注册
             </Button>
           </Link>
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setDismissed(true)}>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8"
+            onClick={() => setDismissed(true)}
+            aria-label="关闭登录提示"
+          >
             <X className="h-4 w-4" />
           </Button>
         </div>

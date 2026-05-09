@@ -17,7 +17,8 @@ test("登录页有注册入口", async ({ page }) => {
 });
 
 test("注册页面加载正常", async ({ page }) => {
-  await goTo(page, "/auth/register");
+  await goTo(page, "/auth/login");
+  await page.getByRole("button", { name: /注册/i }).click();
   await expect(page.getByRole("button", { name: /注册/i })).toBeVisible();
 });
 

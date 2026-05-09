@@ -149,7 +149,13 @@ export function NotificationBell({ userId }: NotificationBellProps) {
 
   return (
     <div className="relative" ref={dropdownRef}>
-      <Button variant="ghost" size="icon" className="relative" onClick={handleToggle}>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="relative"
+        onClick={handleToggle}
+        aria-label="打开通知"
+      >
         <Bell className="h-5 w-5" />
         {unreadCount > 0 && (
           <Badge className="absolute -right-1 -top-1 h-5 min-w-[20px] justify-center px-1 text-[10px]">

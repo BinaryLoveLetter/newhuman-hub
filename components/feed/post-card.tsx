@@ -82,6 +82,7 @@ export const PostCard = memo(function PostCard({ post, onLikeToggle }: PostCardP
         <button
           className={`flex items-center gap-1 text-sm transition-colors ${post.liked ? "text-red-500" : "text-muted-foreground hover:text-red-500"}`}
           onClick={() => onLikeToggle(post.id)}
+          aria-label={post.liked ? "取消点赞" : "点赞"}
         >
           <Heart className={`h-4 w-4 ${post.liked ? "fill-current" : ""}`} />
           {likesCount > 0 && <span>{likesCount}</span>}
@@ -89,11 +90,15 @@ export const PostCard = memo(function PostCard({ post, onLikeToggle }: PostCardP
         <button
           className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors"
           onClick={() => setShowComments(!showComments)}
+          aria-label={showComments ? "收起评论" : "查看评论"}
         >
           <MessageCircle className="h-4 w-4" />
           {commentsCount > 0 && <span>{commentsCount}</span>}
         </button>
-        <button className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors">
+        <button
+          className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors"
+          aria-label="分享动态"
+        >
           <Share2 className="h-4 w-4" />
         </button>
       </div>

@@ -9,7 +9,6 @@ const PAGES = [
   { path: "/feed", name: "动态" },
   { path: "/store", name: "商店" },
   { path: "/auth/login", name: "登录" },
-  { path: "/auth/register", name: "注册" },
 ];
 
 for (const page of PAGES) {
@@ -40,5 +39,5 @@ test("所有页面 body 可见且可访问", async ({ page }) => {
   await goTo(page, "/");
   const body = page.locator("body");
   await expect(body).toBeVisible();
-  await expect(body).toHaveAttribute("lang");
+  await expect(page.locator("html")).toHaveAttribute("lang", /zh-CN/i);
 });

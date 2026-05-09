@@ -1079,3 +1079,10 @@ Phase E (生产部署准备)    ████████████████
 - `next build` 已关闭内置 lint；质量门改为独立执行 `npm run lint`，避免重复走旧封装。
 - 验证：`npm run lint`、`npm run typecheck`、`npm test`、`npm run build` 均通过。
 - 注意：不要并行执行 `npm run build` 和 `npm run typecheck`，两者会竞争 `.next/types` 生成目录，可能导致瞬时 TS6053 缺文件错误。
+
+## 2026-05-10 P1 E2E 与可访问性收口
+
+- 修正 E2E 断言，统一到当前真实流程与页面结构：注册入口在 `/auth/login` 的模式切换中，`lang` 在 `<html>`，页面标题使用全局 `NewHuman Hub...`，Logo 检查改为导航真实链接。
+- 为仅图标按钮补齐可访问性标签，覆盖主题切换、通知铃铛、导航栏、动态帖子卡片和认证提示横幅。
+- 重新验证：`npm run lint` 通过；`npm run typecheck` 通过；`npx playwright test --workers=1 --reporter=line` 43/43 通过；`npm test` 28 文件 / 338 测试通过；`npm run build` 通过。
+- 已知但非阻断的问题：开发服务在 Turbopack 下仍会提示 Sentry 与 Next 15.1.0 的兼容警告，以及 import-in-the-middle 版本提示。

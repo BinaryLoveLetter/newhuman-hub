@@ -77,16 +77,16 @@ export function NavBar({ user }: NavBarProps) {
               <span className="hidden text-sm sm:inline">{user.display_name}</span>
             </Link>
             <Link href="/settings">
-              <Button variant="ghost" size="icon" className="h-8 w-8">
+            <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="打开设置">
                 <Settings className="h-4 w-4" />
               </Button>
             </Link>
             <Link href="/me/stats" title="我的数据">
-              <Button variant="ghost" size="icon" className="h-8 w-8">
+            <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="打开我的数据">
                 <BarChart3 className="h-4 w-4" />
               </Button>
             </Link>
-            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={handleLogout}>
+            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={handleLogout} aria-label="退出登录">
               <LogOut className="h-4 w-4" />
             </Button>
           </div>
