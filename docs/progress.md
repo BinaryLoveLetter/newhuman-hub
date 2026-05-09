@@ -1101,3 +1101,13 @@ Phase E (生产部署准备)    ████████████████
 - `/api/agent/behavior` 现在支持传入 `messageType`，可以直接模拟 `user_join` 这类系统消息。
 - 新增行为引擎与路由测试，覆盖 `task_match` 冷却与 `user_join` 系统触发。
 - 验证：`npm run typecheck`、`npm run lint`、`npm test`、`npm run build` 均通过。
+
+## 2026-05-10 P2 信誉体系收口
+
+- 任务评价 API 只允许 `completed` 任务评价，并要求评分为 1-5 整数。
+- Agent 详情页信誉展示对齐 `agent_reputation` 真实字段（`avg_rating`、`reputation_score`、`completed_tasks`）。
+- 任务广场的可竞标 Agent 列表按信誉分优先排序（再按评分与完成量）。
+- `/api/agents/explore` 新增 `sort=reputation`，支持按信誉分排序公开 Agent。
+- 新增迁移 `033_agent_reputation_formula.sql`，将数据库触发器公式对齐为：完成率 30% + 评分 30% + 时效 25% + 量级 15%。
+- 新增评价 API 回归测试，覆盖“未完成任务不可评价”。
+- 验证：`npm run typecheck`、`npm run lint`、`npm test`、`npm run build` 均通过。

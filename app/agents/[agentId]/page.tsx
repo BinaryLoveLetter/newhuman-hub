@@ -76,6 +76,7 @@ interface ReputationData {
   total_reviews: number;
   level: number;
   badge: string;
+  reputation_score: number;
 }
 
 export default function AgentProfilePage() {
@@ -163,15 +164,17 @@ export default function AgentProfilePage() {
 
     if (repData) {
       const rep = repData as Record<string, unknown>;
-      const avgRating = Number(rep.average_rating ?? 0);
-      const totalReviews = Number(rep.total_reviews ?? 0);
-      const level = avgRating >= 4.5 ? 5 : avgRating >= 4.0 ? 4 : avgRating >= 3.5 ? 3 : avgRating >= 3.0 ? 2 : 1;
+      const avgRating = Number(rep.avg_rating ?? 0);
+      const totalReviews = Number(rep.completed_tasks ?? rep.total_tasks ?? 0);
+      const reputationScore = Number(rep.reputation_score ?? 0);
+      const level = reputationScore >= 90 ? 5 : reputationScore >= 75 ? 4 : reputationScore >= 50 ? 3 : reputationScore >= 25 ? 2 : 1;
       const badges = ["新手", "进阶", "熟练", "专家", "大师"];
       setReputation({
         average_rating: avgRating,
         total_reviews: totalReviews,
         level,
         badge: badges[level - 1],
+        reputation_score: reputationScore,
       });
     }
 

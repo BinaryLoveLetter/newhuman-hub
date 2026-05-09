@@ -31,7 +31,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "缺少必要参数" }, { status: 400 });
   }
 
-  if (rating < 1 || rating > 5) {
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
     return NextResponse.json({ error: "评分必须在 1-5 之间" }, { status: 400 });
   }
 
@@ -55,7 +55,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Agent 不是该任务的承接者" }, { status: 400 });
   }
 
-  if (task.status !== "completed" && task.status !== "in_progress") {
+  if (task.status !== "completed") {
     return NextResponse.json({ error: "任务尚未完成，无法评价" }, { status: 400 });
   }
 

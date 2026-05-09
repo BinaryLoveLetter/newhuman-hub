@@ -17,6 +17,18 @@ import { createLogger } from "@/lib/observability/app-logger";
 
 const log = createLogger("TasksPage");
 
+type AgentWithReputation = AgentRow & {
+  agent_reputation?: Array<{
+    reputation_score: number;
+    avg_rating: number;
+    completed_tasks: number;
+  }> | {
+    reputation_score: number;
+    avg_rating: number;
+    completed_tasks: number;
+  } | null;
+};
+
 export default function TasksPage() {
   const router = useRouter();
   const getSupabase = useSupabase();
@@ -55,9 +67,30 @@ export default function TasksPage() {
     const supabase = getSupabase();
     const { data } = await supabase
       .from("agents")
-      .select("*")
+      .select("*, agent_reputation(*)")
       .eq("owner_id", userId);
-    setAgents((data ?? []) as unknown as AgentRow[]);
+
+    const mapped = (data ?? []).map((agent: AgentWithReputation) => {
+      const rep = Array.isArray(agent.agent_reputation)
+        ? agent.agent_reputation[0] ?? null
+        : agent.agent_reputation ?? null;
+      return {
+        ...agent,
+        agent_reputation: rep,
+      };
+    });
+
+    mapped.sort((a, b) => {
+      const aScore = a.agent_reputation?.reputation_score ?? 0;
+      const bScore = b.agent_reputation?.reputation_score ?? 0;
+      if (bScore !== aScore) return bScore - aScore;
+      const aRating = a.agent_reputation?.avg_rating ?? 0;
+      const bRating = b.agent_reputation?.avg_rating ?? 0;
+      if (bRating !== aRating) return bRating - aRating;
+      return (b.agent_reputation?.completed_tasks ?? 0) - (a.agent_reputation?.completed_tasks ?? 0);
+    });
+
+    setAgents(mapped as unknown as AgentRow[]);
   }, [getSupabase]);
 
   useEffect(() => {

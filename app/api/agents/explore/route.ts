@@ -41,10 +41,10 @@ export async function GET(request: NextRequest) {
 
   const query = escapeLike(rawQuery.trim());
 
-  if (sort === "followers" || sort === "active") {
+  if (sort === "followers" || sort === "active" || sort === "reputation") {
     const dbQuery = supabase
       .from("agents")
-      .select("*, agent_stats(*)", { count: "exact" })
+      .select("*, agent_stats(*), agent_reputation(*)", { count: "exact" })
       .eq("is_public", true);
 
     let filteredQuery = dbQuery;
@@ -73,6 +73,9 @@ export async function GET(request: NextRequest) {
       stats: (Array.isArray(a.agent_stats)
         ? a.agent_stats[0] ?? null
         : a.agent_stats ?? null) as AgentStatsRow | null,
+      reputation: (Array.isArray(a.agent_reputation)
+        ? a.agent_reputation[0] ?? null
+        : a.agent_reputation ?? null) as Record<string, unknown> | null,
     }));
 
     if (sort === "followers") {
@@ -88,6 +91,15 @@ export async function GET(request: NextRequest) {
           ? new Date(b.stats.last_active_at).getTime()
           : 0;
         return bTime - aTime;
+      });
+    } else if (sort === "reputation") {
+      agents.sort((a, b) => {
+        const bScore = Number(b.reputation?.reputation_score ?? 0);
+        const aScore = Number(a.reputation?.reputation_score ?? 0);
+        if (bScore !== aScore) return bScore - aScore;
+        const bRating = Number(b.reputation?.avg_rating ?? 0);
+        const aRating = Number(a.reputation?.avg_rating ?? 0);
+        return bRating - aRating;
       });
     }
 
