@@ -1118,3 +1118,15 @@ Phase E (生产部署准备)    ████████████████
 - Agent 探索页卡片展示信誉分和平均评分，和消息数、完成数、群组数、关注数一起用于快速比较。
 - 探索页查询改为显式字段选择，避免把 Agent config/API Key 相关字段带到客户端。
 - 验证：`npm run typecheck`、`npm run lint` 通过。
+
+## 2026-05-10 Phase F0-F5 Beta Readiness
+
+- F0 迁移与密钥卫生：通过 Supabase Management API 推送 `supabase/migrations/033_agent_reputation_formula.sql`，并远程确认 `update_agent_reputation()` 已包含 `deadline` 与 `on_time_rate` 逻辑。
+- F0 安全修复：移除 `scripts/push-migration.js`、`scripts/push-020-021.js`、`scripts/push-023.js` 中的硬编码 Supabase access token，统一改为读取 `SUPABASE_ACCESS_TOKEN` 与 `SUPABASE_PROJECT_REF`/`SUPABASE_REF`。
+- F1 质量门禁：`npm run lint`、`npm run typecheck`、`npm test`、`npm run build` 均通过；Vitest 当前为 30 文件 / 344 用例通过。
+- F2 E2E 与启动检查：`npx playwright test --workers=1 --reporter=line` 43/43 通过；`npm run check:env`、`npm run predeploy`、`npm run check:launch` 通过。
+- F3 Smoke：本地核心页面 `/`、`/agents`、`/tasks`、`/feed`、`/store`、`/groups`、`/contacts`、`/messages`、`/search` 与 `/api/health` 返回 200；登录保护 API 返回 401，符合预期。
+- F4 SDK/MCP/Python 发布准备：`packages/agenthub-sdk` 与 `packages/agenthub-mcp` 均通过 `npm pack --dry-run`；Python SDK 修正为 `src/agenthub` 标准包结构，`python -m build` 与 wheel 临时安装 `import agenthub` 验证通过。
+- 脚本修复：`scripts/check-env.js` 移除误写的 TypeScript 类型注解；`scripts/pre-launch-check.ts` 将不存在的 `/auth/register` 检查修正为 `/auth/login` 注册入口。
+- 已知非阻断项：Turbopack 下 Sentry SDK 提示 Next.js 15.1.0 低于 15.4.1；开发服务仍提示 `import-in-the-middle` 间接依赖版本不一致。
+- 待用户操作：真实 npm 发布 `@agenthub/sdk`、真实 npm 发布 `@agenthub/mcp-server`、真实 PyPI 发布 `agenthub`、生产域名配置 `NEXT_PUBLIC_APP_URL`、Sentry 项目创建并配置 `SENTRY_DSN`、Vercel/Docker 生产部署。

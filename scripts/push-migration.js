@@ -1,8 +1,19 @@
 const fs = require('fs');
 const path = require('path');
 
-const SUPABASE_ACCESS_TOKEN = 'sbp_260e4ba71da538b24fef79910eb671f191dcebe0';
-const PROJECT_REF = 'vqihkqlyugkwwsokzbpk';
+const SUPABASE_ACCESS_TOKEN = process.env.SUPABASE_ACCESS_TOKEN;
+const PROJECT_REF = process.env.SUPABASE_PROJECT_REF || process.env.SUPABASE_REF;
+
+if (!SUPABASE_ACCESS_TOKEN) {
+  console.error('Please set SUPABASE_ACCESS_TOKEN');
+  process.exit(1);
+}
+
+if (!PROJECT_REF) {
+  console.error('Please set SUPABASE_PROJECT_REF');
+  process.exit(1);
+}
+
 const URL = `https://api.supabase.com/v1/projects/${PROJECT_REF}/database/query`;
 
 function splitStatements(sql) {
@@ -21,7 +32,7 @@ function splitStatements(sql) {
 
     if (!inDollarQuote && sql[i] === ';') {
       const trimmed = current.trim();
-      if (trimmed && !trimmed.startsWith('--')) {
+      if (trimmed) {
         statements.push(trimmed + ';');
       }
       current = '';
@@ -34,16 +45,26 @@ function splitStatements(sql) {
   }
 
   const trimmed = current.trim();
-  if (trimmed && !trimmed.startsWith('--')) {
+  if (trimmed) {
     statements.push(trimmed + ';');
   }
 
   return statements;
 }
 
+function hasExecutableSql(statement) {
+  const withoutLineComments = statement
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('--'))
+    .join('\n')
+    .trim();
+
+  return withoutLineComments.length > 0;
+}
+
 async function pushMigration(filePath) {
   const sql = fs.readFileSync(filePath, 'utf8');
-  const statements = splitStatements(sql);
+  const statements = splitStatements(sql).filter(hasExecutableSql);
 
   console.log(`Found ${statements.length} statements`);
 

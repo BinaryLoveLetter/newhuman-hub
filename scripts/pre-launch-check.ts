@@ -12,7 +12,7 @@ const CHECKS: { name: string; url: string; method: string; statusMin: number; st
   { name: "商店", url: "/store", method: "GET", statusMin: 200, statusMax: 299 },
   { name: "群组", url: "/groups", method: "GET", statusMin: 200, statusMax: 499 },
   { name: "登录页", url: "/auth/login", method: "GET", statusMin: 200, statusMax: 299 },
-  { name: "注册页", url: "/auth/register", method: "GET", statusMin: 200, statusMax: 299 },
+  { name: "注册入口", url: "/auth/login", method: "GET", statusMin: 200, statusMax: 299 },
   { name: "API Health", url: "/api/health", method: "GET", statusMin: 200, statusMax: 299 },
 ];
 

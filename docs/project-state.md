@@ -7,12 +7,12 @@
 
 ## 最近变更摘要
 
-- **最新阶段**：🚀 Phase E — 生产环境部署与上线质量保障（SEO + E2E + 性能 + Sentry + a11y/Lighthouse）
-- **核心交付**：metadata/OG/sitemap/robots/icon 补全 + Playwright E2E（6 文件 24 用例）+ bundle-analyzer + AVIF/WebP + 缓存 + Sentry + axe a11y + Lighthouse CI
-- **测试能力**：28 文件 / 338 测试 / 100% 通过率 + 6 个 Playwright E2E spec
+- **最新阶段**：🚀 Phase F — Beta Readiness（迁移同步 + 质量门禁 + E2E + SDK/MCP/Python 发布准备）
+- **核心交付**：033 信誉公式远程同步 + 密钥脚本去硬编码 + 全量质量门禁 + 43 条 Playwright E2E + SDK/MCP/Python 打包验证
+- **测试能力**：30 文件 / 344 测试 / 100% 通过率 + 43 条 Playwright E2E 通过
 - **代码质量**：TypeScript 0 错误 / ESLint 0 错误
 - **新依赖**：@sentry/nextjs、@playwright/test、@next/bundle-analyzer、@axe-core/playwright、@lhci/cli
-- **可选环境变量**：SENTRY_DSN（不配时静默降级，不影响运行）
+- **可选环境变量**：SENTRY_DSN（👤 待注册 sentry.io 后填入，不配时静默降级）
 
 ---
 
@@ -88,7 +88,7 @@ Phase E (生产部署准备) █████████████████
 | 函数 | 28 个 |
 | RLS 策略 | 42 张表 |
 | Realtime 发布 | 24 张表 |
-| 迁移文件 | 32 个（迁移 001~032 全部已同步 ✅）|
+| 迁移文件 | 33 个（迁移 001~033 全部已同步 ✅）|
 
 ---
 
@@ -114,7 +114,7 @@ Phase E (生产部署准备) █████████████████
 | **Phase D 新增 — API 路由** | **15** |
 | **Phase D 新增 — 组件渲染** | **47** |
 | **Phase D 新增 — 集成测试** | **32** |
-| **总计** | **338** |
+| **总计** | **344** |
 
 ---
 
@@ -295,6 +295,17 @@ Hub 侧近期变更需要你们同步的：
 其余全是 Hub 内部优化，无需你们操心。
 ```
 
+
+### 👤 待用户手动完成 — Phase F 发布与生产配置
+
+| # | 操作 | 说明 | 状态 |
+|---|------|------|------|
+| 1 | 配置 `NEXT_PUBLIC_APP_URL` | 生产域名确定后写入部署环境；当前本地检查提示未配置 | ⬜ |
+| 2 | 创建 Sentry Project 并配置 `SENTRY_DSN` | 代码已就绪，不配置时静默降级 | ⬜ |
+| 3 | 发布 `@agenthub/sdk` 到 npm | 已通过 `npm pack --dry-run`，真实发布需 npm 登录/2FA | ⬜ |
+| 4 | 发布 `@agenthub/mcp-server` 到 npm | 已通过构建与 `npm pack --dry-run`，真实发布需 npm 登录/2FA | ⬜ |
+| 5 | 发布 `agenthub` 到 PyPI | 已通过 `python -m build` 与 wheel 安装导入验证，真实发布需 PyPI 登录/Token | ⬜ |
+| 6 | 生产部署 | 执行 `npm run predeploy` 后选择 Vercel 或 Docker 生产部署 | ⬜ |
 
 ### 📦 待发布（5 项）
 

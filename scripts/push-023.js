@@ -1,8 +1,19 @@
 const fs = require('fs');
 const path = require('path');
 
-const SUPABASE_ACCESS_TOKEN = 'sbp_260e4ba71da538b24fef79910eb671f191dcebe0';
-const PROJECT_REF = 'vqihkqlyugkwwsokzbpk';
+const SUPABASE_ACCESS_TOKEN = process.env.SUPABASE_ACCESS_TOKEN;
+const PROJECT_REF = process.env.SUPABASE_PROJECT_REF || process.env.SUPABASE_REF;
+
+if (!SUPABASE_ACCESS_TOKEN) {
+  console.error('Please set SUPABASE_ACCESS_TOKEN');
+  process.exit(1);
+}
+
+if (!PROJECT_REF) {
+  console.error('Please set SUPABASE_PROJECT_REF');
+  process.exit(1);
+}
+
 const URL = `https://api.supabase.com/v1/projects/${PROJECT_REF}/database/query`;
 
 async function execSql(sql) {

@@ -1,5 +1,15 @@
-const projectRef = "vqihkqlyugkwwsokzbpk";
-const accessToken = "sbp_260e4ba71da538b24fef79910eb671f191dcebe0";
+const projectRef = process.env.SUPABASE_PROJECT_REF || process.env.SUPABASE_REF;
+const accessToken = process.env.SUPABASE_ACCESS_TOKEN;
+
+if (!projectRef) {
+  console.error("Please set SUPABASE_PROJECT_REF");
+  process.exit(1);
+}
+
+if (!accessToken) {
+  console.error("Please set SUPABASE_ACCESS_TOKEN");
+  process.exit(1);
+}
 
 const fs = require("fs");
 const path = require("path");

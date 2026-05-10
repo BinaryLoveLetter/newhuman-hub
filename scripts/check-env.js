@@ -14,14 +14,14 @@ const OPTIONAL_ENV_VARS = [
   { key: "NEXT_PUBLIC_APP_URL", desc: "上线时需改为实际域名" },
 ];
 
-function loadEnvFile(filePath: string): Record<string, string> {
+function loadEnvFile(filePath) {
   const fs = require("fs");
   const path = require("path");
 
   if (!fs.existsSync(filePath)) return {};
 
   const content = fs.readFileSync(filePath, "utf-8");
-  const env: Record<string, string> = {};
+  const env = {};
 
   for (const line of content.split("\n")) {
     const trimmed = line.trim();
