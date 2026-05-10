@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
       .select()
       .single();
 
-    if (error) return NextResponse.json({ error: "创建模板失败: " + error.message }, { status: 500 });
+    if (error) return NextResponse.json({ error: "创建模板失败" }, { status: 500 });
 
     return NextResponse.json({ success: true, template: data });
   } catch {
@@ -63,7 +63,7 @@ export async function DELETE(_request: NextRequest) {
     if (!id) return NextResponse.json({ error: "缺少模板ID" }, { status: 400 });
 
     const { error } = await supabase.from("tasks").delete().eq("id", id).eq("creator_id", user.id).eq("is_template", true);
-    if (error) return NextResponse.json({ error: "删除模板失败: " + error.message }, { status: 500 });
+    if (error) return NextResponse.json({ error: "删除模板失败" }, { status: 500 });
 
     return NextResponse.json({ success: true });
   } catch {

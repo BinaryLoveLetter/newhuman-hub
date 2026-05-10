@@ -1234,7 +1234,7 @@ package.json             — +scripts
    - UUID 格式验证 + 404 处理 + admin 权限检查
 
 3. **确认 admin API Key** — 已生成并提供给对方
-   - Key: `ah_ad_5139943141c18794ebddfbaddea7a23faecd539b5957e189b2924ccdaee9592f`
+   - Key: `ah_ad_xxx`
 
 ### 修改文件
 

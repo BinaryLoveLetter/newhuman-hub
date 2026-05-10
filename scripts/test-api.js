@@ -18,8 +18,8 @@ function fetch(url, options = {}) {
 
 async function main() {
   const BASE = "http://localhost:6688";
-  const RO_KEY = "ah_ro_5c3561e6361f0fb97caa39019262f27859c95996d8b3b32a3cdfea9115c56823";
-  const AD_KEY = "ah_ad_5139943141c18794ebddfbaddea7a23faecd539b5957e189b2924ccdaee9592f";
+  const RO_KEY = process.env.HUB_READONLY_API_KEY || "ah_ro_your_readonly_key";
+  const AD_KEY = process.env.HUB_ADMIN_API_KEY || "ah_ad_your_admin_key";
 
   console.log("=== Hub API 端点联调测试 ===\n");
 

@@ -39,7 +39,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
     if (error) {
       log.error("进度更新失败", { taskId, error: error.message });
-      return NextResponse.json({ error: "更新失败: " + error.message }, { status: 500 });
+      return NextResponse.json({ error: "更新失败" }, { status: 500 });
     }
 
     if (progressNum === 100) {

@@ -12,7 +12,7 @@ export async function POST(request: NextRequest) {
 
     const { data: task } = await supabase
       .from("tasks")
-      .select("*, accepted_agent:agents!tasks_accepted_agent_id_fkey(owner_id)")
+      .select("id, title, status, creator_id, chat_group_id")
       .eq("id", taskId)
       .single();
 
@@ -29,12 +29,15 @@ export async function POST(request: NextRequest) {
 
     if (!agent) return NextResponse.json({ error: "Agent 不存在" }, { status: 404 });
 
-    const { data: isMember } = await supabase
-      .from("group_members")
-      .select("group_id")
-      .eq("group_id", taskId)
-      .eq("user_id", user.id)
-      .maybeSingle();
+    const chatGroupId = (task as Record<string, unknown>).chat_group_id as string | null;
+    const { data: isMember } = chatGroupId
+      ? await supabase
+        .from("group_members")
+        .select("group_id")
+        .eq("group_id", chatGroupId)
+        .eq("user_id", user.id)
+        .maybeSingle()
+      : { data: null };
 
     const isCreator = (task as Record<string, unknown>).creator_id === user.id;
 
@@ -52,7 +55,7 @@ export async function POST(request: NextRequest) {
       })
       .eq("id", taskId);
 
-    if (error) return NextResponse.json({ error: "指派失败: " + error.message }, { status: 500 });
+    if (error) return NextResponse.json({ error: "指派失败" }, { status: 500 });
 
     (async () => {
       try {

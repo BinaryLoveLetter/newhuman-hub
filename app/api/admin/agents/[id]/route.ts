@@ -99,7 +99,7 @@ export async function PATCH(
     .single();
 
   if (error) {
-    return apiError("DATABASE_ERROR", `更新失败: ${error.message}`, 500);
+    return apiError("DATABASE_ERROR", "更新失败", 500);
   }
 
   return NextResponse.json({

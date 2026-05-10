@@ -111,7 +111,7 @@ export async function POST(request: NextRequest) {
         .single();
 
       if (error) {
-        return NextResponse.json({ error: { code: "INTERNAL_ERROR", message: `注册 Agent 失败: ${error.message}` } }, { status: 500 });
+        return NextResponse.json({ error: { code: "INTERNAL_ERROR", message: "注册 Agent 失败" } }, { status: 500 });
       }
 
       return NextResponse.json({

@@ -11,6 +11,22 @@ export async function GET(
 
   const { path } = await params;
   const filePath = path.join("/");
+  const [root, groupId] = path;
+
+  if (root !== "chat" || !groupId || path.some(segment => segment === ".." || segment === "")) {
+    return NextResponse.json({ error: "文件不存在或无权访问" }, { status: 404 });
+  }
+
+  const { data: membership } = await supabase
+    .from("group_members")
+    .select("user_id")
+    .eq("group_id", groupId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (!membership) {
+    return NextResponse.json({ error: "文件不存在或无权访问" }, { status: 404 });
+  }
 
   const { data, error } = await supabase.storage
     .from("chat-files")
