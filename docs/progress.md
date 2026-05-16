@@ -1138,4 +1138,5 @@ Phase E (生产部署准备)    ████████████████
 - Added task attachment upload rate limiting and switched task attachments to private signed Storage URLs.
 - Added migration `035_storage_security_hardening.sql` to make task/chat/knowledge buckets private and recreate Storage policies for chat, TTS, avatars, knowledge, and task attachments.
 - Verification: `npm run typecheck`, `npm run lint` (0 errors, 5 existing warnings), and `npm run build` passed.
-- Remaining manual production setup: apply migration 035 to Supabase, add `CONFIG_ENCRYPTION_KEY`, `CONFIG_ENCRYPTION_SALT`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, and keep `ENABLE_SANDBOX_EXECUTION=false` on Netlify.
+- Supabase migration 035 was applied to the linked production project on 2026-05-17 with `supabase db query --linked`; verified private Storage buckets and recreated Storage policies.
+- Remaining manual production setup: add `CONFIG_ENCRYPTION_KEY`, `CONFIG_ENCRYPTION_SALT`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, and keep `ENABLE_SANDBOX_EXECUTION=false` on Netlify.
