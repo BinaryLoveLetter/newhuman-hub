@@ -11,8 +11,8 @@ import { NavBar } from "@/components/nav-bar";
 import { AuthPromptBanner } from "@/components/auth-prompt-banner";
 import { DeployDialog } from "@/components/deploy-dialog";
 import { useToast } from "@/components/ui/toast";
-import { Store, Search, Bot, Star, Download, Loader2, Rocket } from "lucide-react";
-import type { UserRow } from "@/lib/connector/types";
+import { Store, Search, Bot, Star, Download, Loader2, Rocket, FileCheck, ShieldCheck } from "lucide-react";
+import type { UserRow, AgentReviewRow } from "@/lib/connector/types";
 
 const CATEGORY_OPTIONS = [
   { value: "", label: "全部" },
@@ -52,6 +52,8 @@ export default function StorePage() {
   const [deploying, setDeploying] = useState<string | null>(null);
   const [deployDialogOpen, setDeployDialogOpen] = useState(false);
   const [deployTarget, setDeployTarget] = useState<StoreAgent | null>(null);
+  const [reviewScores, setReviewScores] = useState<Record<string, { score: number; passed: boolean }>>({});
+  const [sortByScore, setSortByScore] = useState(false);
 
   const loadStoreAgents = useCallback(async (cat?: string, q?: string) => {
     try {
@@ -60,11 +62,33 @@ export default function StorePage() {
       if (q) params.set("search", q);
       const res = await fetch(`/api/store/list?${params.toString()}`);
       const data = await res.json();
-      setAgents(data.agents ?? []);
+      const items = (data.agents ?? []) as StoreAgent[];
+      setAgents(items);
+
+      // 获取审查评分
+      if (items.length > 0) {
+        const supabase = getSupabase();
+        const agentIds = items.map((i) => i.agent_id);
+        const { data: reviews } = await supabase
+          .from("agent_reviews")
+          .select("agent_id, overall_score, passed")
+          .in("agent_id", agentIds)
+          .order("created_at", { ascending: false });
+
+        if (reviews) {
+          const map: Record<string, { score: number; passed: boolean }> = {};
+          for (const r of reviews as unknown as AgentReviewRow[]) {
+            if (!map[r.agent_id]) {
+              map[r.agent_id] = { score: r.overall_score, passed: r.passed };
+            }
+          }
+          setReviewScores(map);
+        }
+      }
     } catch {
       setAgents([]);
     }
-  }, []);
+  }, [getSupabase]);
 
   useEffect(() => {
     const supabase = getSupabase();
@@ -167,6 +191,27 @@ export default function StorePage() {
                 {opt.label}
               </Button>
             ))}
+            <Button
+              variant={sortByScore ? "default" : "outline"}
+              size="sm"
+              className="gap-1"
+              onClick={() => {
+                setSortByScore(!sortByScore);
+                if (!sortByScore) {
+                  const sorted = [...agents].sort(
+                    (a, b) =>
+                      (reviewScores[b.agent_id]?.score ?? -1) -
+                      (reviewScores[a.agent_id]?.score ?? -1)
+                  );
+                  setAgents(sorted);
+                } else {
+                  loadStoreAgents(category, search);
+                }
+              }}
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+              按评分
+            </Button>
           </div>
         </div>
 
@@ -211,6 +256,20 @@ export default function StorePage() {
                         <Download className="h-4 w-4" />
                         可部署
                       </span>
+                      {reviewScores[item.agent_id] && (
+                        <span
+                          className={`flex items-center gap-1 font-semibold ${
+                            reviewScores[item.agent_id].score >= 80
+                              ? "text-green-500"
+                              : reviewScores[item.agent_id].score >= 60
+                              ? "text-yellow-500"
+                              : "text-red-500"
+                          }`}
+                        >
+                          <FileCheck className="h-4 w-4" />
+                          {reviewScores[item.agent_id].score}分
+                        </span>
+                      )}
                     </div>
                     <Button
                       className="gap-1"

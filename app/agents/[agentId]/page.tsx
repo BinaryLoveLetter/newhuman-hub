@@ -28,17 +28,21 @@ import {
   Loader2,
   Settings,
   Star,
-  Shield,
+  Shield as ShieldIcon,
   Trophy,
   Brain,
   BookOpen,
   TrendingUp,
+  ShieldCheck,
+  AlertTriangle,
+  FileCheck,
 } from "lucide-react";
 import type {
   UserRow,
   AgentRow,
   AgentStatsRow,
   AgentStatus,
+  AgentReviewRow,
 } from "@/lib/connector/types";
 import type { TablesRow } from "@/lib/supabase/database.types";
 import { insertData, updateData } from "@/lib/supabase/typed-client";
@@ -92,6 +96,8 @@ export default function AgentProfilePage() {
   const [groups, setGroups] = useState<AgentGroup[]>([]);
   const [reviews, setReviews] = useState<AgentReview[]>([]);
   const [reputation, setReputation] = useState<ReputationData | null>(null);
+  const [autoReview, setAutoReview] = useState<AgentReviewRow | null>(null);
+  const [reviewLoading, setReviewLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [followLoading, setFollowLoading] = useState(false);
   const [statusLoading, setStatusLoading] = useState(false);
@@ -199,8 +205,36 @@ export default function AgentProfilePage() {
       setReviews(mapped);
     }
 
+    // 加载自动审查结果
+    const { data: reviewRows } = await supabase
+      .from("agent_reviews")
+      .select("*")
+      .eq("agent_id", agentId)
+      .order("created_at", { ascending: false })
+      .limit(1);
+
+    if (reviewRows && reviewRows.length > 0) {
+      setAutoReview(reviewRows[0] as unknown as AgentReviewRow);
+    }
+
     setLoading(false);
   }, [agentId, router, getSupabase]);
+
+  async function triggerReview() {
+    if (!agent || reviewLoading) return;
+    setReviewLoading(true);
+    try {
+      const res = await fetch(`/api/agents/${agentId}/review`, { method: "POST" });
+      if (res.ok) {
+        const data = await res.json();
+        setAutoReview(data.review as unknown as AgentReviewRow);
+      }
+    } catch {
+      // ignore
+    } finally {
+      setReviewLoading(false);
+    }
+  }
 
   useEffect(() => {
     loadData();
@@ -320,7 +354,7 @@ export default function AgentProfilePage() {
                   {reputation.level >= 4 ? (
                     <Trophy className="h-4 w-4 text-yellow-500" />
                   ) : reputation.level >= 3 ? (
-                    <Shield className="h-4 w-4 text-blue-500" />
+                    <ShieldIcon className="h-4 w-4 text-blue-500" />
                   ) : (
                     <Star className="h-4 w-4 text-muted-foreground" />
                   )}
@@ -390,6 +424,10 @@ export default function AgentProfilePage() {
             <TabsTrigger value="analytics" className="gap-1">
               <TrendingUp className="h-3.5 w-3.5" />
               数据分析
+            </TabsTrigger>
+            <TabsTrigger value="auto_review" className="gap-1">
+              <FileCheck className="h-3.5 w-3.5" />
+              质量审查
             </TabsTrigger>
             {isOwner && (
               <>
@@ -601,6 +639,166 @@ export default function AgentProfilePage() {
 
           <TabsContent value="analytics">
             <AnalyticsDashboard agentId={agentId} />
+          </TabsContent>
+
+          <TabsContent value="auto_review">
+            <Card>
+              <CardHeader className="pb-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle className="text-lg flex items-center gap-2">
+                      <FileCheck className="h-5 w-5 text-primary" />
+                      自动质量审查
+                    </CardTitle>
+                    <CardDescription>
+                      从代码质量、功能完整性、安全性和社区标准四个维度自动评估
+                    </CardDescription>
+                  </div>
+                  {isOwner && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={triggerReview}
+                      disabled={reviewLoading}
+                    >
+                      {reviewLoading ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        "重新审查"
+                      )}
+                    </Button>
+                  )}
+                </div>
+              </CardHeader>
+              <CardContent>
+                {autoReview ? (
+                  <div className="space-y-6">
+                    <div className="flex items-center gap-4">
+                      <div className="relative flex h-24 w-24 items-center justify-center rounded-full border-4 border-muted">
+                        <div
+                          className="absolute inset-0 rounded-full"
+                          style={{
+                            background: `conic-gradient(${
+                              autoReview.overall_score >= 80
+                                ? "#22c55e"
+                                : autoReview.overall_score >= 60
+                                ? "#eab308"
+                                : "#ef4444"
+                            } ${(autoReview.overall_score / 100) * 360}deg, transparent 0)`,
+                            mask: "radial-gradient(transparent 60%, black 61%)",
+                            WebkitMask: "radial-gradient(transparent 60%, black 61%)",
+                          }}
+                        />
+                        <span className="relative text-2xl font-bold">
+                          {autoReview.overall_score}
+                        </span>
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xl font-bold">
+                            {autoReview.overall_score} / 100
+                          </span>
+                          {autoReview.passed ? (
+                            <Badge variant="default" className="gap-1 bg-green-500">
+                              <ShieldCheck className="h-3.5 w-3.5" />
+                              审查通过
+                            </Badge>
+                          ) : (
+                            <Badge variant="destructive" className="gap-1">
+                              <AlertTriangle className="h-3.5 w-3.5" />
+                              需要改进
+                            </Badge>
+                          )}
+                        </div>
+                        <p className="text-sm text-muted-foreground mt-1">
+                          及格线: {autoReview.overall_score >= 60 ? "已达标" : "未达标"} · 通过阈值: 60分
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {[
+                        { key: "code_quality_score", label: "代码质量", max: 25 },
+                        { key: "functionality_score", label: "功能完整性", max: 25 },
+                        { key: "security_score", label: "安全性", max: 25 },
+                        { key: "community_score", label: "社区标准", max: 25 },
+                      ].map((dim) => {
+                        const score = (autoReview as unknown as Record<string, unknown>)[dim.key] as number;
+                        const pct = (score / dim.max) * 100;
+                        return (
+                          <div key={dim.key} className="rounded-lg border p-3">
+                            <div className="flex items-center justify-between mb-2">
+                              <span className="text-sm font-medium">{dim.label}</span>
+                              <span className="text-sm font-bold">
+                                {score} / {dim.max}
+                              </span>
+                            </div>
+                            <div className="h-2 rounded-full bg-muted">
+                              <div
+                                className={`h-2 rounded-full transition-all ${
+                                  pct >= 80 ? "bg-green-500" : pct >= 60 ? "bg-yellow-500" : "bg-red-500"
+                                }`}
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {autoReview.suggestions &&
+                      Array.isArray(autoReview.suggestions) &&
+                      (autoReview.suggestions as unknown[]).length > 0 && (
+                        <div>
+                          <h4 className="text-sm font-semibold mb-2 flex items-center gap-1">
+                            <AlertTriangle className="h-4 w-4 text-yellow-500" />
+                            改进建议
+                          </h4>
+                          <ul className="space-y-1.5">
+                            {(autoReview.suggestions as unknown[]).map((s, i) => (
+                              <li
+                                key={i}
+                                className="text-sm text-muted-foreground flex items-start gap-2"
+                              >
+                                <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-yellow-500" />
+                                {String(s)}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+
+                    <p className="text-xs text-muted-foreground">
+                      审查时间: {new Date(autoReview.created_at).toLocaleString("zh-CN")}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="py-8 text-center text-muted-foreground">
+                    <FileCheck className="mx-auto mb-4 h-12 w-12 opacity-50" />
+                    <p className="mb-2">暂无审查数据</p>
+                    <p className="text-sm">
+                      {isOwner
+                        ? "提交 Agent 上架审核后将自动触发质量审查"
+                        : "该 Agent 尚未经过质量审查"}
+                    </p>
+                    {isOwner && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="mt-4"
+                        onClick={triggerReview}
+                        disabled={reviewLoading}
+                      >
+                        {reviewLoading ? (
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        ) : null}
+                        手动触发审查
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
           </TabsContent>
 
           {isOwner && (

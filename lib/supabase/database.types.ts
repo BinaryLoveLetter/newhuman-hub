@@ -446,6 +446,66 @@ export interface Database {
         };
         Relationships: [];
       };
+      agent_reviews: {
+        Row: {
+          id: string;
+          agent_id: string;
+          reviewer_type: string;
+          reviewer_id: string | null;
+          overall_score: number;
+          code_quality_score: number;
+          functionality_score: number;
+          security_score: number;
+          community_score: number;
+          checks: Json;
+          suggestions: Json;
+          report: string;
+          passed: boolean;
+          version: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          agent_id: string;
+          reviewer_type?: string;
+          reviewer_id?: string | null;
+          overall_score?: number;
+          code_quality_score?: number;
+          functionality_score?: number;
+          security_score?: number;
+          community_score?: number;
+          checks?: Json;
+          suggestions?: Json;
+          report?: string;
+          passed?: boolean;
+          version?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          agent_id?: string;
+          reviewer_type?: string;
+          reviewer_id?: string | null;
+          overall_score?: number;
+          code_quality_score?: number;
+          functionality_score?: number;
+          security_score?: number;
+          community_score?: number;
+          checks?: Json;
+          suggestions?: Json;
+          report?: string;
+          passed?: boolean;
+          version?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "agent_reviews_agent_id_fkey"; columns: ["agent_id"]; referencedRelation: "agents"; referencedColumns: ["id"] },
+          { foreignKeyName: "agent_reviews_reviewer_id_fkey"; columns: ["reviewer_id"]; referencedRelation: "users"; referencedColumns: ["id"] },
+        ];
+      };
       agent_logs: {
         Row: {
           id: string;

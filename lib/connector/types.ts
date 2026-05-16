@@ -171,6 +171,26 @@ export interface TaskReviewRow {
   created_at: string;
 }
 
+/** Agent 自动审查行 */
+export interface AgentReviewRow {
+  id: string;
+  agent_id: string;
+  reviewer_type: "system" | "admin" | "user";
+  reviewer_id: string | null;
+  overall_score: number;
+  code_quality_score: number;
+  functionality_score: number;
+  security_score: number;
+  community_score: number;
+  checks: Record<string, unknown>;
+  suggestions: Record<string, unknown>[];
+  report: string;
+  passed: boolean;
+  version: number;
+  created_at: string;
+  updated_at: string;
+}
+
 /** Agent 信誉评分行 */
 export interface AgentReputationRow {
   agent_id: string;

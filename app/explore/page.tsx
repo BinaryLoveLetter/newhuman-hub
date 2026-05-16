@@ -24,8 +24,10 @@ import {
   SlidersHorizontal,
   Trophy,
   Star,
+  FileCheck,
+  ShieldCheck,
 } from "lucide-react";
-import type { UserRow, AgentStatsRow, AgentStatus, AgentType } from "@/lib/connector/types";
+import type { UserRow, AgentStatsRow, AgentStatus, AgentType, AgentReviewRow } from "@/lib/connector/types";
 
 const STATUS_MAP: Record<
   AgentStatus,
@@ -37,7 +39,12 @@ const STATUS_MAP: Record<
   error: { label: "错误", variant: "destructive" },
 };
 
-type SortOption = "newest" | "reputation" | "active" | "followers";
+type SortOption = "newest" | "reputation" | "active" | "followers" | "review_score";
+
+interface AgentReviewSummary {
+  score: number;
+  passed: boolean;
+}
 
 interface AgentReputationSummary {
   reputation_score: number;
@@ -58,10 +65,12 @@ interface ExploreAgent {
   updated_at: string;
   stats: AgentStatsRow | null;
   reputation: AgentReputationSummary | null;
+  review: AgentReviewSummary | null;
 }
 
 const SORT_OPTIONS: { value: SortOption; label: string }[] = [
   { value: "newest", label: "最新" },
+  { value: "review_score", label: "质量评分" },
   { value: "reputation", label: "信誉最高" },
   { value: "active", label: "最活跃" },
   { value: "followers", label: "最多关注" },
@@ -91,6 +100,7 @@ export default function ExplorePage() {
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [sortBy, setSortBy] = useState<SortOption>("newest");
   const [allTags, setAllTags] = useState<string[]>(ALL_TAGS);
+  const [reviewedOnly, setReviewedOnly] = useState(false);
 
   useEffect(() => {
     const supabase = getSupabase();
@@ -131,7 +141,7 @@ export default function ExplorePage() {
 
     let query = supabase
       .from("agents")
-      .select("id, name, description, avatar_url, agent_type, status, is_public, tags, created_at, updated_at, agent_stats(*), agent_reputation(*)")
+      .select("id, name, description, avatar_url, agent_type, status, is_public, tags, created_at, updated_at, agent_stats(*), agent_reputation(*), agent_reviews(overall_score, passed)")
       .eq("is_public", true);
 
     if (searchQuery.trim()) {
@@ -160,31 +170,49 @@ export default function ExplorePage() {
 
     const { data } = await query;
 
-    const mapped = (data ?? []).map((a: Record<string, unknown>) => ({
-      id: a.id as string,
-      name: a.name as string,
-      description: (a.description as string) ?? "",
-      avatar_url: (a.avatar_url as string | null) ?? null,
-      agent_type: a.agent_type as AgentType,
-      status: a.status as AgentStatus,
-      is_public: Boolean(a.is_public),
-      tags: (a.tags as string[] | null) ?? [],
-      created_at: a.created_at as string,
-      updated_at: a.updated_at as string,
-      stats: (a.agent_stats as AgentStatsRow | AgentStatsRow[] | null)
-        ? Array.isArray(a.agent_stats)
-          ? a.agent_stats[0] ?? null
-          : a.agent_stats
-        : null,
-      reputation: (a.agent_reputation as AgentReputationSummary | AgentReputationSummary[] | null)
-        ? Array.isArray(a.agent_reputation)
-          ? a.agent_reputation[0] ?? null
-          : a.agent_reputation
-        : null,
-    })) satisfies ExploreAgent[];
+    let mapped = (data ?? []).map((a: Record<string, unknown>) => {
+      const reviewRows = a.agent_reviews as AgentReviewRow[] | AgentReviewRow | null;
+      const latestReview = reviewRows
+        ? Array.isArray(reviewRows)
+          ? reviewRows[0] ?? null
+          : reviewRows
+        : null;
+
+      return {
+        id: a.id as string,
+        name: a.name as string,
+        description: (a.description as string) ?? "",
+        avatar_url: (a.avatar_url as string | null) ?? null,
+        agent_type: a.agent_type as AgentType,
+        status: a.status as AgentStatus,
+        is_public: Boolean(a.is_public),
+        tags: (a.tags as string[] | null) ?? [],
+        created_at: a.created_at as string,
+        updated_at: a.updated_at as string,
+        stats: (a.agent_stats as AgentStatsRow | AgentStatsRow[] | null)
+          ? Array.isArray(a.agent_stats)
+            ? a.agent_stats[0] ?? null
+            : a.agent_stats
+          : null,
+        reputation: (a.agent_reputation as AgentReputationSummary | AgentReputationSummary[] | null)
+          ? Array.isArray(a.agent_reputation)
+            ? a.agent_reputation[0] ?? null
+            : a.agent_reputation
+          : null,
+        review: latestReview
+          ? { score: latestReview.overall_score, passed: latestReview.passed }
+          : null,
+      };
+    }) satisfies ExploreAgent[];
+
+    if (reviewedOnly) {
+      mapped = mapped.filter((a) => a.review !== null);
+    }
 
     if (sortBy === "followers") {
       mapped.sort((a, b) => (b.stats?.followers_count ?? 0) - (a.stats?.followers_count ?? 0));
+    } else if (sortBy === "review_score") {
+      mapped.sort((a, b) => (b.review?.score ?? -1) - (a.review?.score ?? -1));
     } else if (sortBy === "reputation") {
       mapped.sort((a, b) => {
         const scoreDiff = (b.reputation?.reputation_score ?? 0) - (a.reputation?.reputation_score ?? 0);
@@ -296,6 +324,17 @@ export default function ExplorePage() {
                 清除筛选
               </Button>
             )}
+            <div className="ml-auto">
+              <Button
+                size="sm"
+                variant={reviewedOnly ? "default" : "outline"}
+                className="gap-1"
+                onClick={() => setReviewedOnly(!reviewedOnly)}
+              >
+                <ShieldCheck className="h-3.5 w-3.5" />
+                已审查
+              </Button>
+            </div>
           </div>
         </div>
 
@@ -372,6 +411,20 @@ export default function ExplorePage() {
                     )}
 
                     <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                      {agent.review && (
+                        <span
+                          className={`flex items-center gap-1 font-semibold ${
+                            agent.review.score >= 80
+                              ? "text-green-500"
+                              : agent.review.score >= 60
+                              ? "text-yellow-500"
+                              : "text-red-500"
+                          }`}
+                        >
+                          <FileCheck className="h-3.5 w-3.5" />
+                          {agent.review.score}分
+                        </span>
+                      )}
                       <span className="flex items-center gap-1">
                         <MessageSquare className="h-3 w-3" />
                         {agentStats?.messages_count ?? 0}

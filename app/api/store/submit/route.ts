@@ -4,6 +4,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { updateData } from "@/lib/supabase/typed-client";
 import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 import { authenticateApiKey } from "@/lib/middleware/api-key-auth";
+import { createLogger } from "@/lib/observability/app-logger";
+
+const log = createLogger("StoreSubmitAPI");
 
 export async function POST(request: NextRequest) {
   try {
@@ -60,6 +63,20 @@ export async function POST(request: NextRequest) {
       .eq("agent_id", agentId);
 
     if (updateError) return NextResponse.json({ error: "提交审核失败" }, { status: 500 });
+
+    // 异步触发自动审查，不阻塞提交响应
+    import("@/lib/review").then(({ agentReviewEngine }) => {
+      agentReviewEngine.review(agentId, { saveToDb: true })
+        .then((report) => {
+          log.info("自动审查完成", { agentId, score: report.overallScore, passed: report.passed });
+          if (report.passed && report.overallScore >= 80) {
+            log.info("Agent 自动审查高分通过", { agentId, score: report.overallScore });
+          }
+        })
+        .catch((err) => {
+          log.error("自动审查失败", { error: err instanceof Error ? err.message : String(err), agentId });
+        });
+    });
 
     return NextResponse.json({ success: true, message: "Agent 已提交上架审核", agentId });
   } catch {

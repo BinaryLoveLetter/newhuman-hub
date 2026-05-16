@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { ArrowRight, Sparkles, FileCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import type { AgentReviewRow } from "@/lib/connector/types";
 
 interface RecAgent {
   id: string;
@@ -13,6 +14,7 @@ interface RecAgent {
   description: string;
   reason: string;
   score: number;
+  reviewScore?: number;
 }
 
 export function RecommendedAgents() {
@@ -30,7 +32,33 @@ export function RecommendedAgents() {
         });
         if (res.ok) {
           const data = await res.json();
-          setAgents(data.agents ?? []);
+          const agentList = (data.agents ?? []) as RecAgent[];
+
+          // 获取审查评分
+          if (agentList.length > 0) {
+            const ids = agentList.map((a) => a.id);
+            const { data: reviews } = await supabase
+              .from("agent_reviews")
+              .select("agent_id, overall_score")
+              .in("agent_id", ids)
+              .order("created_at", { ascending: false });
+
+            if (reviews) {
+              const scoreMap: Record<string, number> = {};
+              for (const r of reviews as unknown as AgentReviewRow[]) {
+                if (!(r.agent_id in scoreMap)) {
+                  scoreMap[r.agent_id] = r.overall_score;
+                }
+              }
+              for (const agent of agentList) {
+                if (scoreMap[agent.id] !== undefined) {
+                  agent.reviewScore = scoreMap[agent.id];
+                }
+              }
+            }
+          }
+
+          setAgents(agentList);
         }
       } catch {}
     })();
@@ -66,6 +94,12 @@ export function RecommendedAgents() {
             <p className="mb-1 text-[11px] text-muted-foreground line-clamp-2">
               {agent.description}
             </p>
+            {agent.reviewScore !== undefined && (
+              <p className="mb-1 text-[10px] font-semibold flex items-center gap-0.5 text-green-500">
+                <FileCheck className="h-3 w-3" />
+                {agent.reviewScore}分
+              </p>
+            )}
             <p className="text-[10px] text-amber-600 dark:text-amber-400">
               {agent.reason}
             </p>

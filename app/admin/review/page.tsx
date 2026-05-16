@@ -7,8 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { NavBar } from "@/components/nav-bar";
-import { Shield, CheckCircle2, XCircle, Clock, Loader2, Bot } from "lucide-react";
-import type { UserRow } from "@/lib/connector/types";
+import { Shield, CheckCircle2, XCircle, Clock, Loader2, Bot, FileCheck } from "lucide-react";
+import type { UserRow, AgentReviewRow } from "@/lib/connector/types";
 
 const STATUS_MAP: Record<string, { label: string; color: string; icon: typeof Clock }> = {
   none: { label: "未提交", color: "text-gray-500", icon: Clock },
@@ -36,6 +36,7 @@ export default function AdminReviewPage() {
 
   const [currentUser, setCurrentUser] = useState<UserRow | null>(null);
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
+  const [autoReviewScores, setAutoReviewScores] = useState<Record<string, { score: number; passed: boolean }>>({});
   const [loading, setLoading] = useState(true);
   const [processing, setProcessing] = useState<string | null>(null);
   const [filter, setFilter] = useState("pending");
@@ -46,11 +47,33 @@ export default function AdminReviewPage() {
       if (status) params.set("status", status);
       const res = await fetch(`/api/store/review?${params.toString()}`);
       const data = await res.json();
-      setReviews(data.reviews ?? []);
+      const items = (data.reviews ?? []) as ReviewItem[];
+      setReviews(items);
+
+      // 批量获取自动审查分数
+      if (items.length > 0) {
+        const supabase = getSupabase();
+        const agentIds = items.map((i) => i.agent_id);
+        const { data: reviewRows } = await supabase
+          .from("agent_reviews")
+          .select("agent_id, overall_score, passed")
+          .in("agent_id", agentIds)
+          .order("created_at", { ascending: false });
+
+        if (reviewRows) {
+          const scoreMap: Record<string, { score: number; passed: boolean }> = {};
+          for (const row of reviewRows as unknown as AgentReviewRow[]) {
+            if (!scoreMap[row.agent_id]) {
+              scoreMap[row.agent_id] = { score: row.overall_score, passed: row.passed };
+            }
+          }
+          setAutoReviewScores(scoreMap);
+        }
+      }
     } catch {
       setReviews([]);
     }
-  }, []);
+  }, [getSupabase]);
 
   useEffect(() => {
     const supabase = getSupabase();
@@ -160,14 +183,56 @@ export default function AdminReviewPage() {
                           </p>
                         </div>
                       </div>
-                      <div className={`flex items-center gap-1.5 ${statusInfo.color}`}>
-                        <StatusIcon className="h-4 w-4" />
-                        <span className="text-sm">{statusInfo.label}</span>
+                      <div className="flex items-center gap-3">
+                        {autoReviewScores[item.agent_id] && (
+                          <div className="flex items-center gap-1.5">
+                            <FileCheck className="h-4 w-4 text-blue-500" />
+                            <span
+                              className={`text-sm font-bold ${
+                                autoReviewScores[item.agent_id].score >= 80
+                                  ? "text-green-500"
+                                  : autoReviewScores[item.agent_id].score >= 60
+                                  ? "text-yellow-500"
+                                  : "text-red-500"
+                              }`}
+                            >
+                              {autoReviewScores[item.agent_id].score}分
+                            </span>
+                          </div>
+                        )}
+                        <div className={`flex items-center gap-1.5 ${statusInfo.color}`}>
+                          <StatusIcon className="h-4 w-4" />
+                          <span className="text-sm">{statusInfo.label}</span>
+                        </div>
                       </div>
                     </div>
                   </CardHeader>
                   {item.review_status === "pending" && (
-                    <CardContent className="flex gap-2">
+                    <CardContent>
+                      {autoReviewScores[item.agent_id] && (
+                        <div className="mb-3">
+                          <div className="flex items-center gap-2 text-sm">
+                            <span className="text-muted-foreground">自动审查得分:</span>
+                            <span
+                              className={`font-bold ${
+                                autoReviewScores[item.agent_id].score >= 80
+                                  ? "text-green-500"
+                                  : autoReviewScores[item.agent_id].score >= 60
+                                  ? "text-yellow-500"
+                                  : "text-red-500"
+                              }`}
+                            >
+                              {autoReviewScores[item.agent_id].score} / 100
+                            </span>
+                            {autoReviewScores[item.agent_id].passed ? (
+                              <Badge variant="default" className="bg-green-500 text-xs">审查通过</Badge>
+                            ) : (
+                              <Badge variant="destructive" className="text-xs">需要改进</Badge>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                      <div className="flex gap-2">
                       <Button
                         size="sm"
                         className="gap-1"
@@ -187,6 +252,7 @@ export default function AdminReviewPage() {
                         <XCircle className="h-4 w-4" />
                         拒绝
                       </Button>
+                      </div>
                     </CardContent>
                   )}
                   {item.review_status === "approved" && (
