@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 
 export async function POST(request: NextRequest) {
   try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+
+    const rl = await enforceRateLimit(request, "upload", user.id);
+    if (rl) return rl;
 
     const formData = await request.formData();
     const file = formData.get("file") as File | null;
@@ -34,17 +38,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "文件大小不能超过 5MB" }, { status: 400 });
     }
 
-    const fileExt = file.name.split(".").pop() ?? "bin";
-    const fileName = `task-${taskId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${fileExt}`;
+    const fileExt = file.name.split(".").pop()?.toLowerCase() ?? "bin";
+    const fileName = `tasks/${taskId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${fileExt}`;
 
     const bucketName = "task-attachments";
-
-    const { data: buckets } = await supabase.storage.listBuckets();
-    const bucketExists = (buckets ?? []).some(b => b.name === bucketName);
-    if (!bucketExists) {
-      const bucketClient = supabase as unknown as { storage: { createBucket: (name: string, opts: Record<string, unknown>) => Promise<unknown> } };
-      await bucketClient.storage.createBucket(bucketName, { public: true });
-    }
 
     const buffer = await file.arrayBuffer();
 
@@ -60,14 +57,19 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "上传失败: " + uploadError.message }, { status: 500 });
     }
 
-    const { data: urlData } = supabase
+    const { data: signedData, error: signedError } = await supabase
       .storage
       .from(bucketName)
-      .getPublicUrl(fileName);
+      .createSignedUrl(fileName, 3600);
+
+    if (signedError || !signedData) {
+      return NextResponse.json({ error: "Failed to create signed attachment URL" }, { status: 500 });
+    }
 
     const attachment = {
       name: file.name,
-      url: urlData.publicUrl,
+      url: signedData.signedUrl,
+      path: fileName,
       size: file.size,
       type: file.type,
       uploadedAt: new Date().toISOString(),

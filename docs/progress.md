@@ -1130,3 +1130,12 @@ Phase E (生产部署准备)    ████████████████
 - 脚本修复：`scripts/check-env.js` 移除误写的 TypeScript 类型注解；`scripts/pre-launch-check.ts` 将不存在的 `/auth/register` 检查修正为 `/auth/login` 注册入口。
 - 已知非阻断项：Turbopack 下 Sentry SDK 提示 Next.js 15.1.0 低于 15.4.1；开发服务仍提示 `import-in-the-middle` 间接依赖版本不一致。
 - 待用户操作：真实 npm 发布 `@agenthub/sdk`、真实 npm 发布 `@agenthub/mcp-server`、真实 PyPI 发布 `agenthub`、生产域名配置 `NEXT_PUBLIC_APP_URL`、Sentry 项目创建并配置 `SENTRY_DSN`、Vercel/Docker 生产部署。
+
+## 2026-05-16 Netlify Security Hardening
+
+- Locked public sandbox execution behind `ENABLE_SANDBOX_EXECUTION=true`, required `SANDBOX_TYPE=docker`, and required admin/API-key authorization before code execution.
+- Added TTS group membership validation and switched generated audio responses to signed Storage URLs.
+- Added task attachment upload rate limiting and switched task attachments to private signed Storage URLs.
+- Added migration `035_storage_security_hardening.sql` to make task/chat/knowledge buckets private and recreate Storage policies for chat, TTS, avatars, knowledge, and task attachments.
+- Verification: `npm run typecheck`, `npm run lint` (0 errors, 5 existing warnings), and `npm run build` passed.
+- Remaining manual production setup: apply migration 035 to Supabase, add `CONFIG_ENCRYPTION_KEY`, `CONFIG_ENCRYPTION_SALT`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, and keep `ENABLE_SANDBOX_EXECUTION=false` on Netlify.

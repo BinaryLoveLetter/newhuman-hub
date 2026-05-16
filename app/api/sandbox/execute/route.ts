@@ -11,16 +11,30 @@ import { SUPPORTED_LANGUAGES } from "@/lib/runtime/types";
 import type { SandboxResourceLimits } from "@/lib/runtime/types";
 import { DEFAULT_RESOURCE_LIMITS } from "@/lib/runtime/types";
 import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
+import { requireAdmin } from "@/lib/middleware/admin-auth";
 
 export async function POST(request: NextRequest) {
+  if (process.env.ENABLE_SANDBOX_EXECUTION !== "true") {
+    return NextResponse.json({ error: "Sandbox execution is disabled" }, { status: 403 });
+  }
+
+  if (process.env.SANDBOX_TYPE !== "docker") {
+    return NextResponse.json({ error: "Sandbox execution requires Docker isolation" }, { status: 503 });
+  }
+
+  const adminCheck = await requireAdmin(request, "admin");
+  if (!adminCheck.isAdmin && adminCheck.error) {
+    return adminCheck.error;
+  }
+
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
-  if (!user) {
+  if (!user && adminCheck.authMode !== "api-key") {
     return NextResponse.json({ error: "未授权" }, { status: 401 });
   }
 
-  const rl = await enforceRateLimit(request, "sandbox", user.id);
+  const rl = await enforceRateLimit(request, "sandbox", user?.id ?? adminCheck.userId);
   if (rl) return rl;
 
   let body: {
@@ -85,6 +99,13 @@ export async function POST(request: NextRequest) {
 }
 
 export async function GET() {
+  if (process.env.ENABLE_SANDBOX_EXECUTION !== "true") {
+    return NextResponse.json({
+      enabled: false,
+      supportedLanguages: SUPPORTED_LANGUAGES,
+    });
+  }
+
   const health = await checkSandboxHealth();
 
   return NextResponse.json({
