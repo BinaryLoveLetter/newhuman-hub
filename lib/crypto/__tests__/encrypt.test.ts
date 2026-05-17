@@ -115,8 +115,12 @@ describe("encrypt / decrypt", () => {
   });
 
   describe("isEncrypted", () => {
-    it("should return true for enc: prefixed strings", () => {
-      expect(isEncrypted("enc:abc:def:123")).toBe(true);
+    it("should return true for valid encrypted strings", () => {
+      expect(isEncrypted(encrypt("my-secret"))).toBe(true);
+    });
+
+    it("should return false for malformed enc: prefixed strings", () => {
+      expect(isEncrypted("enc:abc:def:123")).toBe(false);
     });
 
     it("should return false for non-enc: prefixed strings", () => {

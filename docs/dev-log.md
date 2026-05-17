@@ -3198,3 +3198,11 @@ package.json             — +scripts
 - 017_voice_message.sql 迁移需推送到远程 Supabase
 - Supabase Dashboard 需创建 chat-files Storage Bucket（文件上传和语音功能需要）
 - 上传后未生成缩略图（thumbnail_url 未填充）
+
+## 2026-05-17 - CI dependency and test repair
+
+- Fixed GitHub CI install failure by syncing package-lock.json with package.json.
+- Upgraded openai to ^6.38.0 so it supports the current zod@4 dependency without peer-resolution conflicts.
+- Updated crypto tests to match stricter encrypted payload validation: valid encrypt() output is accepted, malformed enc: strings are rejected.
+- Verification: npm ci, npx tsc --noEmit, npx eslint . --max-warnings 100, npx vitest run --coverage --reporter=verbose, and npm run build passed locally.
+- Security note: no API keys, tokens, Supabase keys, or private values were added.
