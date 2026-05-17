@@ -3221,3 +3221,11 @@ package.json             — +scripts
 - Added non-secret CI placeholder Supabase values for browser-check build steps, because GitHub repository secrets were not configured.
 - Verification: npm run build, npx tsc --noEmit, and CI=true npx playwright test e2e/smoke.spec.ts --project=chromium --workers=1 passed locally.
 - Security note: no API keys, tokens, Supabase keys, or private values were added.
+
+## 2026-05-17 - Agent review integration cleanup
+
+- Integrated Agent review scores into Agent detail, Store listings, recommendations, leaderboard data, and admin review flows.
+- Added shared latest-review lookup utilities, focused review tests, and migration 034 for review indexes, timestamps, and public listed-agent review access.
+- Kept local tool worktrees ignored via .gitignore and ESLint ignores so temporary agent workspace files are not committed or linted.
+- Verification: npx tsc --noEmit, npx vitest run lib/review/__tests__ --reporter=verbose, npx eslint . --max-warnings 100, and npm run build passed locally.
+- Security note: no API keys, tokens, Supabase keys, or private values were added.

@@ -5,6 +5,8 @@ import { escapeLike } from "@/lib/security/input-sanitizer";
 import { cacheableJson, CACHE_PRESETS } from "@/lib/cache/response-cache";
 import { maskKey } from "@/lib/crypto/encrypt";
 import { authenticateApiKey } from "@/lib/middleware/api-key-auth";
+import { getLatestReviewMap } from "@/lib/review";
+import type { AgentReviewRow } from "@/lib/connector/types";
 
 function sanitizeStoreAgent(item: Record<string, unknown>): Record<string, unknown> {
   const safe = { ...item };
@@ -72,7 +74,33 @@ export async function GET(request: NextRequest) {
 
     if (error) return NextResponse.json({ error: "查询失败" }, { status: 500 });
 
-    return cacheableJson({ agents: (data ?? []).map(sanitizeStoreAgent), total: data?.length || 0 }, CACHE_PRESETS.storeList);
+    const items = (data ?? []) as Record<string, unknown>[];
+
+    // 附加审查评分
+    if (items.length > 0) {
+      const agentIds = items.map((i) => i.agent_id as string);
+      const { data: reviewRows } = await supabase
+        .from("agent_reviews")
+        .select("agent_id, overall_score, passed")
+        .in("agent_id", agentIds)
+        .order("created_at", { ascending: false });
+
+      if (reviewRows) {
+        const scoreMap = getLatestReviewMap(reviewRows as unknown as AgentReviewRow[]);
+        for (const item of items) {
+          const score = scoreMap[item.agent_id as string];
+          if (score) {
+            item.review_score = score.score;
+            item.review_passed = score.passed;
+          }
+        }
+      }
+    }
+
+    return cacheableJson(
+      { agents: items.map(sanitizeStoreAgent), total: items.length },
+      CACHE_PRESETS.storeList
+    );
   } catch {
     return NextResponse.json({ error: "查询失败" }, { status: 500 });
   }

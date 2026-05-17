@@ -116,6 +116,10 @@ export default function AdminDashboardPage() {
             <CardHeader><CardTitle className="text-base">Agent 监控</CardTitle></CardHeader>
             <CardContent><p className="text-sm text-muted-foreground">查看 Agent 运行状态和日志</p></CardContent>
           </Card>
+          <Card className="cursor-pointer hover:border-primary transition-colors" onClick={() => router.push("/admin/review")}>
+            <CardHeader><CardTitle className="text-base">Agent 审核</CardTitle></CardHeader>
+            <CardContent><p className="text-sm text-muted-foreground">自动审查评分和上架审核</p></CardContent>
+          </Card>
           <Card className="cursor-pointer hover:border-primary transition-colors" onClick={() => router.push("/admin/quota")}>
             <CardHeader><CardTitle className="text-base">配额管理</CardTitle></CardHeader>
             <CardContent><p className="text-sm text-muted-foreground">查看和调整 Agent 配额</p></CardContent>

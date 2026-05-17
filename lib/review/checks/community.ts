@@ -82,7 +82,18 @@ export function checkTagUsage(agent: AgentRow): CheckResult {
 }
 
 export function checkProviderSupport(agent: AgentRow): CheckResult {
-  const supported = agent.agent_type in PROVIDER_REGISTRY || agent.agent_type === "openclaw";
+  let supported = agent.agent_type in PROVIDER_REGISTRY || agent.agent_type === "openclaw";
+
+  if (!supported && agent.agent_type === "openai-compatible") {
+    const config = agent.config as Record<string, unknown> | null;
+    const providerId = config?.providerId as string | undefined;
+    supported = !!providerId && providerId in PROVIDER_REGISTRY;
+  }
+
+  const displayType = agent.agent_type === "openai-compatible"
+    ? (agent.config as Record<string, unknown> | null)?.providerId ?? agent.agent_type
+    : agent.agent_type;
+
   return {
     name: "community.provider_support",
     dimension: "community",
@@ -90,9 +101,9 @@ export function checkProviderSupport(agent: AgentRow): CheckResult {
     score: supported ? 4 : 0,
     maxScore: 4,
     detail: supported
-      ? `Provider "${agent.agent_type}" 受支持`
-      : `Provider "${agent.agent_type}" 不在受支持列表中`,
-    suggestion: supported ? undefined : "请使用受支持的 Agent 类型",
+      ? `Provider "${displayType}" 受支持`
+      : `Provider "${displayType}" 不在受支持列表中`,
+    suggestion: supported ? undefined : "请使用受支持的 Agent 类型/Provider",
   };
 }
 

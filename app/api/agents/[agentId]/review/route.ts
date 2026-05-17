@@ -4,7 +4,6 @@ import { agentReviewEngine } from "@/lib/review";
 import { authenticateApiKey } from "@/lib/middleware/api-key-auth";
 import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 import type { AgentRow } from "@/lib/connector/types";
-import type { ReviewReport } from "@/lib/review";
 
 export async function POST(
   request: NextRequest,
@@ -70,7 +69,7 @@ export async function GET(
     const { agentId } = await params;
 
     const apiKeyHeader = request.headers.get("x-hub-api-key");
-    let supabase;
+    let supabase: Awaited<ReturnType<typeof import("@/lib/supabase/server").createClient>> | ReturnType<typeof import("@/lib/supabase/admin").createAdminClient>;
 
     if (apiKeyHeader) {
       const apiKeyResult = authenticateApiKey(request, "readonly");

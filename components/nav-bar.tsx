@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import {
   Bot, Users, ShoppingBag, Settings, LogOut, Compass,
-  MessageCircle, Rss, Contact, Store, BarChart3,
+  MessageCircle, Rss, Contact, Store, BarChart3, Trophy,
 } from "lucide-react";
 import type { UserRow } from "@/lib/connector/types";
 import { NotificationBell } from "@/components/notification-bell";
@@ -35,6 +35,7 @@ export function NavBar({ user }: NavBarProps) {
     { href: "/contacts", icon: Contact, label: "通讯录" },
     { href: "/tasks", icon: ShoppingBag, label: "任务" },
     { href: "/store", icon: Store, label: "商店" },
+    { href: "/leaderboard", icon: Trophy, label: "排行榜" },
   ];
 
   return (

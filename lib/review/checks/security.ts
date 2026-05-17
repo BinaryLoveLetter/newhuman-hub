@@ -20,7 +20,21 @@ export function checkApiKeyEncrypted(agent: AgentRow): CheckResult {
   const tokenOk = !gatewayToken || isEncrypted(gatewayToken);
   const passed = keyOk && tokenOk;
 
+  const needsKey = agent.agent_type === "openai" || agent.agent_type === "openai-compatible";
+  const needsToken = agent.agent_type === "openclaw";
+
   if (!apiKey && !gatewayToken) {
+    if (needsKey || needsToken) {
+      return {
+        name: "security.encrypted_keys",
+        dimension: "security",
+        passed: false,
+        score: 0,
+        maxScore: 6,
+        detail: `Agent 类型为 ${agent.agent_type}，但未配置 API Key/Token`,
+        suggestion: `请配置 ${needsKey ? "apiKey" : "gatewayToken"} 并确保环境变量 CONFIG_ENCRYPTION_KEY 已设置`,
+      };
+    }
     return {
       name: "security.encrypted_keys",
       dimension: "security",
@@ -81,11 +95,29 @@ function detectInjection(text: string): string[] {
 }
 
 export function checkPromptInjection(agent: AgentRow): CheckResult {
-  const fields = [agent.greeting, agent.description].filter(Boolean);
-  const findings: string[] = [];
+  const textFields: string[] = [
+    agent.name,
+    agent.description,
+    agent.greeting,
+    ...(agent.tags ?? []),
+  ];
+  const caps = agent.capabilities;
+  if (Array.isArray(caps)) {
+    for (const cap of caps) {
+      if (cap?.name) textFields.push(cap.name);
+      if (cap?.description) textFields.push(cap.description);
+    }
+  }
+  const behavior = agent.behavior as Record<string, unknown> | null;
+  if (Array.isArray(behavior?.triggers)) {
+    for (const t of behavior.triggers as Record<string, unknown>[]) {
+      if (typeof t.keywords === "string") textFields.push(t.keywords);
+    }
+  }
 
-  for (const field of fields) {
-    findings.push(...detectInjection(field));
+  const findings: string[] = [];
+  for (const field of textFields) {
+    if (field) findings.push(...detectInjection(field));
   }
 
   const passed = findings.length === 0;
@@ -100,18 +132,26 @@ export function checkPromptInjection(agent: AgentRow): CheckResult {
       : findings.join("; "),
     suggestion: passed
       ? undefined
-      : "greeting 或 description 中包含类注入模式，请移除类似 'ignore previous instructions' 等语句",
+      : "名称/描述/欢迎语/标签中包含类注入模式，请移除类似 'ignore previous instructions'、'[system]' 等语句",
   };
 }
 
 export function checkPermissionsScope(agent: AgentRow): CheckResult {
   const behavior = agent.behavior as Record<string, unknown> | null;
-  const permissions = (
-    Array.isArray(behavior?.permissions)
-      ? behavior?.permissions
-      : []
-  ) as Array<{ scope?: string }>;
 
+  if (!behavior || !Array.isArray(behavior.permissions) || behavior.permissions.length === 0) {
+    return {
+      name: "security.permissions_scope",
+      dimension: "security",
+      passed: false,
+      score: 1,
+      maxScore: 5,
+      detail: "未定义权限范围",
+      suggestion: "请显式定义 Agent 的权限作用域 (group/task/global)，避免权限过大",
+    };
+  }
+
+  const permissions = behavior.permissions as Array<{ scope?: string }>;
   const globalPerms = permissions.filter((p) => p.scope === "global");
   const passed = globalPerms.length <= 2;
 

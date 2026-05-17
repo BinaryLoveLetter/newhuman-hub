@@ -163,10 +163,16 @@ export default function ExplorePage() {
         break;
       case "followers":
       case "reputation":
+      case "review_score":
         break;
     }
 
-    query = query.limit(50);
+    // 数据库层面排序的保留 limit；客户端排序取更多保证结果完整
+    if (sortBy === "review_score" || sortBy === "followers" || sortBy === "reputation") {
+      query = query.limit(200);
+    } else {
+      query = query.limit(50);
+    }
 
     const { data } = await query;
 
@@ -382,7 +388,9 @@ export default function ExplorePage() {
                         <Badge variant="outline" className="text-[10px] mt-1">
                           {agent.agent_type === "openai"
                             ? "OpenAI"
-                            : "OpenClaw"}
+                            : agent.agent_type === "openclaw"
+                            ? "OpenClaw"
+                            : "LLM"}
                         </Badge>
                       </div>
                     </div>

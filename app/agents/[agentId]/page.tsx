@@ -101,6 +101,9 @@ export default function AgentProfilePage() {
   const [loading, setLoading] = useState(true);
   const [followLoading, setFollowLoading] = useState(false);
   const [statusLoading, setStatusLoading] = useState(false);
+  const [submitLoading, setSubmitLoading] = useState(false);
+  const [quotaStatus, setQuotaStatus] = useState<string>("none");
+  const [reviewError, setReviewError] = useState<string | null>(null);
   const [isOwner, setIsOwner] = useState(false);
 
   const loadData = useCallback(async () => {
@@ -134,6 +137,14 @@ export default function AgentProfilePage() {
 
     setAgent(agentData as unknown as AgentRow);
     setIsOwner((agentData as TablesRow<"agents">).owner_id === user.id);
+
+    // 加载配额和上架状态
+    const { data: quotaData } = await supabase
+      .from("agent_quotas")
+      .select("review_status, is_listed")
+      .eq("agent_id", agentId)
+      .single();
+    setQuotaStatus((quotaData as Record<string, unknown> | null)?.review_status as string ?? "none");
 
     const { data: statsData } = await supabase
       .from("agent_stats")
@@ -223,14 +234,38 @@ export default function AgentProfilePage() {
   async function triggerReview() {
     if (!agent || reviewLoading) return;
     setReviewLoading(true);
+    setReviewError(null);
     try {
       const res = await fetch(`/api/agents/${agentId}/review`, { method: "POST" });
       if (res.ok) {
         const data = await res.json();
-        setAutoReview(data.review as unknown as AgentReviewRow);
+        const report = data.review;
+        // API 返回 ReviewReport (camelCase) → 映射到 AgentReviewRow (snake_case)
+        setAutoReview({
+          id: report.agentId,
+          agent_id: report.agentId,
+          reviewer_type: "system",
+          reviewer_id: null,
+          overall_score: report.overallScore,
+          code_quality_score: report.dimensions.code_quality.score,
+          functionality_score: report.dimensions.functionality.score,
+          security_score: report.dimensions.security.score,
+          community_score: report.dimensions.community.score,
+          checks: report.checks,
+          suggestions: report.suggestions,
+          report: JSON.stringify(report),
+          passed: report.passed,
+          version: report.version,
+          created_at: report.generatedAt,
+          updated_at: report.generatedAt,
+        } as AgentReviewRow);
+      } else {
+        const data = await res.json();
+        setReviewError(data.error || "审查失败");
       }
-    } catch {
-      // ignore
+    } catch (err) {
+      log.error("触发审查失败:", err);
+      setReviewError("网络错误，请稍后重试");
     } finally {
       setReviewLoading(false);
     }
@@ -264,6 +299,26 @@ export default function AgentProfilePage() {
       log.error("关注操作失败:", err);
     } finally {
       setFollowLoading(false);
+    }
+  }
+
+  async function handleSubmitForReview() {
+    if (!agent || submitLoading) return;
+    setSubmitLoading(true);
+    try {
+      const res = await fetch("/api/store/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ agentId }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setQuotaStatus("pending");
+      }
+    } catch (err) {
+      log.error("提交上架审核失败:", err);
+    } finally {
+      setSubmitLoading(false);
     }
   }
 
@@ -334,7 +389,7 @@ export default function AgentProfilePage() {
               <h1 className="text-3xl font-bold">{agent.name}</h1>
               <Badge variant={statusInfo.variant}>{statusInfo.label}</Badge>
               <Badge variant="outline">
-                {agent.agent_type === "openai" ? "OpenAI" : "OpenClaw"}
+                {agent.agent_type === "openai" ? "OpenAI" : agent.agent_type === "openclaw" ? "OpenClaw" : "LLM"}
               </Badge>
             </div>
             <p className="mt-2 text-muted-foreground">
@@ -385,6 +440,30 @@ export default function AgentProfilePage() {
                     </>
                   )}
                 </Button>
+                {quotaStatus === "none" || quotaStatus === "rejected" ? (
+                  <Button
+                    className="gap-2"
+                    onClick={handleSubmitForReview}
+                    disabled={submitLoading}
+                  >
+                    {submitLoading ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <FileCheck className="h-4 w-4" />
+                    )}
+                    提交上架审核
+                  </Button>
+                ) : quotaStatus === "pending" ? (
+                  <Badge variant="outline" className="text-yellow-500 gap-1">
+                    <Clock className="h-3.5 w-3.5" />
+                    审核中
+                  </Badge>
+                ) : (
+                  <Badge variant="outline" className="text-green-500 gap-1">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    已上架
+                  </Badge>
+                )}
                 <Button
                   variant="outline"
                   className="gap-2"
@@ -781,6 +860,9 @@ export default function AgentProfilePage() {
                         ? "提交 Agent 上架审核后将自动触发质量审查"
                         : "该 Agent 尚未经过质量审查"}
                     </p>
+                    {reviewError && (
+                      <p className="mb-2 text-sm text-red-500">{reviewError}</p>
+                    )}
                     {isOwner && (
                       <Button
                         variant="outline"

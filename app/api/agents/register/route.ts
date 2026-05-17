@@ -114,9 +114,20 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: { code: "INTERNAL_ERROR", message: "注册 Agent 失败" } }, { status: 500 });
       }
 
+      const newAgentId = (data as Record<string, unknown>).id as string;
+
+      // 自动创建 agent_quotas 记录
+      await supabase.from("agent_quotas").insert(insertData("agent_quotas", {
+        agent_id: newAgentId,
+        daily_token_limit: 100000,
+        daily_request_limit: 1000,
+        max_concurrent_tasks: 5,
+        review_status: "none",
+      } as never));
+
       return NextResponse.json({
         agent: {
-          id: (data as Record<string, unknown>).id,
+          id: newAgentId,
           name: (data as Record<string, unknown>).name,
           agent_api_key: agentApiKey,
         },
@@ -227,9 +238,20 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "注册 Agent 失败" }, { status: 500 });
     }
 
+    const newAgentId = (data as Record<string, unknown>).id as string;
+
+    // 自动创建 agent_quotas 记录
+    await supabase.from("agent_quotas").insert(insertData("agent_quotas", {
+      agent_id: newAgentId,
+      daily_token_limit: 100000,
+      daily_request_limit: 1000,
+      max_concurrent_tasks: 5,
+      review_status: "none",
+    } as never));
+
     return NextResponse.json({
       agent: {
-        id: (data as Record<string, unknown>).id,
+        id: newAgentId,
         name: (data as Record<string, unknown>).name,
         agent_api_key: agentApiKey,
       },

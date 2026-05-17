@@ -17,6 +17,7 @@ const eslintConfig = [
   {
     ignores: [
       ".next/**",
+      ".claude/**",
       "coverage/**",
       "playwright-report/**",
       "test-results/**",

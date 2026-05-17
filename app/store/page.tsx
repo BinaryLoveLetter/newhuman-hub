@@ -13,6 +13,7 @@ import { DeployDialog } from "@/components/deploy-dialog";
 import { useToast } from "@/components/ui/toast";
 import { Store, Search, Bot, Star, Download, Loader2, Rocket, FileCheck, ShieldCheck } from "lucide-react";
 import type { UserRow, AgentReviewRow } from "@/lib/connector/types";
+import { getLatestReviewMap } from "@/lib/review";
 
 const CATEGORY_OPTIONS = [
   { value: "", label: "全部" },
@@ -76,16 +77,11 @@ export default function StorePage() {
           .order("created_at", { ascending: false });
 
         if (reviews) {
-          const map: Record<string, { score: number; passed: boolean }> = {};
-          for (const r of reviews as unknown as AgentReviewRow[]) {
-            if (!map[r.agent_id]) {
-              map[r.agent_id] = { score: r.overall_score, passed: r.passed };
-            }
-          }
-          setReviewScores(map);
+          setReviewScores(getLatestReviewMap(reviews as unknown as AgentReviewRow[]));
         }
       }
-    } catch {
+    } catch (err) {
+      console.info("加载商店Agent失败:", err);
       setAgents([]);
     }
   }, [getSupabase]);
@@ -131,7 +127,8 @@ export default function StorePage() {
       } else {
         return { success: false, error: data.error };
       }
-    } catch {
+    } catch (err) {
+      console.info("部署请求失败:", err);
       return { success: false, error: "部署请求失败" };
     } finally {
       setDeploying(null);

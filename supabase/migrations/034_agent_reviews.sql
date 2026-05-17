@@ -21,7 +21,21 @@ CREATE TABLE IF NOT EXISTS public.agent_reviews (
 );
 
 CREATE INDEX IF NOT EXISTS idx_agent_reviews_agent_id ON public.agent_reviews(agent_id);
+CREATE INDEX IF NOT EXISTS idx_agent_reviews_agent_created ON public.agent_reviews(agent_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_agent_reviews_overall_score ON public.agent_reviews(overall_score DESC);
+
+-- 自动更新 updated_at 触发器
+CREATE OR REPLACE FUNCTION public.set_updated_at()
+RETURNS TRIGGER AS $$
+BEGIN
+  NEW.updated_at = now();
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS set_timestamp ON public.agent_reviews;
+CREATE TRIGGER set_timestamp BEFORE UPDATE ON public.agent_reviews
+FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
 ALTER TABLE public.agent_reviews ENABLE ROW LEVEL SECURITY;
 
@@ -37,6 +51,14 @@ CREATE POLICY "Owners can view reviews for their agents"
   ON public.agent_reviews FOR SELECT
   USING (EXISTS (
     SELECT 1 FROM public.agents WHERE id = agent_reviews.agent_id AND owner_id = auth.uid()
+  ));
+
+-- 已上架Agent的审查结果对所有人可见
+CREATE POLICY "Users can view reviews for listed agents"
+  ON public.agent_reviews FOR SELECT
+  USING (EXISTS (
+    SELECT 1 FROM public.agent_quotas
+    WHERE agent_id = agent_reviews.agent_id AND is_listed = true
   ));
 
 -- 管理员可以管理所有审查

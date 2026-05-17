@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { NavBar } from "@/components/nav-bar";
 import { Shield, CheckCircle2, XCircle, Clock, Loader2, Bot, FileCheck } from "lucide-react";
 import type { UserRow, AgentReviewRow } from "@/lib/connector/types";
+import { getLatestReviewMap } from "@/lib/review";
 
 const STATUS_MAP: Record<string, { label: string; color: string; icon: typeof Clock }> = {
   none: { label: "未提交", color: "text-gray-500", icon: Clock },
@@ -61,13 +62,7 @@ export default function AdminReviewPage() {
           .order("created_at", { ascending: false });
 
         if (reviewRows) {
-          const scoreMap: Record<string, { score: number; passed: boolean }> = {};
-          for (const row of reviewRows as unknown as AgentReviewRow[]) {
-            if (!scoreMap[row.agent_id]) {
-              scoreMap[row.agent_id] = { score: row.overall_score, passed: row.passed };
-            }
-          }
-          setAutoReviewScores(scoreMap);
+          setAutoReviewScores(getLatestReviewMap(reviewRows as unknown as AgentReviewRow[]));
         }
       }
     } catch {
@@ -90,7 +85,13 @@ export default function AdminReviewPage() {
         .select("*")
         .eq("id", user.id)
         .single();
-      setCurrentUser(userData);
+      const typedUser = userData as unknown as UserRow | null;
+      setCurrentUser(typedUser);
+
+      if (typedUser?.role !== "admin") {
+        router.push("/");
+        return;
+      }
 
       await loadReviews("pending");
       setLoading(false);
@@ -111,8 +112,9 @@ export default function AdminReviewPage() {
       if (data.success) {
         await loadReviews(filter);
       }
-    } catch {
-      // 忽略
+    } catch (err) {
+      // ignore — API handles the error and returns HTTP status
+      void err;
     } finally {
       setProcessing(null);
     }

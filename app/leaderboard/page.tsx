@@ -12,13 +12,9 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
   Trophy,
   Medal,
-  ShieldCheck,
-  FileCheck,
   ArrowLeft,
   Bot,
-  Star,
   Loader2,
-  TrendingUp,
   Code2,
   Puzzle,
   Shield,
@@ -103,7 +99,8 @@ export default function LeaderboardPage() {
     const { data: reviews } = await supabase
       .from("agent_reviews")
       .select("agent_id, overall_score, code_quality_score, functionality_score, security_score, community_score, passed, created_at")
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .limit(200);
 
     if (!reviews || reviews.length === 0) {
       setAgents([]);
@@ -270,7 +267,7 @@ export default function LeaderboardPage() {
                             {getScoreForDimension(agent, dimension)}
                           </div>
                           <div className="text-xs text-muted-foreground">
-                            {dimension === "overall" ? `/ 100` : `/ 25`}
+                            / {dimension === "overall" ? 100 : 25}
                           </div>
                         </div>
                       </div>

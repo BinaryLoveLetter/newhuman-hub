@@ -6,6 +6,49 @@ import { agentReviewEngine } from "@/lib/review";
 import { createLogger } from "@/lib/observability/app-logger";
 
 const log = createLogger("BatchReviewAPI");
+const CONCURRENCY = 3;
+
+async function reviewWithConcurrency(
+  agents: { id: string; name: string }[],
+  concurrency: number
+): Promise<{ agentId: string; name: string; score: number; passed: boolean; error?: string }[]> {
+  const results: { agentId: string; name: string; score: number; passed: boolean; error?: string }[] = [];
+
+  for (let i = 0; i < agents.length; i += concurrency) {
+    const chunk = agents.slice(i, i + concurrency);
+    const chunkResults = await Promise.allSettled(
+      chunk.map(async (agent) => {
+        const report = await agentReviewEngine.review(agent.id, { saveToDb: true });
+        log.info("批量审查完成", { agentId: agent.id, name: agent.name, score: report.overallScore });
+        return {
+          agentId: agent.id,
+          name: agent.name,
+          score: report.overallScore,
+          passed: report.passed,
+        };
+      })
+    );
+
+    for (let j = 0; j < chunkResults.length; j++) {
+      const r = chunkResults[j];
+      if (r.status === "fulfilled") {
+        results.push(r.value);
+      } else {
+        const agent = chunk[j];
+        results.push({
+          agentId: agent.id,
+          name: agent.name,
+          score: 0,
+          passed: false,
+          error: r.reason instanceof Error ? r.reason.message : "未知错误",
+        });
+        log.error("审查失败", { agentId: agent.id, error: String(r.reason) });
+      }
+    }
+  }
+
+  return results;
+}
 
 export async function POST(request: NextRequest) {
   const apiKeyResult = authenticateApiKey(request, "admin");
@@ -18,10 +61,15 @@ export async function POST(request: NextRequest) {
 
   try {
     const supabase = createAdminClient();
+    const { searchParams } = new URL(request.url);
+    const limit = parseInt(searchParams.get("limit") || "50", 10);
+    const offset = parseInt(searchParams.get("offset") || "0", 10);
 
     const { data: agentsRaw, error } = await supabase
       .from("agents")
-      .select("id, name");
+      .select("id, name")
+      .range(offset, offset + limit - 1)
+      .order("created_at", { ascending: true });
 
     if (error) {
       return NextResponse.json({ error: "查询Agent列表失败" }, { status: 500 });
@@ -33,31 +81,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ message: "没有需要审查的Agent", reviewed: 0 });
     }
 
-    const results: { agentId: string; name: string; score: number; passed: boolean; error?: string }[] = [];
-
-    for (const agent of agents) {
-      try {
-        const report = await agentReviewEngine.review(agent.id, {
-          saveToDb: true,
-        });
-        results.push({
-          agentId: agent.id,
-          name: agent.name,
-          score: report.overallScore,
-          passed: report.passed,
-        });
-        log.info("批量审查完成", { agentId: agent.id, name: agent.name, score: report.overallScore });
-      } catch (err) {
-        results.push({
-          agentId: agent.id,
-          name: agent.name,
-          score: 0,
-          passed: false,
-          error: err instanceof Error ? err.message : "未知错误",
-        });
-        log.error("审查失败", { agentId: agent.id, error: String(err) });
-      }
-    }
+    const results = await reviewWithConcurrency(agents, CONCURRENCY);
 
     const passed = results.filter((r) => r.passed).length;
 
@@ -65,9 +89,12 @@ export async function POST(request: NextRequest) {
       reviewed: results.length,
       passed,
       failed: results.length - passed,
+      limit,
+      offset,
       results,
     });
-  } catch {
+  } catch (err) {
+    log.error("批量审查异常", { error: String(err) });
     return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });
   }
 }

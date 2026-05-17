@@ -5,6 +5,7 @@ import { updateData } from "@/lib/supabase/typed-client";
 import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 import { authenticateApiKey } from "@/lib/middleware/api-key-auth";
 import { createLogger } from "@/lib/observability/app-logger";
+import { AUTO_APPROVE_THRESHOLD } from "@/lib/review";
 
 const log = createLogger("StoreSubmitAPI");
 
@@ -67,10 +68,19 @@ export async function POST(request: NextRequest) {
     // 异步触发自动审查，不阻塞提交响应
     import("@/lib/review").then(({ agentReviewEngine }) => {
       agentReviewEngine.review(agentId, { saveToDb: true })
-        .then((report) => {
+        .then(async (report) => {
           log.info("自动审查完成", { agentId, score: report.overallScore, passed: report.passed });
-          if (report.passed && report.overallScore >= 80) {
-            log.info("Agent 自动审查高分通过", { agentId, score: report.overallScore });
+          if (report.passed && report.overallScore >= AUTO_APPROVE_THRESHOLD) {
+            const adminClient = createAdminClient();
+            const { error: approveError } = await adminClient
+              .from("agent_quotas")
+              .update(updateData("agent_quotas", { review_status: "approved", is_listed: true }))
+              .eq("agent_id", agentId);
+            if (approveError) {
+              log.error("自动批准失败", { agentId, error: approveError.message });
+            } else {
+              log.info("Agent 自动审查高分通过，已自动批准上架", { agentId, score: report.overallScore });
+            }
           }
         })
         .catch((err) => {

@@ -179,6 +179,10 @@ export class AgentReviewEngine {
       case "community":
         checks = this.safeRun(() => runCommunityChecks(agentRow));
         break;
+      default: {
+        const _exhaustive: never = dimension;
+        throw new Error(`未知审查维度: ${_exhaustive}`);
+      }
     }
 
     return buildDimensionResult(checks);

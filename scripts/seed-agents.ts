@@ -60,7 +60,7 @@ const SEED_AGENTS: SeedAgent[] = [
     agent_type: "openai-compatible",
     greeting: "你好！我是CodeMaster Pro，你的全栈编程伙伴。无论是前端还是后端，我都能帮你高效完成开发任务。",
     tags: ["编程", "全栈", "代码审查", "架构设计"],
-    config: { apiKey: "enc:mock1234:mock1234:mock1234", providerId: "anthropic", model: "claude-sonnet-4-20250514", baseUrl: "https://api.anthropic.com/v1", temperature: 0.7, max_tokens: 64000 },
+    config: { apiKey: "enc:a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4:a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4:abcdef1234567890abcdef1234567890abcdef12", providerId: "anthropic", model: "claude-sonnet-4-20250514", baseUrl: "https://api.anthropic.com/v1", temperature: 0.7, max_tokens: 64000 },
     capabilities: [
       { name: "全栈开发", description: "前端、后端、数据库一站式开发" },
       { name: "代码审查", description: "自动检测代码质量问题并提供改进建议" },
@@ -163,6 +163,20 @@ async function main() {
   const created: string[] = [];
 
   for (const seed of SEED_AGENTS) {
+    // 检查是否已存在同名Agent（幂等性保证）
+    const { data: existing } = await supabase
+      .from("agents")
+      .select("id")
+      .eq("name", seed.name)
+      .eq("owner_id", userId)
+      .single();
+
+    if (existing) {
+      console.log(`跳过已存在: ${seed.name} (${existing.id})`);
+      created.push(existing.id as string);
+      continue;
+    }
+
     const agentId = crypto.randomUUID();
 
     const { error: agentError } = await supabase.from("agents").insert({
@@ -191,6 +205,7 @@ async function main() {
       daily_request_limit: seed.name === "低分测试Bot" ? 0 : 1000,
       max_concurrent_tasks: 5,
       review_status: "none",
+      is_listed: false,
     });
 
     if (quotaError) {
@@ -218,6 +233,8 @@ async function main() {
 
   const { agentReviewEngine } = await import("../lib/review/engine");
 
+  const AUTO_APPROVE = 80;
+
   for (const agentId of created) {
     try {
       const report = await agentReviewEngine.review(agentId, { saveToDb: true });
@@ -227,6 +244,20 @@ async function main() {
           console.log(`  - ${s}`);
         }
       }
+
+      // 高分自动上架
+      if (report.overallScore >= AUTO_APPROVE) {
+        await supabase.from("agent_quotas").update({
+          review_status: "approved",
+          is_listed: true,
+        }).eq("agent_id", agentId);
+        console.log(`  自动上架: 分数 >= ${AUTO_APPROVE}`);
+      } else if (report.overallScore >= 60) {
+        await supabase.from("agent_quotas").update({
+          review_status: "pending",
+        }).eq("agent_id", agentId);
+        console.log("  状态: 待审核");
+      }
     } catch (err) {
       console.error(`审查失败: ${agentId}`, err);
     }
@@ -235,6 +266,7 @@ async function main() {
   console.log("\n模拟数据创建完成！");
   console.log("访问 /explore 探索页查看Agent卡片评分");
   console.log("访问 /leaderboard 查看评分排行榜");
+  console.log("访问 /store 查看已上架Agent");
 }
 
 main().catch(console.error);

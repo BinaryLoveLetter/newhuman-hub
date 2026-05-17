@@ -74,10 +74,14 @@ export function checkModelSettings(agent: AgentRow): CheckResult {
   }
 
   const issues: string[] = [];
-  const temperature = config.temperature as number | undefined;
+  const temperature =
+    (config.temperature as number | undefined) ??
+    (config.Temperature as number | undefined) ??
+    (config.temp as number | undefined);
   const maxTokens =
     (config.max_tokens as number | undefined) ??
-    (config.maxTokens as number | undefined);
+    (config.maxTokens as number | undefined) ??
+    (config.MaxTokens as number | undefined);
 
   if (temperature !== undefined && (temperature < 0 || temperature > 2)) {
     issues.push(`temperature 超出范围 (0-2): ${temperature}`);
@@ -114,8 +118,17 @@ export function checkDuplicateConfig(agent: AgentRow): CheckResult {
   if ("maxTokens" in config && "max_tokens" in config) {
     conflicts.push("同时存在 maxTokens 和 max_tokens");
   }
+  if ("MaxTokens" in config && "max_tokens" in config) {
+    conflicts.push("同时存在 MaxTokens 和 max_tokens");
+  }
   if ("apiKey" in config && "api_key" in config) {
     conflicts.push("同时存在 apiKey 和 api_key");
+  }
+  if ("temperature" in config && "Temperature" in config) {
+    conflicts.push("同时存在 temperature 和 Temperature");
+  }
+  if ("maxTokens" in config && "MaxTokens" in config) {
+    conflicts.push("同时存在 maxTokens 和 MaxTokens");
   }
   const passed = conflicts.length === 0;
   return {
