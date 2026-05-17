@@ -3213,3 +3213,11 @@ package.json             — +scripts
 - isEncrypted() now rejects malformed enc: strings unless they contain the expected IV, auth tag, and ciphertext hex segments.
 - Verification: npx tsc --noEmit, npx vitest run lib/crypto/__tests__/encrypt.test.ts --reporter=verbose, npx eslint . --max-warnings 100, and npm run build passed locally.
 - Security note: no API keys, tokens, Supabase keys, or private values were added.
+
+## 2026-05-17 - CI browser test startup repair
+
+- Added start:ci so CI browser jobs launch Next.js on the same 6688 port used by Playwright and Lighthouse.
+- Updated Playwright CI webServer and Lighthouse startServerCommand to build and start their own isolated app server.
+- Added GitHub Secrets references for the Lighthouse CI environment.
+- Verification: npx tsc --noEmit and npx playwright test e2e/smoke.spec.ts --project=chromium --workers=1 passed locally.
+- Security note: no API keys, tokens, Supabase keys, or private values were added.

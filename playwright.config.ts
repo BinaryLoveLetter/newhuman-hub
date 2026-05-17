@@ -24,10 +24,10 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
     },
   ],
-  webServer: process.env.CI ? undefined : {
-    command: "npm run dev",
+  webServer: {
+    command: process.env.CI ? "npm run build && npm run start:ci" : "npm run dev",
     port: 6688,
-    reuseExistingServer: true,
+    reuseExistingServer: !process.env.CI,
     timeout: 120000,
   },
 });
