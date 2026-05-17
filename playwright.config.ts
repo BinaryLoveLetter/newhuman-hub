@@ -25,7 +25,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: process.env.CI ? "npm run build && npm run start:ci" : "npm run dev",
+    command: process.env.CI ? "npm run start:ci" : "npm run dev",
     port: 6688,
     reuseExistingServer: !process.env.CI,
     timeout: 120000,

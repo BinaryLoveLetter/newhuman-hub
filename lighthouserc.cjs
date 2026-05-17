@@ -1,7 +1,7 @@
 module.exports = {
   ci: {
     collect: {
-      startServerCommand: "npm run build && npm run start:ci",
+      startServerCommand: "npm run start:ci",
       startServerReadyPattern: "Ready in|started server on",
       url: [
         "http://localhost:6688/",

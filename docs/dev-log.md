@@ -3217,7 +3217,7 @@ package.json             — +scripts
 ## 2026-05-17 - CI browser test startup repair
 
 - Added start:ci so CI browser jobs launch Next.js on the same 6688 port used by Playwright and Lighthouse.
-- Updated Playwright CI webServer and Lighthouse startServerCommand to build and start their own isolated app server.
+- Updated CI so Playwright and Lighthouse build with workflow environment variables, then start the app server on port 6688.
 - Added GitHub Secrets references for the Lighthouse CI environment.
-- Verification: npx tsc --noEmit and npx playwright test e2e/smoke.spec.ts --project=chromium --workers=1 passed locally.
+- Verification: npm run build, npx tsc --noEmit, and CI=true npx playwright test e2e/smoke.spec.ts --project=chromium --workers=1 passed locally.
 - Security note: no API keys, tokens, Supabase keys, or private values were added.
