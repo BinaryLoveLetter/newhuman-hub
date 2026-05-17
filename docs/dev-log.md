@@ -3206,3 +3206,10 @@ package.json             — +scripts
 - Updated crypto tests to match stricter encrypted payload validation: valid encrypt() output is accepted, malformed enc: strings are rejected.
 - Verification: npm ci, npx tsc --noEmit, npx eslint . --max-warnings 100, npx vitest run --coverage --reporter=verbose, and npm run build passed locally.
 - Security note: no API keys, tokens, Supabase keys, or private values were added.
+
+## 2026-05-17 - Encrypted payload format validation
+
+- Committed the stricter isEncrypted() implementation that the crypto tests already require.
+- isEncrypted() now rejects malformed enc: strings unless they contain the expected IV, auth tag, and ciphertext hex segments.
+- Verification: npx tsc --noEmit, npx vitest run lib/crypto/__tests__/encrypt.test.ts --reporter=verbose, npx eslint . --max-warnings 100, and npm run build passed locally.
+- Security note: no API keys, tokens, Supabase keys, or private values were added.

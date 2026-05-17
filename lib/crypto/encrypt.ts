@@ -5,7 +5,7 @@ const log = createLogger("Crypto");
 
 const ALGORITHM = "aes-256-gcm";
 const IV_LENGTH = 16;
-const _TAG_LENGTH = 16;
+const _TAG_LENGTH = 16; // AES-GCM auth tag is always 16 bytes.
 const KEY_LENGTH = 32;
 
 function getEncryptionKey(): Buffer | null {
@@ -58,7 +58,15 @@ export function decrypt(ciphertext: string): string {
 }
 
 export function isEncrypted(value: string): boolean {
-  return value.startsWith("enc:");
+  if (!value.startsWith("enc:")) return false;
+  const parts = value.split(":");
+  if (parts.length !== 4) return false;
+  // Verify IV (32 hex chars = 16 bytes) and auth tag (32 hex chars = 16 bytes)
+  if (parts[1].length !== 32 || parts[2].length !== 32) return false;
+  if (!/^[0-9a-f]{32}$/i.test(parts[1]) || !/^[0-9a-f]{32}$/i.test(parts[2])) return false;
+  // Verify ciphertext is non-empty hex
+  if (parts[3].length === 0 || !/^[0-9a-f]+$/i.test(parts[3])) return false;
+  return true;
 }
 
 export function maskKey(value: string): string {
