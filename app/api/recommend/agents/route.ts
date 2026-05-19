@@ -4,13 +4,15 @@ import { recommendAgents } from "@/lib/recommendation/agent-recommender";
 import { cacheableJson, CACHE_PRESETS } from "@/lib/cache/response-cache";
 import { createLogger } from "@/lib/observability/app-logger";
 
+import { unauthorized } from "@/lib/http/errors";
+import { handleApiError } from "@/lib/http/handle-error";
 const log = createLogger("RecommendAPI");
 
 export async function GET(request: NextRequest) {
   try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+    if (!user) return unauthorized();
 
     const { searchParams } = new URL(request.url);
     const limit = Math.min(parseInt(searchParams.get("limit") || "10"), 30);
@@ -20,6 +22,6 @@ export async function GET(request: NextRequest) {
     return cacheableJson({ agents }, CACHE_PRESETS.feedList);
   } catch (e) {
     log.error("推荐 Agent 失败", { error: e instanceof Error ? e.message : String(e) });
-    return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });
+    return handleApiError(e, request);
   }
 }

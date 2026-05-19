@@ -9,6 +9,8 @@ import { updateData } from "@/lib/supabase/typed-client";
 import { createLogger } from "@/lib/observability/app-logger";
 import { notifyPaymentSuccess, notifyPayoutReceived } from "@/lib/notification/send";
 
+import { unavailable, validationError } from "@/lib/http/errors";
+import { handleApiError } from "@/lib/http/handle-error";
 const log = createLogger("StripeWebhook");
 
 function getStripeClient() {
@@ -31,7 +33,7 @@ export async function POST(request: NextRequest) {
 
   if (!stripe || !webhookSecret || webhookSecret.startsWith("whsec-placeholder")) {
     log.warn("Stripe Webhook 未配置，拒绝处理");
-    return NextResponse.json({ error: "Stripe Webhook 未配置" }, { status: 503 });
+    return unavailable("Stripe Webhook 未配置");
   }
 
   let event;
@@ -39,14 +41,14 @@ export async function POST(request: NextRequest) {
     event = stripe.webhooks.constructEvent(body, signature, webhookSecret);
   } catch (err) {
     log.error("Webhook 签名验证失败", err);
-    return NextResponse.json({ error: "签名验证失败" }, { status: 400 });
+    return validationError("签名验证失败");
   }
 
   try {
     await handleEvent(event);
   } catch (err) {
     log.error("Webhook 处理失败", err);
-    return NextResponse.json({ error: "处理失败" }, { status: 500 });
+    return handleApiError(err, request, undefined, "处理失败");
   }
   return NextResponse.json({ received: true });
 }

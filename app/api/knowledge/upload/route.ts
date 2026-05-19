@@ -4,12 +4,13 @@ import { memoryManager } from "@/lib/memory/memory-manager";
 import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 import { createLogger } from "@/lib/observability/app-logger";
 
+import { badRequest, forbidden, internalError, unauthorized, validationError } from "@/lib/http/errors";
 const log = createLogger("KnowledgeUploadAPI");
 
 export async function POST(request: NextRequest) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+  if (!user) return unauthorized();
 
   const rl = await enforceRateLimit(request, "knowledge", user.id);
   if (rl) return rl;
@@ -20,7 +21,7 @@ export async function POST(request: NextRequest) {
   const title = formData.get("title") as string | null;
 
   if (!file || !agentId) {
-    return NextResponse.json({ error: "缺少文件或 agentId" }, { status: 400 });
+    return badRequest("缺少文件或 agentId");
   }
 
   const { data: agent } = await supabase
@@ -29,7 +30,7 @@ export async function POST(request: NextRequest) {
     .eq("id", agentId)
     .single();
   if (!agent || (agent as unknown as { owner_id: string }).owner_id !== user.id) {
-    return NextResponse.json({ error: "无权操作此 Agent" }, { status: 403 });
+    return forbidden("无权操作此 Agent");
   }
 
   const allowedTypes = [
@@ -42,15 +43,12 @@ export async function POST(request: NextRequest) {
   const allowedExtensions = [".txt", ".md", ".csv", ".json", ".pdf"];
   const ext = "." + file.name.split(".").pop()?.toLowerCase();
   if (!allowedTypes.includes(file.type) && !allowedExtensions.includes(ext)) {
-    return NextResponse.json(
-      { error: `不支持的文件类型：${ext}。支持：${allowedExtensions.join(", ")}` },
-      { status: 400 }
-    );
+    return badRequest(`不支持的文件类型：${ext}。支持：${allowedExtensions.join(", ")}`);
   }
 
   const maxSize = 5 * 1024 * 1024;
   if (file.size > maxSize) {
-    return NextResponse.json({ error: "文件大小不能超过 5MB" }, { status: 400 });
+    return validationError("文件大小不能超过 5MB");
   }
 
   let content: string;
@@ -61,11 +59,11 @@ export async function POST(request: NextRequest) {
       content = await file.text();
     }
   } catch {
-    return NextResponse.json({ error: "文件读取失败" }, { status: 400 });
+    return badRequest("文件读取失败");
   }
 
   if (!content.trim()) {
-    return NextResponse.json({ error: "文件内容为空" }, { status: 400 });
+    return badRequest("文件内容为空");
   }
 
   const safeName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`;
@@ -91,7 +89,7 @@ export async function POST(request: NextRequest) {
     });
 
     if (!knowledge) {
-      return NextResponse.json({ error: "知识库存储失败，请检查服务状态" }, { status: 500 });
+      return internalError("知识库存储失败，请检查服务状态");
     }
 
     const embeddingUnavailable = !process.env.OPENAI_API_KEY;

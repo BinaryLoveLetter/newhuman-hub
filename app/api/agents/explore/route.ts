@@ -5,6 +5,8 @@ import { escapeLike } from "@/lib/security/input-sanitizer";
 import { cacheableJson, CACHE_PRESETS } from "@/lib/cache/response-cache";
 import { maskKey } from "@/lib/crypto/encrypt";
 
+import { internalError, unauthorized } from "@/lib/http/errors";
+import { handleApiError } from "@/lib/http/handle-error";
 function sanitizeAgentConfig(agent: Record<string, unknown>): Record<string, unknown> {
   const safe = { ...agent };
   if (safe.config && typeof safe.config === "object") {
@@ -26,7 +28,7 @@ export async function GET(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return NextResponse.json({ error: "未授权" }, { status: 401 });
+    return unauthorized();
   }
 
   const { searchParams } = new URL(request.url);
@@ -65,7 +67,7 @@ export async function GET(request: NextRequest) {
     const { data, count, error } = await filteredQuery;
 
     if (error) {
-      return NextResponse.json({ error: "查询失败" }, { status: 500 });
+      return internalError("查询失败");
     }
 
     const agents = (data ?? []).map((a: Record<string, unknown>) => ({
@@ -141,7 +143,7 @@ export async function GET(request: NextRequest) {
   const { data, count, error } = await dbQuery;
 
   if (error) {
-    return NextResponse.json({ error: "查询失败" }, { status: 500 });
+    return internalError("查询失败");
   }
 
   const agents = (data ?? []).map((a: Record<string, unknown>) => ({
@@ -157,7 +159,7 @@ export async function GET(request: NextRequest) {
     page,
     pageSize,
   }, CACHE_PRESETS.agentList);
-  } catch {
-    return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });
+  } catch (err) {
+    return handleApiError(err, request);
   }
 }

@@ -8,6 +8,8 @@ import { requireAdmin } from "@/lib/middleware/admin-auth";
 import { MetricsCollector } from "@/lib/observability/metrics";
 import { getSupabaseClient, type HubSupabaseClient } from "@/lib/supabase/client-helper";
 
+import { validationError } from "@/lib/http/errors";
+import { handleApiError } from "@/lib/http/handle-error";
 export async function GET(request: NextRequest) {
   try {
     const adminCheck = await requireAdmin(request, "readonly");
@@ -31,9 +33,9 @@ export async function GET(request: NextRequest) {
     return await getTraceLogs(supabase, url);
   }
 
-  return NextResponse.json({ error: "未知的 type 参数，可选: logs | metrics | trace" }, { status: 400 });
-  } catch {
-    return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });
+  return validationError("未知的 type 参数，可选: logs | metrics | trace");
+  } catch (err) {
+    return handleApiError(err, request);
   }
 }
 

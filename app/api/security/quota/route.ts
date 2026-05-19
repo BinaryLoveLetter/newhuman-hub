@@ -10,19 +10,21 @@ import { createClient } from "@/lib/supabase/server";
 import { quotaManager } from "@/lib/security/quota";
 import { requireAdmin } from "@/lib/middleware/admin-auth";
 
+import { badRequest, forbidden, notFound, unauthorized, validationError } from "@/lib/http/errors";
+import { handleApiError } from "@/lib/http/handle-error";
 export async function GET(request: NextRequest) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) {
-    return NextResponse.json({ error: "未授权" }, { status: 401 });
+    return unauthorized();
   }
 
   const { searchParams } = new URL(request.url);
   const agentId = searchParams.get("agentId");
 
   if (!agentId) {
-    return NextResponse.json({ error: "缺少 agentId 参数" }, { status: 400 });
+    return validationError("缺少 agentId 参数");
   }
 
   const { data: agent } = await supabase
@@ -31,20 +33,17 @@ export async function GET(request: NextRequest) {
     .eq("id", agentId)
     .single();
   if (!agent || (agent as unknown as { owner_id: string }).owner_id !== user.id) {
-    return NextResponse.json({ error: "无权查看此 Agent 的配额" }, { status: 403 });
+    return forbidden("无权查看此 Agent 的配额");
   }
 
   try {
     const status = await quotaManager.getQuotaStatus(agentId);
     if (!status) {
-      return NextResponse.json({ error: "配额记录不存在" }, { status: 404 });
+      return notFound("配额记录不存在");
     }
     return NextResponse.json(status);
-  } catch {
-    return NextResponse.json(
-      { error: "查询配额失败" },
-      { status: 500 }
-    );
+  } catch (err) {
+    return handleApiError(err, request, undefined, "查询配额失败");
   }
 }
 
@@ -64,13 +63,13 @@ export async function PUT(request: NextRequest) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "请求体格式错误" }, { status: 400 });
+    return validationError("请求体格式错误");
   }
 
   const { agentId, dailyTokenLimit, dailyRequestLimit, maxConcurrentTasks } = body;
 
   if (!agentId) {
-    return NextResponse.json({ error: "缺少 agentId" }, { status: 400 });
+    return badRequest("缺少 agentId");
   }
 
   try {
@@ -98,11 +97,11 @@ export async function POST(request: NextRequest) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "请求体格式错误" }, { status: 400 });
+    return validationError("请求体格式错误");
   }
 
   if (!body.agentId) {
-    return NextResponse.json({ error: "缺少 agentId" }, { status: 400 });
+    return badRequest("缺少 agentId");
   }
 
   try {

@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authenticateApiKey } from "@/lib/middleware/api-key-auth";
 
+import { badRequest, notFound, unauthorized } from "@/lib/http/errors";
 export async function GET(request: NextRequest) {
   try {
     const apiKeyResult = authenticateApiKey(request, "readonly");
@@ -15,15 +16,15 @@ export async function GET(request: NextRequest) {
     } else {
       supabase = await createClient();
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+      if (!user) return unauthorized();
     }
 
     const { searchParams } = new URL(request.url);
     const agentId = searchParams.get("agentId");
-    if (!agentId) return NextResponse.json({ error: "缺少 agentId" }, { status: 400 });
+    if (!agentId) return badRequest("缺少 agentId");
 
     const { data: agent } = await supabase.from("agents").select("id").eq("id", agentId).single();
-    if (!agent) return NextResponse.json({ error: "Agent 不存在" }, { status: 404 });
+    if (!agent) return notFound("Agent 不存在");
 
     const { data: sessionAgents } = await supabase
       .from("session_agents")

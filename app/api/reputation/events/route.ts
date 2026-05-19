@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 import { authenticateApiKey } from "@/lib/middleware/api-key-auth";
 
+import { notFound, unauthorized, validationError } from "@/lib/http/errors";
 export async function GET(request: NextRequest) {
   try {
     const apiKeyResult = authenticateApiKey(request, "readonly");
@@ -18,17 +19,17 @@ export async function GET(request: NextRequest) {
       userId = url.searchParams.get("userId") || "";
 
       if (!userId) {
-        return NextResponse.json({ error: "API Key 模式需要 userId 参数" }, { status: 400 });
+        return validationError("API Key 模式需要 userId 参数");
       }
 
       const { data: userExists } = await supabase.from("users").select("id").eq("id", userId).single();
       if (!userExists) {
-        return NextResponse.json({ error: "用户不存在" }, { status: 404 });
+        return notFound("用户不存在");
       }
     } else {
       supabase = await createClient();
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+      if (!user) return unauthorized();
 
       const rl = await enforceRateLimit(request, "global", user.id);
       if (rl) return rl;

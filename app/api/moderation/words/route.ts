@@ -4,6 +4,8 @@ import { requireAdmin } from "@/lib/middleware/admin-auth";
 import { insertData } from "@/lib/supabase/typed-client";
 import { invalidateWordCache } from "@/lib/moderation/content-filter";
 
+import { badRequest, conflict, internalError, validationError } from "@/lib/http/errors";
+import { handleApiError } from "@/lib/http/handle-error";
 export async function GET(request: NextRequest) {
   try {
     const supabase = await createClient();
@@ -18,7 +20,7 @@ export async function GET(request: NextRequest) {
       .order("category", { ascending: true });
 
     if (error) {
-      return NextResponse.json({ error: "获取敏感词列表失败" }, { status: 500 });
+      return internalError("获取敏感词列表失败");
     }
 
     return NextResponse.json({ words });
@@ -36,7 +38,7 @@ export async function POST(request: NextRequest) {
     }
 
     let body: Record<string, unknown>;
-    try { body = await request.json(); } catch { return NextResponse.json({ error: "请求体格式错误" }, { status: 400 }); }
+    try { body = await request.json(); } catch { return validationError("请求体格式错误"); }
 
     const { word, category, severity, action, replacement } = body as {
       word?: string;
@@ -47,21 +49,21 @@ export async function POST(request: NextRequest) {
     };
 
     if (!word || !category || !severity || !action) {
-      return NextResponse.json({ error: "缺少必要字段" }, { status: 400 });
+      return badRequest("缺少必要字段");
     }
 
     const trimmedWord = word.toLowerCase().trim();
     if (trimmedWord.length === 0 || trimmedWord.length > 50) {
-      return NextResponse.json({ error: "敏感词长度需在1-50字符之间" }, { status: 400 });
+      return validationError("敏感词长度需在1-50字符之间");
     }
 
     const validCategories = ["profanity", "violence", "politics", "pornography", "fraud", "discrimination", "other"];
     const validSeverities = ["low", "medium", "high"];
     const validActions = ["flag", "block", "replace"];
 
-    if (!validCategories.includes(category)) return NextResponse.json({ error: "无效的分类" }, { status: 400 });
-    if (!validSeverities.includes(severity)) return NextResponse.json({ error: "无效的严重级别" }, { status: 400 });
-    if (!validActions.includes(action)) return NextResponse.json({ error: "无效的处理方式" }, { status: 400 });
+    if (!validCategories.includes(category)) return validationError("无效的分类");
+    if (!validSeverities.includes(severity)) return validationError("无效的严重级别");
+    if (!validActions.includes(action)) return validationError("无效的处理方式");
 
     const { error } = await supabase
       .from("sensitive_words")
@@ -75,15 +77,15 @@ export async function POST(request: NextRequest) {
 
     if (error) {
       if (error.code === "23505") {
-        return NextResponse.json({ error: "该敏感词已存在" }, { status: 409 });
+        return conflict("该敏感词已存在");
       }
-      return NextResponse.json({ error: "添加敏感词失败" }, { status: 500 });
+      return internalError("添加敏感词失败");
     }
 
     invalidateWordCache();
     return NextResponse.json({ message: "敏感词已添加" }, { status: 201 });
-  } catch {
-    return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });
+  } catch (err) {
+    return handleApiError(err, request);
   }
 }
 
@@ -97,7 +99,7 @@ export async function DELETE(request: NextRequest) {
 
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");
-    if (!id) return NextResponse.json({ error: "缺少敏感词ID" }, { status: 400 });
+    if (!id) return badRequest("缺少敏感词ID");
 
     const { error } = await supabase
       .from("sensitive_words")
@@ -105,7 +107,7 @@ export async function DELETE(request: NextRequest) {
       .eq("id", id);
 
     if (error) {
-      return NextResponse.json({ error: "删除敏感词失败" }, { status: 500 });
+      return internalError("删除敏感词失败");
     }
 
     invalidateWordCache();

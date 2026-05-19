@@ -3,13 +3,15 @@ import { createClient } from "@/lib/supabase/server";
 import { getCached, setCache } from "@/lib/cache/analytics-cache";
 import { createLogger } from "@/lib/observability/app-logger";
 
+import { unauthorized } from "@/lib/http/errors";
+import { handleApiError } from "@/lib/http/handle-error";
 const log = createLogger("UserStatsAPI");
 
 export async function GET(_request: NextRequest) {
   try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+    if (!user) return unauthorized();
 
     const cacheKey = `analytics:user:${user.id}`;
     const cached = getCached<Record<string, unknown>>(cacheKey);
@@ -148,6 +150,6 @@ export async function GET(_request: NextRequest) {
     return NextResponse.json(result);
   } catch (e) {
     log.error("获取用户统计失败", { error: e instanceof Error ? e.message : String(e) });
-    return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });
+    return handleApiError(e, _request);
   }
 }

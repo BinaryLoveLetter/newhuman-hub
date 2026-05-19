@@ -5,22 +5,19 @@
 // ============================================================
 
 import { createClient as createServerClient } from "@/lib/supabase/server";
+import Stripe from "stripe";
 import type { TransactionRow, TransactionStatus } from "@/lib/connector/types";
 import { insertData, updateData } from "@/lib/supabase/typed-client";
 import { createLogger } from "@/lib/observability/app-logger";
 
 const log = createLogger("EscrowPayment");
 
-function getStripeClient() {
+function getStripeClient(): Stripe | null {
   const key = process.env.STRIPE_SECRET_KEY;
   if (!key || key.startsWith("sk-placeholder")) return null;
-  const Stripe = require("stripe");
-  return new Stripe(key, { apiVersion: "2024-12-18.acacia" });
+  return new Stripe(key);
 }
 
-function isStripeConfigured(): boolean {
-  return getStripeClient() !== null;
-}
 
 /** 平台手续费率（10%） */
 const PLATFORM_FEE_RATE = 0.10;
@@ -78,9 +75,9 @@ export class EscrowPayment {
 
     let stripePaymentIntentId: string | null = null;
 
-    if (isStripeConfigured()) {
+    const stripe = getStripeClient();
+    if (stripe) {
       try {
-        const stripe = getStripeClient();
         const paymentIntent = await stripe.paymentIntents.create({
           amount: Math.round(amount * 100),
           currency: "cny",
@@ -147,10 +144,10 @@ export class EscrowPayment {
       throw new Error(`释放支付失败: ${error.message}`);
     }
 
-    if (isStripeConfigured() && transaction.stripe_payment_intent_id) {
+    const stripeCapture = getStripeClient();
+    if (stripeCapture && transaction.stripe_payment_intent_id) {
       try {
-        const stripe = getStripeClient();
-        await stripe.paymentIntents.capture(transaction.stripe_payment_intent_id);
+        await stripeCapture.paymentIntents.capture(transaction.stripe_payment_intent_id);
       } catch (err) {
         log.error("Stripe 捕获支付失败", err);
       }
@@ -198,10 +195,10 @@ export class EscrowPayment {
       throw new Error(`退款失败: ${error.message}`);
     }
 
-    if (isStripeConfigured() && transaction.stripe_payment_intent_id) {
+    const stripeCancel = getStripeClient();
+    if (stripeCancel && transaction.stripe_payment_intent_id) {
       try {
-        const stripe = getStripeClient();
-        await stripe.paymentIntents.cancel(transaction.stripe_payment_intent_id);
+        await stripeCancel.paymentIntents.cancel(transaction.stripe_payment_intent_id);
       } catch (err) {
         log.error("Stripe 取消支付失败", err);
       }

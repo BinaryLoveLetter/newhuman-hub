@@ -6,6 +6,7 @@ import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 import { authenticateApiKey } from "@/lib/middleware/api-key-auth";
 import { createLogger } from "@/lib/observability/app-logger";
 
+import { badRequest, conflict, forbidden, internalError, notFound, unauthorized, validationError } from "@/lib/http/errors";
 const log = createLogger("StoreSubmitAPI");
 
 export async function POST(request: NextRequest) {
@@ -16,19 +17,19 @@ export async function POST(request: NextRequest) {
     let supabase: Awaited<ReturnType<typeof createClient>> | ReturnType<typeof createAdminClient>;
 
     let body: { agentId?: string; description?: string };
-    try { body = await request.json(); } catch { return NextResponse.json({ error: "请求体格式错误" }, { status: 400 }); }
+    try { body = await request.json(); } catch { return validationError("请求体格式错误"); }
 
     const { agentId } = body;
-    if (!agentId) return NextResponse.json({ error: "缺少 agentId" }, { status: 400 });
+    if (!agentId) return badRequest("缺少 agentId");
 
     if (isApiKeyAuth) {
       supabase = createAdminClient();
       const { data: agent } = await supabase.from("agents").select("id").eq("id", agentId).single();
-      if (!agent) return NextResponse.json({ error: "Agent 不存在" }, { status: 404 });
+      if (!agent) return notFound("Agent 不存在");
     } else {
       supabase = await createClient();
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+      if (!user) return unauthorized();
 
       const rl = await enforceRateLimit(request, "store", user.id);
       if (rl) return rl;
@@ -41,7 +42,7 @@ export async function POST(request: NextRequest) {
         .single();
 
       if (agentError || !agent) {
-        return NextResponse.json({ error: "Agent 不存在或不属于当前用户" }, { status: 403 });
+        return forbidden("Agent 不存在或不属于当前用户");
       }
     }
 
@@ -51,18 +52,18 @@ export async function POST(request: NextRequest) {
       .eq("agent_id", agentId)
       .single();
 
-    if (!quota) return NextResponse.json({ error: "Agent 配额记录不存在" }, { status: 404 });
+    if (!quota) return notFound("Agent 配额记录不存在");
 
     const currentStatus = (quota as Record<string, unknown>).review_status as string;
-    if (currentStatus === "pending") return NextResponse.json({ error: "Agent 已在审核中" }, { status: 409 });
-    if (currentStatus === "approved") return NextResponse.json({ error: "Agent 已通过审核" }, { status: 409 });
+    if (currentStatus === "pending") return conflict("Agent 已在审核中");
+    if (currentStatus === "approved") return conflict("Agent 已通过审核");
 
     const { error: updateError } = await supabase
       .from("agent_quotas")
       .update(updateData("agent_quotas", { review_status: "pending" }))
       .eq("agent_id", agentId);
 
-    if (updateError) return NextResponse.json({ error: "提交审核失败" }, { status: 500 });
+    if (updateError) return internalError("提交审核失败");
 
     // 异步触发自动审查，不阻塞提交响应
     import("@/lib/review").then(({ agentReviewEngine }) => {

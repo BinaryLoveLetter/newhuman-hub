@@ -5,6 +5,7 @@ import { authenticateApiKey } from "@/lib/middleware/api-key-auth";
 import { agentReviewEngine } from "@/lib/review";
 import { createLogger } from "@/lib/observability/app-logger";
 
+import { internalError } from "@/lib/http/errors";
 const log = createLogger("BatchReviewAPI");
 
 export async function POST(request: NextRequest) {
@@ -24,7 +25,7 @@ export async function POST(request: NextRequest) {
       .select("id, name");
 
     if (error) {
-      return NextResponse.json({ error: "查询Agent列表失败" }, { status: 500 });
+      return internalError("查询Agent列表失败");
     }
 
     const agents = agentsRaw as { id: string; name: string }[] | null;

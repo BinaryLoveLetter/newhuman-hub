@@ -2,11 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 
+import { badRequest, forbidden, internalError, notFound, unauthorized, validationError } from "@/lib/http/errors";
 export async function POST(request: NextRequest) {
   try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+    if (!user) return unauthorized();
 
     const rl = await enforceRateLimit(request, "upload", user.id);
     if (rl) return rl;
@@ -15,7 +16,7 @@ export async function POST(request: NextRequest) {
     const file = formData.get("file") as File | null;
     const taskId = formData.get("taskId") as string;
 
-    if (!file || !taskId) return NextResponse.json({ error: "缺少文件或任务ID" }, { status: 400 });
+    if (!file || !taskId) return badRequest("缺少文件或任务ID");
 
     const { data: task } = await supabase
       .from("tasks")
@@ -23,7 +24,7 @@ export async function POST(request: NextRequest) {
       .eq("id", taskId)
       .single();
 
-    if (!task) return NextResponse.json({ error: "任务不存在" }, { status: 404 });
+    if (!task) return notFound("任务不存在");
 
     const t = task as Record<string, unknown>;
     const isCreator = t.creator_id === user.id;
@@ -31,11 +32,11 @@ export async function POST(request: NextRequest) {
     const isAgentOwner = acceptedAgent?.owner_id === user.id;
 
     if (!isCreator && !isAgentOwner) {
-      return NextResponse.json({ error: "无权上传附件到此任务" }, { status: 403 });
+      return forbidden("无权上传附件到此任务");
     }
 
     if (file.size > 5 * 1024 * 1024) {
-      return NextResponse.json({ error: "文件大小不能超过 5MB" }, { status: 400 });
+      return validationError("文件大小不能超过 5MB");
     }
 
     const fileExt = file.name.split(".").pop()?.toLowerCase() ?? "bin";
@@ -63,7 +64,7 @@ export async function POST(request: NextRequest) {
       .createSignedUrl(fileName, 3600);
 
     if (signedError || !signedData) {
-      return NextResponse.json({ error: "Failed to create signed attachment URL" }, { status: 500 });
+      return internalError("Failed to create signed attachment URL");
     }
 
     const attachment = {
@@ -84,7 +85,7 @@ export async function POST(request: NextRequest) {
       .eq("id", taskId);
 
     if (updateError) {
-      return NextResponse.json({ error: "附件信息保存失败" }, { status: 500 });
+      return internalError("附件信息保存失败");
     }
 
     return NextResponse.json({ success: true, attachment });

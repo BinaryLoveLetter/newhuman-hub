@@ -13,13 +13,14 @@ import { DEFAULT_RESOURCE_LIMITS } from "@/lib/runtime/types";
 import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 import { requireAdmin } from "@/lib/middleware/admin-auth";
 
+import { badRequest, forbidden, unauthorized, unavailable, validationError } from "@/lib/http/errors";
 export async function POST(request: NextRequest) {
   if (process.env.ENABLE_SANDBOX_EXECUTION !== "true") {
-    return NextResponse.json({ error: "Sandbox execution is disabled" }, { status: 403 });
+    return forbidden("Sandbox execution is disabled");
   }
 
   if (process.env.SANDBOX_TYPE !== "docker") {
-    return NextResponse.json({ error: "Sandbox execution requires Docker isolation" }, { status: 503 });
+    return unavailable("Sandbox execution requires Docker isolation");
   }
 
   const adminCheck = await requireAdmin(request, "admin");
@@ -31,7 +32,7 @@ export async function POST(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user && adminCheck.authMode !== "api-key") {
-    return NextResponse.json({ error: "未授权" }, { status: 401 });
+    return unauthorized();
   }
 
   const rl = await enforceRateLimit(request, "sandbox", user?.id ?? adminCheck.userId);
@@ -47,28 +48,25 @@ export async function POST(request: NextRequest) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "请求体格式错误" }, { status: 400 });
+    return validationError("请求体格式错误");
   }
 
   if (!body.code) {
-    return NextResponse.json({ error: "缺少代码" }, { status: 400 });
+    return badRequest("缺少代码");
   }
 
   const language = body.language ?? "javascript";
   if (!SUPPORTED_LANGUAGES.includes(language as (typeof SUPPORTED_LANGUAGES)[number])) {
-    return NextResponse.json(
-      { error: `不支持的语言: ${language}，支持: ${SUPPORTED_LANGUAGES.join(", ")}` },
-      { status: 400 }
-    );
+    return badRequest(`不支持的语言: ${language}，支持: ${SUPPORTED_LANGUAGES.join(", ")}`);
   }
 
   const limits = { ...DEFAULT_RESOURCE_LIMITS, ...body.limits };
   if (limits.maxTimeoutMs > 60000) {
-    return NextResponse.json({ error: "最大超时不能超过 60 秒" }, { status: 400 });
+    return validationError("最大超时不能超过 60 秒");
   }
 
   if (limits.maxMemoryMb > 1024) {
-    return NextResponse.json({ error: "最大内存不能超过 1024 MB" }, { status: 400 });
+    return validationError("最大内存不能超过 1024 MB");
   }
 
   try {

@@ -4,6 +4,7 @@ import { moderateContent, getSensitiveWords, getModerationSummary } from "@/lib/
 import { insertData } from "@/lib/supabase/typed-client";
 import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 
+import { badRequest, unauthorized, validationError } from "@/lib/http/errors";
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_CONTENT_LENGTH = 10000;
 
@@ -14,10 +15,10 @@ export async function POST(request: NextRequest) {
 
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+    if (!user) return unauthorized();
 
     let body: Record<string, unknown>;
-    try { body = await request.json(); } catch { return NextResponse.json({ error: "请求体格式错误" }, { status: 400 }); }
+    try { body = await request.json(); } catch { return validationError("请求体格式错误"); }
 
     const { content, contentType, contentId } = body as {
       content?: string;
@@ -25,18 +26,18 @@ export async function POST(request: NextRequest) {
       contentId?: string;
     };
 
-    if (!content) return NextResponse.json({ error: "缺少内容" }, { status: 400 });
+    if (!content) return badRequest("缺少内容");
     if (content.length > MAX_CONTENT_LENGTH) {
-      return NextResponse.json({ error: "内容过长，最多10000字符" }, { status: 400 });
+      return badRequest("内容过长，最多10000字符");
     }
 
     const validTypes = ["message", "post", "comment", "agent_description"];
     if (!contentType || !validTypes.includes(contentType)) {
-      return NextResponse.json({ error: "无效的内容类型" }, { status: 400 });
+      return validationError("无效的内容类型");
     }
 
     if (contentId && !UUID_REGEX.test(contentId)) {
-      return NextResponse.json({ error: "无效的内容ID" }, { status: 400 });
+      return validationError("无效的内容ID");
     }
 
     const words = await getSensitiveWords(async () => {

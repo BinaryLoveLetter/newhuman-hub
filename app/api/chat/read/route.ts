@@ -2,18 +2,19 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { insertData } from "@/lib/supabase/typed-client";
 
+import { badRequest, forbidden, unauthorized, validationError } from "@/lib/http/errors";
 export async function POST(request: NextRequest) {
   try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+    if (!user) return unauthorized();
 
     let body: Record<string, unknown>;
-    try { body = await request.json(); } catch { return NextResponse.json({ error: "请求体格式错误" }, { status: 400 }); }
+    try { body = await request.json(); } catch { return validationError("请求体格式错误"); }
 
     const { messageIds } = body as { messageIds?: string[] };
     if (!messageIds || !Array.isArray(messageIds) || messageIds.length === 0) {
-      return NextResponse.json({ error: "缺少 messageIds" }, { status: 400 });
+      return badRequest("缺少 messageIds");
     }
 
     const reads = messageIds
@@ -36,11 +37,11 @@ export async function GET(request: NextRequest) {
   try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+    if (!user) return unauthorized();
 
     const { searchParams } = new URL(request.url);
     const groupId = searchParams.get("groupId");
-    if (!groupId) return NextResponse.json({ error: "缺少 groupId" }, { status: 400 });
+    if (!groupId) return badRequest("缺少 groupId");
 
     const { data: membership } = await supabase
       .from("group_members")
@@ -50,7 +51,7 @@ export async function GET(request: NextRequest) {
       .maybeSingle();
 
     if (!membership) {
-      return NextResponse.json({ error: "无权访问此群组" }, { status: 403 });
+      return forbidden("无权访问此群组");
     }
 
     const { data: messages } = await supabase

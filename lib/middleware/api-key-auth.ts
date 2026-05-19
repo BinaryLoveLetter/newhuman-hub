@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { errorResponse, unauthorized, forbidden } from "@/lib/http/errors";
 
 export type ApiKeyPermission = "readonly" | "admin";
 
@@ -44,10 +45,7 @@ export function authenticateApiKey(
     return {
       authenticated: false,
       permission: "readonly",
-      error: NextResponse.json(
-        { error: { code: "UNAUTHORIZED", message: "缺少 API Key（X-Hub-API-Key 请求头）" } },
-        { status: 401 }
-      ),
+      error: unauthorized("缺少 API Key（X-Hub-API-Key 请求头）"),
     };
   }
 
@@ -58,10 +56,7 @@ export function authenticateApiKey(
     return {
       authenticated: false,
       permission: "readonly",
-      error: NextResponse.json(
-        { error: { code: "UNAUTHORIZED", message: "API Key 无效" } },
-        { status: 401 }
-      ),
+      error: unauthorized("API Key 无效"),
     };
   }
 
@@ -69,16 +64,18 @@ export function authenticateApiKey(
     return {
       authenticated: false,
       permission,
-      error: NextResponse.json(
-        { error: { code: "FORBIDDEN", message: "需要管理员权限的 API Key" } },
-        { status: 403 }
-      ),
+      error: forbidden("需要管理员权限的 API Key"),
     };
   }
 
   return { authenticated: true, permission };
 }
 
+/**
+ * @deprecated Use `errorResponse(message, status, code)` from `lib/http/errors`
+ * directly, or the named shortcuts. Retained for back-compat — produces the
+ * unified flat shape now.
+ */
 export function apiError(code: string, message: string, status: number): NextResponse {
-  return NextResponse.json({ error: { code, message } }, { status });
+  return errorResponse(message, status, code);
 }

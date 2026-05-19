@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/middleware/admin-auth";
 
+import { errorResponse, internalError, validationError } from "@/lib/http/errors";
 export async function POST(request: NextRequest) {
   const adminCheck = await requireAdmin(request, "admin");
   if (!adminCheck.isAdmin && adminCheck.error) {
@@ -11,23 +12,20 @@ export async function POST(request: NextRequest) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "请求体格式错误" }, { status: 400 });
+    return validationError("请求体格式错误");
   }
 
   const { email, password, username, displayName } = body;
 
   if (!email || !password) {
-    return NextResponse.json({ error: "缺少 email 或 password" }, { status: 400 });
+    return validationError("缺少 email 或 password");
   }
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
   if (!url || !serviceKey) {
-    return NextResponse.json(
-      { error: "Supabase 环境变量未配置" },
-      { status: 500 }
-    );
+    return internalError("Supabase 环境变量未配置");
   }
 
   try {
@@ -74,7 +72,7 @@ export async function POST(request: NextRequest) {
     });
 
     if (!res.ok) {
-      return NextResponse.json({ error: "创建用户失败" }, { status: res.status });
+      return errorResponse("创建用户失败", res.status, "BAD_REQUEST");
     }
 
     return NextResponse.json({ success: true });

@@ -5,6 +5,7 @@ import { memoryManager } from "@/lib/memory/memory-manager";
 import { addReputationPoints } from "@/lib/reputation/engine";
 import { authenticateApiKey } from "@/lib/middleware/api-key-auth";
 
+import { badRequest, forbidden, internalError, notFound, validationError } from "@/lib/http/errors";
 export async function GET(request: NextRequest) {
   const apiKeyResult = authenticateApiKey(request, "readonly");
   const isApiKeyAuth = apiKeyResult.authenticated;
@@ -15,10 +16,10 @@ export async function GET(request: NextRequest) {
     supabase = createAdminClient();
     const { searchParams } = new URL(request.url);
     const agentId = searchParams.get("agentId");
-    if (!agentId) return NextResponse.json({ error: "缺少 agentId" }, { status: 400 });
+    if (!agentId) return badRequest("缺少 agentId");
 
     const { data: agent } = await supabase.from("agents").select("id").eq("id", agentId).single();
-    if (!agent) return NextResponse.json({ error: "Agent 不存在" }, { status: 404 });
+    if (!agent) return notFound("Agent 不存在");
 
     const knowledgeList = await memoryManager.getKnowledgeList(agentId, supabase);
     return NextResponse.json({ knowledge: knowledgeList });
@@ -30,7 +31,7 @@ export async function GET(request: NextRequest) {
 
   const { searchParams } = new URL(request.url);
   const agentId = searchParams.get("agentId");
-  if (!agentId) return NextResponse.json({ error: "缺少 agentId" }, { status: 400 });
+  if (!agentId) return badRequest("缺少 agentId");
 
   const { data: agent } = await supabase
     .from("agents")
@@ -38,7 +39,7 @@ export async function GET(request: NextRequest) {
     .eq("id", agentId)
     .single();
   if (!agent || (agent as unknown as { owner_id: string }).owner_id !== user.id) {
-    return NextResponse.json({ error: "无权查看此 Agent 的知识库" }, { status: 403 });
+    return forbidden("无权查看此 Agent 的知识库");
   }
 
   const knowledgeList = await memoryManager.getKnowledgeList(agentId);
@@ -66,13 +67,13 @@ export async function POST(request: NextRequest) {
   }
 
   if (!body.agentId || !body.title || !body.sourceType || !body.content) {
-    return NextResponse.json({ error: "缺少必要参数" }, { status: 400 });
+    return validationError("缺少必要参数");
   }
 
   if (isApiKeyAuth) {
     supabase = createAdminClient();
     const { data: agent } = await supabase.from("agents").select("id").eq("id", body.agentId).single();
-    if (!agent) return NextResponse.json({ error: "Agent 不存在" }, { status: 404 });
+    if (!agent) return notFound("Agent 不存在");
 
     const knowledge = await memoryManager.storeKnowledge({
       agentId: body.agentId,
@@ -83,7 +84,7 @@ export async function POST(request: NextRequest) {
       filePath: body.filePath,
     }, supabase);
 
-    if (!knowledge) return NextResponse.json({ error: "存储失败" }, { status: 500 });
+    if (!knowledge) return internalError("存储失败");
     return NextResponse.json({ knowledge });
   }
 
@@ -98,7 +99,7 @@ export async function POST(request: NextRequest) {
     .eq("id", body.agentId)
     .single();
   if (!agent || (agent as unknown as { owner_id: string }).owner_id !== userId) {
-    return NextResponse.json({ error: "无权操作此 Agent" }, { status: 403 });
+    return forbidden("无权操作此 Agent");
   }
 
   const knowledge = await memoryManager.storeKnowledge({
@@ -110,7 +111,7 @@ export async function POST(request: NextRequest) {
     filePath: body.filePath,
   });
 
-  if (!knowledge) return NextResponse.json({ error: "存储失败" }, { status: 500 });
+  if (!knowledge) return internalError("存储失败");
 
   if (userId) {
     addReputationPoints(userId, "knowledge_contributed", body.agentId, "knowledge").catch(() => {});

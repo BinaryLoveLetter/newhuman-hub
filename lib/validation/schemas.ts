@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 
 export function validate<T extends z.ZodTypeAny>(
   schema: T,
@@ -16,6 +16,34 @@ export function validate<T extends z.ZodTypeAny>(
     };
   }
   return { success: true, data: result.data };
+}
+
+/**
+ * Parse JSON body from a Next.js Request and validate it against a Zod schema
+ * in one step. Returns either the parsed data, or a 400 response ready to be
+ * returned from the route handler. Malformed JSON is caught and surfaced as
+ * a clean 400 instead of an unhandled exception.
+ */
+export async function parseAndValidate<T extends z.ZodTypeAny>(
+  request: NextRequest | Request,
+  schema: T,
+): Promise<
+  | { success: true; data: z.infer<T> }
+  | { success: false; response: NextResponse }
+> {
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return {
+      success: false,
+      response: NextResponse.json(
+        { error: "请求体不是有效的 JSON" },
+        { status: 400 },
+      ),
+    };
+  }
+  return validate(schema, body);
 }
 
 export const ALL_POST_TYPES = [

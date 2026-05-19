@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { authenticateApiKey } from "@/lib/middleware/api-key-auth";
 import { cacheableJson, CACHE_PRESETS } from "@/lib/cache/response-cache";
 
+import { unauthorized } from "@/lib/http/errors";
 export async function GET(request: NextRequest) {
   try {
     const apiKeyResult = authenticateApiKey(request, "readonly");
@@ -16,7 +17,7 @@ export async function GET(request: NextRequest) {
     } else {
       supabase = await createClient();
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+      if (!user) return unauthorized();
     }
 
     const { searchParams } = new URL(request.url);

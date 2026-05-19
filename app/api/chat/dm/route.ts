@@ -4,6 +4,7 @@ import { insertData } from "@/lib/supabase/typed-client";
 import { createLogger } from "@/lib/observability/app-logger";
 import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 
+import { badRequest, notFound, unauthorized, validationError } from "@/lib/http/errors";
 const log = createLogger("DMAPI");
 
 export async function POST(request: NextRequest) {
@@ -13,17 +14,17 @@ export async function POST(request: NextRequest) {
 
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+    if (!user) return unauthorized();
 
     let body: Record<string, unknown>;
-    try { body = await request.json(); } catch { return NextResponse.json({ error: "请求体格式错误" }, { status: 400 }); }
+    try { body = await request.json(); } catch { return validationError("请求体格式错误"); }
 
     const { userId } = body as { userId?: string };
-    if (!userId) return NextResponse.json({ error: "缺少 userId" }, { status: 400 });
-    if (userId === user.id) return NextResponse.json({ error: "不能和自己私聊" }, { status: 400 });
+    if (!userId) return badRequest("缺少 userId");
+    if (userId === user.id) return badRequest("不能和自己私聊");
 
     const { data: targetUser } = await supabase.from("users").select("id, display_name").eq("id", userId).single();
-    if (!targetUser) return NextResponse.json({ error: "用户不存在" }, { status: 404 });
+    if (!targetUser) return notFound("用户不存在");
 
     const user1Id = [user.id, userId].sort()[0];
     const user2Id = [user.id, userId].sort()[1];
@@ -84,7 +85,7 @@ export async function GET(_request: NextRequest) {
   try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+    if (!user) return unauthorized();
 
     const { data: dms } = await supabase
       .from("direct_chats")

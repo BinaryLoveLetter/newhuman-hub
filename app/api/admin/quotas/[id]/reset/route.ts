@@ -8,6 +8,7 @@ import { requireAdmin } from "@/lib/middleware/admin-auth";
 import { updateData } from "@/lib/supabase/typed-client";
 import { getSupabaseClient } from "@/lib/supabase/client-helper";
 
+import { internalError } from "@/lib/http/errors";
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -31,7 +32,7 @@ export async function POST(
       .eq("agent_id", id);
 
     if (error) {
-      return NextResponse.json({ error: "重置配额失败" }, { status: 500 });
+      return internalError("重置配额失败");
     }
 
     return NextResponse.json({ message: "配额已重置" });

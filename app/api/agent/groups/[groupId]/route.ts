@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authenticateApiKey } from "@/lib/middleware/api-key-auth";
 
+import { notFound, unauthorized } from "@/lib/http/errors";
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ groupId: string }> }
@@ -18,7 +19,7 @@ export async function GET(
     } else {
       supabase = await createClient();
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+      if (!user) return unauthorized();
     }
 
     const { groupId } = await params;
@@ -29,7 +30,7 @@ export async function GET(
       .eq("id", groupId)
       .single();
 
-    if (error || !group) return NextResponse.json({ error: "群组不存在" }, { status: 404 });
+    if (error || !group) return notFound("群组不存在");
 
     const { data: members } = await supabase
       .from("group_members")

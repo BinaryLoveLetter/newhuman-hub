@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 import type { TablesRow } from "@/lib/supabase/database.types";
 
+import { unauthorized } from "@/lib/http/errors";
 export interface AgentAuthResult {
   authenticated: boolean;
   agentId: string;
@@ -22,10 +23,7 @@ export async function authenticateAgent(
       agentId: "",
       agentName: "",
       ownerId: "",
-      error: NextResponse.json(
-        { error: "缺少 Agent API Key（Authorization: Bearer ah_...）" },
-        { status: 401 }
-      ),
+      error: unauthorized("缺少 Agent API Key（Authorization: Bearer ah_...）"),
     };
   }
 
@@ -43,7 +41,7 @@ export async function authenticateAgent(
       agentId: "",
       agentName: "",
       ownerId: "",
-      error: NextResponse.json({ error: "无效的 Agent API Key" }, { status: 401 }),
+      error: unauthorized("无效的 Agent API Key"),
     };
   }
 
@@ -101,7 +99,7 @@ export async function authenticateUserOrAgent(
       authenticated: false,
       mode: "user",
       userId: "",
-      error: NextResponse.json({ error: "未授权" }, { status: 401 }),
+      error: unauthorized(),
     };
   }
 

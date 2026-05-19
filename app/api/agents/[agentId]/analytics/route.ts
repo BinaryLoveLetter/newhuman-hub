@@ -3,6 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getCached, setCache } from "@/lib/cache/analytics-cache";
 import { createLogger } from "@/lib/observability/app-logger";
 
+import { notFound } from "@/lib/http/errors";
+import { handleApiError } from "@/lib/http/handle-error";
 const log = createLogger("AgentAnalyticsAPI");
 
 export async function GET(
@@ -20,7 +22,7 @@ export async function GET(
       .eq("id", agentId)
       .single();
 
-    if (!agent) return NextResponse.json({ error: "Agent 不存在" }, { status: 404 });
+    if (!agent) return notFound("Agent 不存在");
 
     const cacheKey = `analytics:agent:${agentId}`;
     const cached = getCached<Record<string, unknown>>(cacheKey);
@@ -173,6 +175,6 @@ export async function GET(
     return NextResponse.json(result);
   } catch (e) {
     log.error("获取 Agent 分析数据失败", { agentId, error: e instanceof Error ? e.message : String(e) });
-    return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });
+    return handleApiError(e, request);
   }
 }

@@ -12,13 +12,9 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
   Trophy,
   Medal,
-  ShieldCheck,
-  FileCheck,
   ArrowLeft,
   Bot,
-  Star,
   Loader2,
-  TrendingUp,
   Code2,
   Puzzle,
   Shield,

@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 import type { TablesRow } from "@/lib/supabase/database.types";
 import { authenticateApiKey, type ApiKeyPermission } from "./api-key-auth";
+import { unauthorized, forbidden } from "@/lib/http/errors";
 
 export interface AdminCheckResult {
   isAdmin: boolean;
@@ -50,10 +51,7 @@ export async function requireAdmin(
       isAdmin: false,
       userId: "",
       authMode: "session",
-      error: NextResponse.json(
-        { error: { code: "UNAUTHORIZED", message: "未授权" } },
-        { status: 401 }
-      ),
+      error: unauthorized(),
       useAdminClient: false,
     };
   }
@@ -71,10 +69,7 @@ export async function requireAdmin(
       isAdmin: false,
       userId: user.id,
       authMode: "session",
-      error: NextResponse.json(
-        { error: { code: "FORBIDDEN", message: "需要管理员权限" } },
-        { status: 403 }
-      ),
+      error: forbidden("需要管理员权限"),
       useAdminClient: false,
     };
   }

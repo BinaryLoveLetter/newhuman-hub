@@ -4,6 +4,7 @@ import { workflowEngine } from "@/lib/workflow/engine";
 import type { WorkflowTemplateSummary } from "@/lib/workflow/types";
 import { authenticateApiKey } from "@/lib/middleware/api-key-auth";
 
+import { unauthorized } from "@/lib/http/errors";
 export async function GET(request: NextRequest) {
   const apiKeyResult = authenticateApiKey(request, "readonly");
   const isApiKeyAuth = apiKeyResult.authenticated;
@@ -11,7 +12,7 @@ export async function GET(request: NextRequest) {
   if (!isApiKeyAuth) {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+    if (!user) return unauthorized();
   }
 
   const { searchParams } = new URL(request.url);

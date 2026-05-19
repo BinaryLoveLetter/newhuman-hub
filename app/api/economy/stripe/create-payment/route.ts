@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createLogger } from "@/lib/observability/app-logger";
 import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 
+import { forbidden, notFound, unauthorized, validationError } from "@/lib/http/errors";
 const log = createLogger("StripeCreatePayment");
 
 function getStripeClient() {
@@ -27,18 +28,18 @@ export async function POST(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) {
-    return NextResponse.json({ error: "未授权" }, { status: 401 });
+    return unauthorized();
   }
 
   let body: { taskId?: string; amount?: number };
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "请求体格式错误" }, { status: 400 });
+    return validationError("请求体格式错误");
   }
 
   if (!body.taskId || !body.amount || body.amount <= 0) {
-    return NextResponse.json({ error: "缺少 taskId 或金额无效" }, { status: 400 });
+    return validationError("缺少 taskId 或金额无效");
   }
 
   const { data: taskData } = await supabase
@@ -48,13 +49,13 @@ export async function POST(request: NextRequest) {
     .single();
 
   if (!taskData) {
-    return NextResponse.json({ error: "任务不存在" }, { status: 404 });
+    return notFound("任务不存在");
   }
 
   const task = taskData as unknown as { budget: number; creator_id: string };
 
   if (task.creator_id !== user.id) {
-    return NextResponse.json({ error: "无权为此任务创建支付" }, { status: 403 });
+    return forbidden("无权为此任务创建支付");
   }
 
   const verifiedAmount = task.budget > 0 ? task.budget : body.amount;

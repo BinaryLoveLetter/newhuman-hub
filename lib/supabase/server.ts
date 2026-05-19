@@ -9,7 +9,14 @@ export async function createClient() {
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
   if (!url || !key) {
-    throw new Error("Supabase 环境变量未配置");
+    const missing = [
+      !url && "NEXT_PUBLIC_SUPABASE_URL",
+      !key && "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+    ].filter(Boolean).join(", ");
+    throw new Error(
+      `Supabase 服务端客户端无法初始化：缺少环境变量 ${missing}。` +
+      `请在部署环境或 .env.local 中配置后重启服务。`
+    );
   }
 
   return createServerClient<Database>(url, key, {

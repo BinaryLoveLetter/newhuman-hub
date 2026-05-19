@@ -3,6 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import { insertData } from "@/lib/supabase/typed-client";
 import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 
+import { badRequest, conflict, internalError, unauthorized, validationError } from "@/lib/http/errors";
+import { handleApiError } from "@/lib/http/handle-error";
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_DESCRIPTION_LENGTH = 2000;
 
@@ -13,10 +15,10 @@ export async function POST(request: NextRequest) {
 
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+    if (!user) return unauthorized();
 
     let body: Record<string, unknown>;
-    try { body = await request.json(); } catch { return NextResponse.json({ error: "请求体格式错误" }, { status: 400 }); }
+    try { body = await request.json(); } catch { return validationError("请求体格式错误"); }
 
     const { targetType, targetId, reason, description } = body as {
       targetType?: string;
@@ -29,16 +31,16 @@ export async function POST(request: NextRequest) {
     const validReasons = ["spam", "harassment", "inappropriate", "violence", "fraud", "other"];
 
     if (!targetType || !validTypes.includes(targetType)) {
-      return NextResponse.json({ error: "无效的举报类型" }, { status: 400 });
+      return validationError("无效的举报类型");
     }
     if (!targetId || !UUID_REGEX.test(targetId)) {
-      return NextResponse.json({ error: "无效的举报目标ID" }, { status: 400 });
+      return validationError("无效的举报目标ID");
     }
     if (!reason || !validReasons.includes(reason)) {
-      return NextResponse.json({ error: "无效的举报原因" }, { status: 400 });
+      return validationError("无效的举报原因");
     }
     if (description && description.length > MAX_DESCRIPTION_LENGTH) {
-      return NextResponse.json({ error: "描述过长，最多2000字" }, { status: 400 });
+      return badRequest("描述过长，最多2000字");
     }
 
     const { data: existing } = await supabase
@@ -51,7 +53,7 @@ export async function POST(request: NextRequest) {
       .maybeSingle();
 
     if (existing) {
-      return NextResponse.json({ error: "您已举报过该内容，请等待处理" }, { status: 409 });
+      return conflict("您已举报过该内容，请等待处理");
     }
 
     const { error } = await supabase
@@ -65,12 +67,12 @@ export async function POST(request: NextRequest) {
       }));
 
     if (error) {
-      return NextResponse.json({ error: "举报提交失败" }, { status: 500 });
+      return internalError("举报提交失败");
     }
 
     return NextResponse.json({ message: "举报已提交" }, { status: 201 });
-  } catch {
-    return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });
+  } catch (err) {
+    return handleApiError(err, request);
   }
 }
 
@@ -81,7 +83,7 @@ export async function GET(request: NextRequest) {
 
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+    if (!user) return unauthorized();
 
     const { searchParams } = new URL(request.url);
     const status = searchParams.get("status");
@@ -114,7 +116,7 @@ export async function GET(request: NextRequest) {
     const { data: reports, count, error } = await query;
 
     if (error) {
-      return NextResponse.json({ error: "获取举报列表失败" }, { status: 500 });
+      return internalError("获取举报列表失败");
     }
 
     return NextResponse.json({

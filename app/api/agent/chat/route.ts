@@ -35,6 +35,7 @@ import { z } from "zod";
 import { notifyAgentReplied } from "@/lib/notification/send";
 import { AgentLogger } from "@/lib/observability/logger";
 
+import { badRequest, forbidden, notFound, unauthorized, validationError } from "@/lib/http/errors";
 const ChatRequestSchema = z.object({
   agentId: z.string().uuid("agentId 必须为有效 UUID"),
   groupId: z.string().uuid("groupId 必须为有效 UUID").optional(),
@@ -63,13 +64,13 @@ export async function POST(request: NextRequest) {
       if (!result.success) return result.response;
       parsedBody = result.data;
     } catch {
-      return NextResponse.json({ error: "请求体格式错误" }, { status: 400 });
+      return validationError("请求体格式错误");
     }
 
     const { userId, userName } = parsedBody;
 
     if (!userId) {
-      return NextResponse.json({ error: "API Key 模式需要 userId 参数" }, { status: 400 });
+      return validationError("API Key 模式需要 userId 参数");
     }
 
     const { data: userExists } = await supabase
@@ -78,7 +79,7 @@ export async function POST(request: NextRequest) {
       .eq("id", userId)
       .single();
     if (!userExists) {
-      return NextResponse.json({ error: "指定的用户不存在" }, { status: 400 });
+      return badRequest("指定的用户不存在");
     }
 
     currentUserId = userId;
@@ -90,7 +91,7 @@ export async function POST(request: NextRequest) {
   supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) {
-    return NextResponse.json({ error: "未授权" }, { status: 401 });
+    return unauthorized();
   }
 
   const rl = await enforceRateLimit(request, "chat", user.id);
@@ -103,7 +104,7 @@ export async function POST(request: NextRequest) {
     if (!result.success) return result.response;
     parsedBody = result.data;
   } catch {
-    return NextResponse.json({ error: "请求体格式错误" }, { status: 400 });
+    return validationError("请求体格式错误");
   }
 
   currentUserId = user.id;
@@ -128,11 +129,11 @@ async function handleChat(
   const { agentId, groupId, content } = body;
 
   if (!content) {
-    return NextResponse.json({ error: "缺少 content 参数" }, { status: 400 });
+    return validationError("缺少 content 参数");
   }
 
   if (!groupId && !agentId) {
-    return NextResponse.json({ error: "缺少 groupId 或 agentId 参数" }, { status: 400 });
+    return validationError("缺少 groupId 或 agentId 参数");
   }
 
   let effectiveGroupId: string = groupId || "";
@@ -159,7 +160,7 @@ async function handleChat(
         .eq("group_id", effectiveGroupId!)
         .single();
       if (!dmChat || ((dmChat as { user1_id: string; user2_id: string }).user1_id !== currentUserId && (dmChat as { user1_id: string; user2_id: string }).user2_id !== currentUserId)) {
-        return NextResponse.json({ error: "您不是该群组成员" }, { status: 403 });
+        return forbidden("您不是该群组成员");
       }
     }
   }
@@ -213,7 +214,7 @@ async function handleChat(
       .eq("id", agentId)
       .single();
     if (!agentData) {
-      return NextResponse.json({ error: "Agent 不存在" }, { status: 404 });
+      return notFound("Agent 不存在");
     }
     sessionAgents = [{
       id: "",

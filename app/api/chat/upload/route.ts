@@ -5,12 +5,13 @@ import { generateThumbnail } from "@/lib/chat/thumbnail-generator";
 import { createLogger } from "@/lib/observability/app-logger";
 import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 
+import { badRequest, forbidden, internalError, unauthorized } from "@/lib/http/errors";
 const log = createLogger("ChatUploadAPI");
 
 export async function POST(request: NextRequest) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+  if (!user) return unauthorized();
 
   const rl = await enforceRateLimit(request, "upload", user.id);
   if (rl) return rl;
@@ -20,7 +21,7 @@ export async function POST(request: NextRequest) {
   const groupId = formData.get("groupId") as string | null;
 
   if (!file || !groupId) {
-    return NextResponse.json({ error: "缺少文件或 groupId" }, { status: 400 });
+    return badRequest("缺少文件或 groupId");
   }
 
   const validation = validateFile(file);
@@ -31,7 +32,7 @@ export async function POST(request: NextRequest) {
   const magicCheck = await validateMagicNumber(file);
   if (!magicCheck.valid) {
     log.warn("文件魔法数字不匹配", { expected: magicCheck.expected, actual: magicCheck.actual, type: file.type });
-    return NextResponse.json({ error: "文件类型与实际内容不符" }, { status: 400 });
+    return badRequest("文件类型与实际内容不符");
   }
 
   const { data: membership } = await supabase
@@ -42,7 +43,7 @@ export async function POST(request: NextRequest) {
     .maybeSingle();
 
   if (!membership) {
-    return NextResponse.json({ error: "你不是该群组成员" }, { status: 403 });
+    return forbidden("你不是该群组成员");
   }
 
   const isImage = isImageFile(file);
@@ -56,7 +57,7 @@ export async function POST(request: NextRequest) {
 
   if (uploadError) {
     log.error("文件上传失败", { error: uploadError.message });
-    return NextResponse.json({ error: "文件上传失败" }, { status: 500 });
+    return internalError("文件上传失败");
   }
 
   let thumbnailUrl: string | undefined;
@@ -87,7 +88,7 @@ export async function POST(request: NextRequest) {
 
   if (signedError || !signedData) {
     log.error("签名URL生成失败", { error: signedError?.message });
-    return NextResponse.json({ error: "文件链接生成失败" }, { status: 500 });
+    return internalError("文件链接生成失败");
   }
 
   const attachment = {

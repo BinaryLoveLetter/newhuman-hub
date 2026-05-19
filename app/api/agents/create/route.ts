@@ -5,13 +5,15 @@ import type { Json } from "@/lib/supabase/database.types";
 import { insertData, updateData } from "@/lib/supabase/typed-client";
 import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 
+import { badRequest, forbidden, internalError, unauthorized, validationError } from "@/lib/http/errors";
+import { handleApiError } from "@/lib/http/handle-error";
 export async function POST(request: NextRequest) {
   try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
 
     if (!user) {
-      return NextResponse.json({ error: "未授权" }, { status: 401 });
+      return unauthorized();
     }
 
     const rl = await enforceRateLimit(request, "create", user.id);
@@ -28,11 +30,11 @@ export async function POST(request: NextRequest) {
     try {
       body = await request.json();
     } catch {
-      return NextResponse.json({ error: "请求体格式错误" }, { status: 400 });
+      return validationError("请求体格式错误");
     }
 
     if (!body.name || !body.agentType) {
-      return NextResponse.json({ error: "缺少必填字段" }, { status: 400 });
+      return validationError("缺少必填字段");
     }
 
     const ALLOWED_CONFIG_KEYS = new Set([
@@ -70,7 +72,7 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (error) {
-      return NextResponse.json({ error: "创建 Agent 失败" }, { status: 500 });
+      return internalError("创建 Agent 失败");
     }
 
     const safeData = data as Record<string, unknown>;
@@ -82,8 +84,8 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json({ agent: safeData }, { status: 201 });
-  } catch {
-    return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });
+  } catch (err) {
+    return handleApiError(err, request);
   }
 }
 
@@ -93,7 +95,7 @@ export async function PATCH(request: NextRequest) {
     const { data: { user } } = await supabase.auth.getUser();
 
     if (!user) {
-      return NextResponse.json({ error: "未授权" }, { status: 401 });
+      return unauthorized();
     }
 
     let body: {
@@ -105,13 +107,13 @@ export async function PATCH(request: NextRequest) {
     try {
       body = await request.json();
     } catch {
-      return NextResponse.json({ error: "请求体格式错误" }, { status: 400 });
+      return validationError("请求体格式错误");
     }
 
     const { agentId, config: rawConfig, ...otherFields } = body;
 
     if (!agentId) {
-      return NextResponse.json({ error: "缺少 agentId" }, { status: 400 });
+      return badRequest("缺少 agentId");
     }
 
     const { data: agentData } = await supabase
@@ -122,7 +124,7 @@ export async function PATCH(request: NextRequest) {
 
     const agent = agentData as { owner_id: string } | null;
     if (!agent || agent.owner_id !== user.id) {
-      return NextResponse.json({ error: "无权修改此 Agent" }, { status: 403 });
+      return forbidden("无权修改此 Agent");
     }
 
     const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
@@ -151,7 +153,7 @@ export async function PATCH(request: NextRequest) {
       .single();
 
     if (error) {
-      return NextResponse.json({ error: "更新 Agent 失败" }, { status: 500 });
+      return internalError("更新 Agent 失败");
     }
 
     const safeData = data as Record<string, unknown>;

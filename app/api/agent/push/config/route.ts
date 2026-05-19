@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authenticateApiKey } from "@/lib/middleware/api-key-auth";
 
+import { badRequest, internalError, notFound, unauthorized, validationError } from "@/lib/http/errors";
 export async function GET(request: NextRequest) {
   try {
     const apiKeyResult = authenticateApiKey(request, "readonly");
@@ -14,10 +15,10 @@ export async function GET(request: NextRequest) {
       supabase = createAdminClient();
       const url = new URL(request.url);
       const agentId = url.searchParams.get("agentId");
-      if (!agentId) return NextResponse.json({ error: "缺少 agentId" }, { status: 400 });
+      if (!agentId) return badRequest("缺少 agentId");
 
       const { data: agent } = await supabase.from("agents").select("id").eq("id", agentId).single();
-      if (!agent) return NextResponse.json({ error: "Agent 不存在" }, { status: 404 });
+      if (!agent) return notFound("Agent 不存在");
 
       const { data: configs } = await supabase
         .from("agent_push_config")
@@ -52,23 +53,23 @@ export async function PUT(request: NextRequest) {
     let supabase: Awaited<ReturnType<typeof createClient>> | ReturnType<typeof createAdminClient>;
 
     let body: Record<string, unknown>;
-    try { body = await request.json(); } catch { return NextResponse.json({ error: "请求体格式错误" }, { status: 400 }); }
+    try { body = await request.json(); } catch { return validationError("请求体格式错误"); }
 
     const { agentId, targetUserId, enabled, pushTypes } = body as {
       agentId?: string; targetUserId?: string; enabled?: boolean; pushTypes?: string[];
     };
-    if (!agentId) return NextResponse.json({ error: "缺少 agentId" }, { status: 400 });
+    if (!agentId) return badRequest("缺少 agentId");
 
     if (isApiKeyAuth) {
       supabase = createAdminClient();
       const { data: agent } = await supabase.from("agents").select("id").eq("id", agentId).single();
-      if (!agent) return NextResponse.json({ error: "Agent 不存在" }, { status: 404 });
+      if (!agent) return notFound("Agent 不存在");
       userId = targetUserId || "";
-      if (!userId) return NextResponse.json({ error: "API Key 模式需要 targetUserId" }, { status: 400 });
+      if (!userId) return badRequest("API Key 模式需要 targetUserId");
     } else {
       supabase = await createClient();
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+      if (!user) return unauthorized();
       userId = user.id;
     }
 
@@ -89,7 +90,7 @@ export async function PUT(request: NextRequest) {
         .update(updateData as never)
         .eq("id", (existing as { id: string }).id);
 
-      if (error) return NextResponse.json({ error: "更新失败" }, { status: 500 });
+      if (error) return internalError("更新失败");
     } else {
       const { error } = await supabase.from("agent_push_config").insert({
         user_id: userId,
@@ -98,7 +99,7 @@ export async function PUT(request: NextRequest) {
         push_types: pushTypes ?? ["reminder", "recommendation", "daily_report", "proactive_chat"],
       } as never);
 
-      if (error) return NextResponse.json({ error: "创建失败" }, { status: 500 });
+      if (error) return internalError("创建失败");
     }
 
     return NextResponse.json({ message: "配置已更新" });

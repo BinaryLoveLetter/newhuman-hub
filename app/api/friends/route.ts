@@ -6,26 +6,28 @@ import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 import { addReputationPoints } from "@/lib/reputation/engine";
 import { buildFriendRequestEmail, sendEmail } from "@/lib/email/service";
 
+import { badRequest, forbidden, internalError, notFound, unauthorized, validationError } from "@/lib/http/errors";
+import { handleApiError } from "@/lib/http/handle-error";
 const log = createLogger("FriendsAPI");
 
 export async function POST(request: NextRequest) {
   try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+    if (!user) return unauthorized();
 
     const rl = await enforceRateLimit(request, "friend", user.id);
     if (rl) return rl;
 
     let body: Record<string, unknown>;
-    try { body = await request.json(); } catch { return NextResponse.json({ error: "请求体格式错误" }, { status: 400 }); }
+    try { body = await request.json(); } catch { return validationError("请求体格式错误"); }
 
     const { addresseeId, message } = body as { addresseeId?: string; message?: string };
-    if (!addresseeId) return NextResponse.json({ error: "缺少 addresseeId" }, { status: 400 });
-    if (addresseeId === user.id) return NextResponse.json({ error: "不能添加自己为好友" }, { status: 400 });
+    if (!addresseeId) return badRequest("缺少 addresseeId");
+    if (addresseeId === user.id) return badRequest("不能添加自己为好友");
 
     const { data: targetUser } = await supabase.from("users").select("id, display_name").eq("id", addresseeId).single();
-    if (!targetUser) return NextResponse.json({ error: "用户不存在" }, { status: 404 });
+    if (!targetUser) return notFound("用户不存在");
 
     const { data: existing } = await supabase
       .from("friendships")
@@ -93,7 +95,7 @@ export async function GET(request: NextRequest) {
   try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+    if (!user) return unauthorized();
 
     const { searchParams } = new URL(request.url);
     const action = searchParams.get("action");
@@ -127,8 +129,8 @@ export async function GET(request: NextRequest) {
     }
 
     return NextResponse.json({ error: "无效 action，请使用 list 或 pending" }, { status: 400 });
-  } catch {
-    return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });
+  } catch (err) {
+    return handleApiError(err, request);
   }
 }
 
@@ -136,25 +138,25 @@ export async function PATCH(request: NextRequest) {
   try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+    if (!user) return unauthorized();
 
     let body: Record<string, unknown>;
-    try { body = await request.json(); } catch { return NextResponse.json({ error: "请求体格式错误" }, { status: 400 }); }
+    try { body = await request.json(); } catch { return validationError("请求体格式错误"); }
 
     const { friendshipId, action } = body as { friendshipId?: string; action?: string };
-    if (!friendshipId || !action) return NextResponse.json({ error: "缺少参数" }, { status: 400 });
+    if (!friendshipId || !action) return validationError("缺少参数");
 
     const { data: friendship } = await supabase.from("friendships").select("id, requester_id, addressee_id, status").eq("id", friendshipId).single();
-    if (!friendship) return NextResponse.json({ error: "好友请求不存在" }, { status: 404 });
+    if (!friendship) return notFound("好友请求不存在");
 
     const f = friendship as { requester_id: string; addressee_id: string; status: string };
 
     if (action === "accept") {
-      if (f.addressee_id !== user.id) return NextResponse.json({ error: "无权操作" }, { status: 403 });
-      if (f.status !== "pending") return NextResponse.json({ error: "请求已处理" }, { status: 400 });
+      if (f.addressee_id !== user.id) return forbidden();
+      if (f.status !== "pending") return badRequest("请求已处理");
 
       const { error } = await supabase.from("friendships").update(updateData("friendships", { status: "accepted" })).eq("id", friendshipId);
-      if (error) return NextResponse.json({ error: "接受失败" }, { status: 500 });
+      if (error) return internalError("接受失败");
 
       addReputationPoints(user.id, "user_followed", friendshipId, "friendship").catch(() => {});
       addReputationPoints(f.requester_id, "user_followed", friendshipId, "friendship").catch(() => {});
@@ -173,7 +175,7 @@ export async function PATCH(request: NextRequest) {
     if (action === "reject") {
       if (f.addressee_id !== user.id) return NextResponse.json({ error: "无权操作" }, { status: 403 });
       const { error } = await supabase.from("friendships").delete().eq("id", friendshipId);
-      if (error) return NextResponse.json({ error: "拒绝失败" }, { status: 500 });
+      if (error) return internalError("拒绝失败");
       return NextResponse.json({ message: "已拒绝好友请求" });
     }
 
@@ -182,12 +184,12 @@ export async function PATCH(request: NextRequest) {
         return NextResponse.json({ error: "无权操作" }, { status: 403 });
       }
       const { error } = await supabase.from("friendships").delete().eq("id", friendshipId);
-      if (error) return NextResponse.json({ error: "删除好友失败" }, { status: 500 });
+      if (error) return internalError("删除好友失败");
       return NextResponse.json({ message: "已删除好友" });
     }
 
     return NextResponse.json({ error: "无效 action" }, { status: 400 });
-  } catch {
-    return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });
+  } catch (err) {
+    return handleApiError(err, request);
   }
 }

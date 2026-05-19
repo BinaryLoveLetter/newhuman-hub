@@ -2,18 +2,19 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { insertData } from "@/lib/supabase/typed-client";
 
+import { internalError, unauthorized, validationError } from "@/lib/http/errors";
 export async function POST(request: NextRequest) {
   try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+    if (!user) return unauthorized();
 
     let body: Record<string, unknown>;
     try { body = await request.json(); } catch { body = {}; }
 
     const status = (body.status as string) || "online";
     if (!["online", "away", "offline", "busy"].includes(status)) {
-      return NextResponse.json({ error: "无效状态" }, { status: 400 });
+      return validationError("无效状态");
     }
 
     const presenceStatus = status as "online" | "away" | "offline" | "busy";
@@ -21,7 +22,7 @@ export async function POST(request: NextRequest) {
       .from("user_presence")
       .upsert(insertData("user_presence", { user_id: user.id, status: presenceStatus, last_seen: new Date().toISOString() }), { onConflict: "user_id" });
 
-    if (error) return NextResponse.json({ error: "更新状态失败" }, { status: 500 });
+    if (error) return internalError("更新状态失败");
     return NextResponse.json({ message: "状态已更新" });
   } catch {
     return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });
@@ -32,7 +33,7 @@ export async function GET(request: NextRequest) {
   try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+    if (!user) return unauthorized();
 
     const { searchParams } = new URL(request.url);
     const userIds = searchParams.get("userIds");

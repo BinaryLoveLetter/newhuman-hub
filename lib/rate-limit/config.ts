@@ -140,6 +140,31 @@ export const RATE_LIMIT_RULES: Record<string, RateLimitRule> = {
     limit: 20,
     window: "1 h",
   },
+  task: {
+    key: "task",
+    limit: 30,
+    window: "1 h",
+  },
+  agent_update: {
+    key: "agent_update",
+    limit: 30,
+    window: "1 h",
+  },
+  group_settings: {
+    key: "group_settings",
+    limit: 20,
+    window: "1 h",
+  },
+  heartbeat: {
+    key: "heartbeat",
+    limit: 120,
+    window: "1 m",
+  },
+  profile_update: {
+    key: "profile_update",
+    limit: 20,
+    window: "1 h",
+  },
 };
 
 export type RateLimitRuleName = keyof typeof RATE_LIMIT_RULES;

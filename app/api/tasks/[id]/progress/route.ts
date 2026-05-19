@@ -2,13 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createLogger } from "@/lib/observability/app-logger";
 
+import { badRequest, forbidden, internalError, notFound, unauthorized } from "@/lib/http/errors";
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id: taskId } = await params;
 
   try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+    if (!user) return unauthorized();
 
     const log = createLogger("task_progress_update");
 
@@ -18,9 +19,9 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       .eq("id", taskId)
       .single();
 
-    if (!task) return NextResponse.json({ error: "任务不存在" }, { status: 404 });
+    if (!task) return notFound("任务不存在");
     if (!(task as Record<string, unknown>).accepted_agent) {
-      return NextResponse.json({ error: "任务尚未被接单" }, { status: 400 });
+      return badRequest("任务尚未被接单");
     }
 
     const { progress } = await request.json();
@@ -30,7 +31,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     const agentOwnerId = acceptedAgent?.owner_id;
 
     if (!agentOwnerId || agentOwnerId !== user.id) {
-      return NextResponse.json({ error: "仅接单 Agent 的所有者可更新进度" }, { status: 403 });
+      return forbidden("仅接单 Agent 的所有者可更新进度");
     }
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -39,7 +40,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
     if (error) {
       log.error("进度更新失败", { taskId, error: error.message });
-      return NextResponse.json({ error: "更新失败" }, { status: 500 });
+      return internalError("更新失败");
     }
 
     if (progressNum === 100) {

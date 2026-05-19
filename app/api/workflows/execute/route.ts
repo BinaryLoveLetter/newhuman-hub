@@ -7,6 +7,8 @@ import { recoveryManager } from "@/lib/workflow/recovery";
 import type { CreateExecutionRequest, ExecutionResponse } from "@/lib/workflow/types";
 import { authenticateApiKey } from "@/lib/middleware/api-key-auth";
 
+import { badRequest, forbidden, notFound, unauthorized, validationError } from "@/lib/http/errors";
+import { handleApiError } from "@/lib/http/handle-error";
 export async function POST(request: NextRequest) {
   try {
     const apiKeyResult = authenticateApiKey(request, "admin");
@@ -15,17 +17,17 @@ export async function POST(request: NextRequest) {
     let supabase: Awaited<ReturnType<typeof createClient>> | ReturnType<typeof createAdminClient>;
 
     let body: CreateExecutionRequest & { userId?: string };
-    try { body = await request.json(); } catch { return NextResponse.json({ error: "请求体格式错误" }, { status: 400 }); }
+    try { body = await request.json(); } catch { return validationError("请求体格式错误"); }
 
     const { workflowId, taskId, context } = body;
-    if (!workflowId) return NextResponse.json({ error: "缺少 workflowId" }, { status: 400 });
+    if (!workflowId) return badRequest("缺少 workflowId");
 
     if (isApiKeyAuth) {
       supabase = createAdminClient();
     } else {
       supabase = await createClient();
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+      if (!user) return unauthorized();
     }
 
     const { data: workflowDef } = await supabase
@@ -34,12 +36,12 @@ export async function POST(request: NextRequest) {
       .eq("id", workflowId)
       .single();
 
-    if (!workflowDef) return NextResponse.json({ error: "工作流不存在" }, { status: 404 });
+    if (!workflowDef) return notFound("工作流不存在");
 
     if (!isApiKeyAuth) {
       const { data: { user } } = await supabase.auth.getUser();
       if (user && !(workflowDef as Record<string, unknown>).is_template && (workflowDef as unknown as { created_by: string }).created_by !== user.id) {
-        return NextResponse.json({ error: "无权执行此工作流" }, { status: 403 });
+        return forbidden("无权执行此工作流");
       }
     }
 
@@ -88,7 +90,7 @@ export async function POST(request: NextRequest) {
     };
 
     return NextResponse.json(response);
-  } catch {
-    return NextResponse.json({ error: "工作流执行失败" }, { status: 500 });
+  } catch (err) {
+    return handleApiError(err, request, undefined, "工作流执行失败");
   }
 }

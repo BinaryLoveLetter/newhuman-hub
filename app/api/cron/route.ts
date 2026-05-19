@@ -9,6 +9,7 @@ import { behaviorEngine } from "@/lib/connector/behavior-engine";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createLogger } from "@/lib/observability/app-logger";
 
+import { internalError, unauthorized } from "@/lib/http/errors";
 const log = createLogger("cron");
 
 const CRON_SECRET = process.env.CRON_SECRET;
@@ -18,10 +19,10 @@ export async function POST(request: NextRequest) {
     const authHeader = request.headers.get("authorization");
     if (!CRON_SECRET) {
       log.error("CRON_SECRET 未配置，拒绝执行");
-      return NextResponse.json({ error: "服务端配置错误" }, { status: 500 });
+      return internalError("服务端配置错误");
     }
     if (authHeader !== `Bearer ${CRON_SECRET}`) {
-      return NextResponse.json({ error: "未授权" }, { status: 401 });
+      return unauthorized();
     }
 
     let body: { action?: string } = {};
