@@ -4,7 +4,6 @@ import { agentReviewEngine } from "@/lib/review";
 import { authenticateApiKey } from "@/lib/middleware/api-key-auth";
 import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 import type { AgentRow } from "@/lib/connector/types";
-import type { ReviewReport } from "@/lib/review";
 
 import { forbidden, internalError } from "@/lib/http/errors";
 export async function POST(
