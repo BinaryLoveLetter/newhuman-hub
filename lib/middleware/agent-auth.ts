@@ -3,6 +3,18 @@ import { NextRequest, NextResponse } from "next/server";
 import type { TablesRow } from "@/lib/supabase/database.types";
 
 import { unauthorized } from "@/lib/http/errors";
+
+// Tolerate "Bearer ", "bearer ", or surrounding whitespace — RFC 6750 says
+// the scheme is case-insensitive. The old `.replace("Bearer ", "")` silently
+// failed for any other casing, leaking 401s for technically-valid clients.
+const BEARER_RE = /^\s*bearer\s+/i;
+
+function extractBearer(authHeader: string | null): string | null {
+  if (!authHeader) return null;
+  if (!BEARER_RE.test(authHeader)) return null;
+  return authHeader.replace(BEARER_RE, "").trim() || null;
+}
+
 export interface AgentAuthResult {
   authenticated: boolean;
   agentId: string;
@@ -11,11 +23,18 @@ export interface AgentAuthResult {
   error?: NextResponse;
 }
 
+/**
+ * NOTE (security follow-up): the agent API key is currently stored in plaintext
+ * inside `agents.config->>agent_api_key`. Anyone with read access to the JSONB
+ * column (admin tooling, leaked backup, SQL injection) recovers every agent's
+ * credential. Plan: add an indexed `agents.api_key_hash` column (SHA-256), hash
+ * incoming keys before lookup, and stop persisting the plaintext after register.
+ * That migration is out of scope for this audit pass — tracked separately.
+ */
 export async function authenticateAgent(
   request: NextRequest
 ): Promise<AgentAuthResult> {
-  const authHeader = request.headers.get("authorization");
-  const apiKey = authHeader?.replace("Bearer ", "");
+  const apiKey = extractBearer(request.headers.get("authorization"));
 
   if (!apiKey || !apiKey.startsWith("ah_")) {
     return {
@@ -68,8 +87,7 @@ export interface UserOrAgentAuthResult {
 export async function authenticateUserOrAgent(
   request: NextRequest
 ): Promise<UserOrAgentAuthResult> {
-  const authHeader = request.headers.get("authorization");
-  const bearerToken = authHeader?.replace("Bearer ", "");
+  const bearerToken = extractBearer(request.headers.get("authorization"));
 
   if (bearerToken && bearerToken.startsWith("ah_")) {
     const agentResult = await authenticateAgent(request);
