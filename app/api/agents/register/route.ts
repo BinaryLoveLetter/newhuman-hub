@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { randomBytes } from "crypto";
 import { encrypt, isEncrypted } from "@/lib/crypto/encrypt";
+import { hashAgentApiKey } from "@/lib/crypto/agent-key";
 import { insertData } from "@/lib/supabase/typed-client";
 import type { Json } from "@/lib/supabase/database.types";
 import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
@@ -34,6 +35,11 @@ const ALLOWED_CONFIG_KEYS = new Set([
   "agentName", "baseUrl", "maxTokens", "temperature", "systemPrompt", "provider",
 ]);
 
+// During migration 037→038 we DUAL-WRITE the agent key: plaintext into
+// `config.agent_api_key` (kept for fallback lookup in agent-auth.ts) AND
+// SHA-256 hash into the indexed `api_key_hash` column. Once production has
+// fully rolled the hash-based read path, migration 038 will drop the
+// plaintext from config.
 function buildConfig(rawConfig: Record<string, unknown>, agentApiKey: string) {
   const config: Record<string, unknown> = {};
   for (const key of Object.keys(rawConfig)) {
@@ -95,6 +101,7 @@ export async function POST(request: NextRequest) {
           description: body.description ?? "",
           agent_type: agentType as "openclaw" | "openai" | "openai-compatible",
           config: config as Json,
+          api_key_hash: hashAgentApiKey(agentApiKey),
           owner_id: ownerId,
           is_public: body.isPublic ?? true,
           status: "offline",
@@ -124,22 +131,35 @@ export async function POST(request: NextRequest) {
     }
 
     const authHeader = request.headers.get("authorization");
-    const bearerToken = authHeader?.replace("Bearer ", "");
+    const bearerToken = authHeader?.replace(/^\s*[Bb]earer\s+/, "").trim();
 
-    if (bearerToken) {
+    if (bearerToken && bearerToken.startsWith("ah_")) {
       const supabase = await createClient();
-      const { data: existingAgent } = await supabase
+      const keyHash = hashAgentApiKey(bearerToken);
+
+      const { data: existingByHash } = await supabase
         .from("agents")
-        .select("id, name, config")
-        .eq("config->>agent_api_key", bearerToken)
-        .single();
+        .select("id, name")
+        .eq("api_key_hash", keyHash)
+        .maybeSingle();
+
+      let existingAgent = existingByHash as { id: string; name: string } | null;
+
+      if (!existingAgent) {
+        const { data: legacy } = await supabase
+          .from("agents")
+          .select("id, name")
+          .eq("config->>agent_api_key", bearerToken)
+          .maybeSingle();
+        existingAgent = legacy as { id: string; name: string } | null;
+      }
 
       if (existingAgent) {
         return NextResponse.json({
           status: "already_registered",
           agent: {
-            id: (existingAgent as Record<string, unknown>).id,
-            name: (existingAgent as Record<string, unknown>).name,
+            id: existingAgent.id,
+            name: existingAgent.name,
           },
         });
       }
@@ -166,6 +186,7 @@ export async function POST(request: NextRequest) {
         description: body.description ?? "",
         agent_type: agentType as "openclaw" | "openai" | "openai-compatible",
         config: config as Json,
+        api_key_hash: hashAgentApiKey(agentApiKey),
         owner_id: ownerId,
         is_public: body.isPublic ?? true,
         status: "offline",

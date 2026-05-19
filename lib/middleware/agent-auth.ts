@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 import type { TablesRow } from "@/lib/supabase/database.types";
+import { hashAgentApiKey } from "@/lib/crypto/agent-key";
 
 import { unauthorized } from "@/lib/http/errors";
 
@@ -24,12 +25,15 @@ export interface AgentAuthResult {
 }
 
 /**
- * NOTE (security follow-up): the agent API key is currently stored in plaintext
- * inside `agents.config->>agent_api_key`. Anyone with read access to the JSONB
- * column (admin tooling, leaked backup, SQL injection) recovers every agent's
- * credential. Plan: add an indexed `agents.api_key_hash` column (SHA-256), hash
- * incoming keys before lookup, and stop persisting the plaintext after register.
- * That migration is out of scope for this audit pass — tracked separately.
+ * Auth flow (phase 1 of hash migration — see supabase/migrations/037):
+ *   1. Compute SHA-256(incoming key) → look up via `api_key_hash` column,
+ *      which is uniquely indexed. This is the fast path for all rows
+ *      backfilled by migration 037.
+ *   2. If no row matches (e.g. an agent whose hash hasn't been backfilled
+ *      yet because the migration hasn't run, or a stray row inserted
+ *      pre-migration after a backup restore), fall back to the legacy
+ *      plaintext lookup. The fallback will be removed in a follow-up
+ *      migration that drops `config.agent_api_key` entirely.
  */
 export async function authenticateAgent(
   request: NextRequest
@@ -47,14 +51,29 @@ export async function authenticateAgent(
   }
 
   const supabase = await createClient();
+  const keyHash = hashAgentApiKey(apiKey);
 
-  const { data, error } = await supabase
+  // Fast path: hash-indexed lookup
+  const { data: hashData } = await supabase
     .from("agents")
     .select("id, name, owner_id, status, config")
-    .eq("config->>agent_api_key", apiKey)
-    .single();
+    .eq("api_key_hash", keyHash)
+    .maybeSingle();
 
-  if (error || !data) {
+  let data = hashData;
+
+  if (!data) {
+    // Fallback: legacy plaintext lookup. This path will be removed once
+    // migration 038 (drop plaintext column) lands.
+    const legacy = await supabase
+      .from("agents")
+      .select("id, name, owner_id, status, config")
+      .eq("config->>agent_api_key", apiKey)
+      .maybeSingle();
+    data = legacy.data;
+  }
+
+  if (!data) {
     return {
       authenticated: false,
       agentId: "",
