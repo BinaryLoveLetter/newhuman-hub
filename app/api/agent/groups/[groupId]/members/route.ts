@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { insertData } from "@/lib/supabase/typed-client";
 import { authenticateApiKey } from "@/lib/middleware/api-key-auth";
 
+import { badRequest, notFound, unauthorized, validationError } from "@/lib/http/errors";
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ groupId: string }> }
@@ -17,7 +18,7 @@ export async function POST(
     if (!isApiKeyAuth) {
       supabase = await createClient();
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+      if (!user) return unauthorized();
     } else {
       supabase = createAdminClient();
     }
@@ -25,15 +26,15 @@ export async function POST(
     const { groupId } = await params;
 
     let body: { agentId?: string };
-    try { body = await request.json(); } catch { return NextResponse.json({ error: "请求体格式错误" }, { status: 400 }); }
+    try { body = await request.json(); } catch { return validationError("请求体格式错误"); }
 
-    if (!body.agentId) return NextResponse.json({ error: "缺少 agentId" }, { status: 400 });
+    if (!body.agentId) return badRequest("缺少 agentId");
 
     const { data: group } = await supabase.from("groups").select("id").eq("id", groupId).single();
-    if (!group) return NextResponse.json({ error: "群组不存在" }, { status: 404 });
+    if (!group) return notFound("群组不存在");
 
     const { data: agent } = await supabase.from("agents").select("id").eq("id", body.agentId).single();
-    if (!agent) return NextResponse.json({ error: "Agent 不存在" }, { status: 404 });
+    if (!agent) return notFound("Agent 不存在");
 
     const { data: existing } = await supabase
       .from("session_agents")
@@ -74,7 +75,7 @@ export async function DELETE(
     if (!isApiKeyAuth) {
       supabase = await createClient();
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+      if (!user) return unauthorized();
     } else {
       supabase = createAdminClient();
     }
@@ -82,7 +83,7 @@ export async function DELETE(
     const { groupId } = await params;
     const { searchParams } = new URL(request.url);
     const agentId = searchParams.get("agentId");
-    if (!agentId) return NextResponse.json({ error: "缺少 agentId" }, { status: 400 });
+    if (!agentId) return badRequest("缺少 agentId");
 
     const { data: existing } = await supabase
       .from("session_agents")

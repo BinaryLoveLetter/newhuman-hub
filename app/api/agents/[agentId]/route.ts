@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import type { AgentRow, AgentStatsRow } from "@/lib/connector/types";
 import type { TablesUpdate, TablesRow } from "@/lib/supabase/database.types";
@@ -6,6 +7,21 @@ import { updateData } from "@/lib/supabase/typed-client";
 import { maskKey } from "@/lib/crypto/encrypt";
 import { authenticateApiKey } from "@/lib/middleware/api-key-auth";
 import { getSupabaseClient } from "@/lib/supabase/client-helper";
+import { parseAndValidate } from "@/lib/validation/schemas";
+import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
+
+import { badRequest, forbidden, internalError, notFound, unauthorized } from "@/lib/http/errors";
+import { handleApiError } from "@/lib/http/handle-error";
+
+const AgentPatchSchema = z.object({
+  name: z.string().min(1).max(100).optional(),
+  description: z.string().max(2000).optional(),
+  tags: z.array(z.string().max(50)).max(20).optional(),
+  greeting: z.string().max(500).optional(),
+  capabilities: z.record(z.string(), z.unknown()).optional(),
+  is_public: z.boolean().optional(),
+  avatar_url: z.string().url().nullable().optional(),
+});
 
 const SENSITIVE_CONFIG_KEYS = ["apiKey", "gatewayToken", "agent_api_key", "wsUrl"];
 
@@ -45,7 +61,7 @@ export async function GET(
         .single();
 
       if (agentError || !agentData) {
-        return NextResponse.json({ error: { code: "NOT_FOUND", message: "Agent 不存在" } }, { status: 404 });
+        return notFound("Agent 不存在");
       }
 
       const agent = agentData as unknown as AgentRow;
@@ -96,13 +112,13 @@ export async function GET(
       .single();
 
     if (agentError || !agentData) {
-      return NextResponse.json({ error: "Agent 不存在" }, { status: 404 });
+      return notFound("Agent 不存在");
     }
 
     const agent = agentData as unknown as AgentRow;
 
     if (!agent.is_public && agent.owner_id !== user.id) {
-      return NextResponse.json({ error: "无权查看此 Agent" }, { status: 403 });
+      return forbidden("无权查看此 Agent");
     }
 
     const { data: statsData } = await supabase
@@ -156,8 +172,11 @@ export async function PATCH(
     const { data: { user } } = await supabase.auth.getUser();
 
     if (!user) {
-      return NextResponse.json({ error: "未授权" }, { status: 401 });
+      return unauthorized();
     }
+
+    const rl = await enforceRateLimit(request, "agent_update", user.id);
+    if (rl) return rl;
 
     const { data: agentData } = await supabase
       .from("agents")
@@ -168,28 +187,25 @@ export async function PATCH(
     const agent = agentData as unknown as { owner_id: string } | null;
 
     if (!agent || agent.owner_id !== user.id) {
-      return NextResponse.json({ error: "无权修改此 Agent" }, { status: 403 });
+      return forbidden("无权修改此 Agent");
     }
 
-    let body: Record<string, unknown>;
-    try {
-      body = await request.json();
-    } catch {
-      return NextResponse.json({ error: "请求体格式错误" }, { status: 400 });
-    }
+    const parsed = await parseAndValidate(request, AgentPatchSchema);
+    if (!parsed.success) return parsed.response;
+    const body = parsed.data;
 
     const updates: TablesUpdate<"agents"> = {};
 
-    if (body.name !== undefined) updates.name = body.name as string;
-    if (body.description !== undefined) updates.description = body.description as string;
-    if (body.tags !== undefined) updates.tags = body.tags as string[];
-    if (body.greeting !== undefined) updates.greeting = body.greeting as string;
+    if (body.name !== undefined) updates.name = body.name;
+    if (body.description !== undefined) updates.description = body.description;
+    if (body.tags !== undefined) updates.tags = body.tags;
+    if (body.greeting !== undefined) updates.greeting = body.greeting;
     if (body.capabilities !== undefined) updates.capabilities = body.capabilities as import("@/lib/supabase/database.types").Json;
-    if (body.is_public !== undefined) updates.is_public = body.is_public as boolean;
-    if (body.avatar_url !== undefined) updates.avatar_url = body.avatar_url as string | null;
+    if (body.is_public !== undefined) updates.is_public = body.is_public;
+    if (body.avatar_url !== undefined) updates.avatar_url = body.avatar_url;
 
     if (Object.keys(updates).length === 0) {
-      return NextResponse.json({ error: "没有需要更新的字段" }, { status: 400 });
+      return badRequest("没有需要更新的字段");
     }
 
     const { data: updated, error: updateError } = await supabase
@@ -200,7 +216,7 @@ export async function PATCH(
       .single();
 
     if (updateError) {
-      return NextResponse.json({ error: "更新失败" }, { status: 500 });
+      return internalError("更新失败");
     }
 
     const safeUpdated = { ...updated as Record<string, unknown> };
@@ -213,7 +229,7 @@ export async function PATCH(
     }
 
     return NextResponse.json({ agent: safeUpdated });
-  } catch {
-    return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });
+  } catch (err) {
+    return handleApiError(err, request);
   }
 }

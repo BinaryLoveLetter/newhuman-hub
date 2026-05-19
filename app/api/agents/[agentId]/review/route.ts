@@ -5,6 +5,7 @@ import { authenticateApiKey } from "@/lib/middleware/api-key-auth";
 import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 import type { AgentRow } from "@/lib/connector/types";
 
+import { forbidden, internalError } from "@/lib/http/errors";
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ agentId: string }> }
@@ -41,7 +42,7 @@ export async function POST(
     const agent = agentData as unknown as AgentRow | null;
 
     if (!agent || agent.owner_id !== user.id) {
-      return NextResponse.json({ error: "无权审查此 Agent" }, { status: 403 });
+      return forbidden("无权审查此 Agent");
     }
 
     const report = await agentReviewEngine.review(agentId, {
@@ -90,7 +91,7 @@ export async function GET(
       .limit(5);
 
     if (error) {
-      return NextResponse.json({ error: "查询失败" }, { status: 500 });
+      return internalError("查询失败");
     }
 
     const latest = reviews?.[0] ?? null;

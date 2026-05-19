@@ -3,13 +3,14 @@ import { createClient } from "@/lib/supabase/server";
 import { buildUserProfile } from "@/lib/personalization/profile-builder";
 import { createLogger } from "@/lib/observability/app-logger";
 
+import { internalError, unauthorized } from "@/lib/http/errors";
 const log = createLogger("UserProfileAPI");
 
 export async function GET(_request: NextRequest) {
   try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+    if (!user) return unauthorized();
 
     const { data: profile } = await supabase
       .from("user_profiles")
@@ -47,12 +48,12 @@ export async function POST(_request: NextRequest) {
   try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+    if (!user) return unauthorized();
 
     const success = await buildUserProfile(user.id);
 
     if (!success) {
-      return NextResponse.json({ error: "画像构建失败" }, { status: 500 });
+      return internalError("画像构建失败");
     }
 
     const { data: profile } = await supabase

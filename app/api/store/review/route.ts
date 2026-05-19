@@ -8,6 +8,7 @@ import { notifyAgentApproved, notifyAgentRejected } from "@/lib/notification/sen
 import { createLogger } from "@/lib/observability/app-logger";
 import type { TablesUpdate } from "@/lib/supabase/database.types";
 
+import { badRequest, internalError, validationError } from "@/lib/http/errors";
 const log = createLogger("StoreReviewAPI");
 
 export async function GET(request: NextRequest) {
@@ -34,7 +35,7 @@ export async function GET(request: NextRequest) {
       .eq("review_status", status)
       .order("reset_at", { ascending: true });
 
-    if (error) return NextResponse.json({ error: "查询失败" }, { status: 500 });
+    if (error) return internalError("查询失败");
 
     return NextResponse.json({ reviews: data, total: data?.length || 0 });
   } catch {
@@ -57,11 +58,11 @@ export async function PUT(request: NextRequest) {
   }
 
   let body: { agentId?: string; action?: "approve" | "reject"; reason?: string };
-  try { body = await request.json(); } catch { return NextResponse.json({ error: "请求体格式错误" }, { status: 400 }); }
+  try { body = await request.json(); } catch { return validationError("请求体格式错误"); }
 
   const { agentId, action, reason } = body;
-  if (!agentId || !action) return NextResponse.json({ error: "缺少 agentId 或 action" }, { status: 400 });
-  if (!["approve", "reject"].includes(action)) return NextResponse.json({ error: "action 必须为 approve 或 reject" }, { status: 400 });
+  if (!agentId || !action) return badRequest("缺少 agentId 或 action");
+  if (!["approve", "reject"].includes(action)) return badRequest("action 必须为 approve 或 reject");
 
   try {
     const newStatus = action === "approve" ? "approved" : "rejected";
@@ -73,7 +74,7 @@ export async function PUT(request: NextRequest) {
       .update(updateData("agent_quotas", updatePayload))
       .eq("agent_id", agentId);
 
-    if (error) return NextResponse.json({ error: "审核操作失败" }, { status: 500 });
+    if (error) return internalError("审核操作失败");
 
     const { data: agentData } = await supabase
       .from("agents")

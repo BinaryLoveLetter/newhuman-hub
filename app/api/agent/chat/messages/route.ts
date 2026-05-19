@@ -9,6 +9,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { authenticateApiKey } from "@/lib/middleware/api-key-auth";
 
+import { forbidden, internalError, unauthorized, validationError } from "@/lib/http/errors";
 export async function GET(request: NextRequest) {
   const apiKeyResult = authenticateApiKey(request, "readonly");
   const isApiKeyAuth = apiKeyResult.authenticated;
@@ -22,7 +23,7 @@ export async function GET(request: NextRequest) {
     supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
-      return NextResponse.json({ error: "未授权" }, { status: 401 });
+      return unauthorized();
     }
     userId = user.id;
   }
@@ -33,7 +34,7 @@ export async function GET(request: NextRequest) {
   const before = searchParams.get("before");
 
   if (!groupId) {
-    return NextResponse.json({ error: "缺少 groupId 参数" }, { status: 400 });
+    return validationError("缺少 groupId 参数");
   }
 
   const limit = Math.min(Math.max(parseInt(limitParam || "50", 10) || 50, 1), 200);
@@ -52,7 +53,7 @@ export async function GET(request: NextRequest) {
         .eq("group_id", groupId)
         .single();
       if (!dmChat || ((dmChat as { user1_id: string; user2_id: string }).user1_id !== userId && (dmChat as { user1_id: string; user2_id: string }).user2_id !== userId)) {
-        return NextResponse.json({ error: "您不是该群组成员" }, { status: 403 });
+        return forbidden("您不是该群组成员");
       }
     }
   }
@@ -71,7 +72,7 @@ export async function GET(request: NextRequest) {
   const { data: messages, error } = await query;
 
   if (error) {
-    return NextResponse.json({ error: "查询消息失败" }, { status: 500 });
+    return internalError("查询消息失败");
   }
 
   const hasMore = messages && messages.length > limit;

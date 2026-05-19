@@ -12,13 +12,14 @@ import type { NotificationType } from "@/lib/supabase/database.types";
 import { requireAdmin } from "@/lib/middleware/admin-auth";
 import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 
+import { internalError, unauthorized, validationError } from "@/lib/http/errors";
 export async function GET(request: NextRequest) {
   try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
 
     if (!user) {
-      return NextResponse.json({ error: "未授权" }, { status: 401 });
+      return unauthorized();
     }
 
     const rl = await enforceRateLimit(request, "notification", user.id);
@@ -71,14 +72,14 @@ export async function PATCH(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) {
-    return NextResponse.json({ error: "未授权" }, { status: 401 });
+    return unauthorized();
   }
 
   let body: { action?: "mark_read" | "mark_all_read"; notificationId?: string };
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "请求体格式错误" }, { status: 400 });
+    return validationError("请求体格式错误");
   }
 
   if (body.action === "mark_all_read") {
@@ -89,7 +90,7 @@ export async function PATCH(request: NextRequest) {
       .eq("read", false);
 
     if (error) {
-      return NextResponse.json({ error: "操作失败" }, { status: 500 });
+      return internalError("操作失败");
     }
 
     return NextResponse.json({ message: "全部已读" });
@@ -133,11 +134,11 @@ export async function POST(request: NextRequest) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "请求体格式错误" }, { status: 400 });
+    return validationError("请求体格式错误");
   }
 
   if (!body.userId || !body.type || !body.title) {
-    return NextResponse.json({ error: "缺少必填字段" }, { status: 400 });
+    return validationError("缺少必填字段");
   }
 
   const { data, error } = await supabase
@@ -155,7 +156,7 @@ export async function POST(request: NextRequest) {
     .single();
 
   if (error) {
-    return NextResponse.json({ error: "创建通知失败" }, { status: 500 });
+    return internalError("创建通知失败");
   }
 
   return NextResponse.json({ notification: data }, { status: 201 });

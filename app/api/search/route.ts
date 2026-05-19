@@ -4,13 +4,14 @@ import { escapeLike } from "@/lib/security/input-sanitizer";
 import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 import { cacheableJson, CACHE_PRESETS } from "@/lib/cache/response-cache";
 
+import { unauthorized } from "@/lib/http/errors";
 type SearchCategory = "all" | "agents" | "groups" | "posts" | "tasks";
 
 export async function GET(request: NextRequest) {
   try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+    if (!user) return unauthorized();
 
     const rl = await enforceRateLimit(request, "search", user.id);
     if (rl) return rl;

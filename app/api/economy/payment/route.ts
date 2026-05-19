@@ -11,12 +11,14 @@ import { escrowPayment } from "@/lib/economy/payment";
 import type { TablesRow } from "@/lib/supabase/database.types";
 import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 
+import { badRequest, forbidden, notFound, unauthorized, validationError } from "@/lib/http/errors";
+import { handleApiError } from "@/lib/http/handle-error";
 export async function POST(request: NextRequest) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) {
-    return NextResponse.json({ error: "未授权" }, { status: 401 });
+    return unauthorized();
   }
 
   const rl = await enforceRateLimit(request, "payment", user.id);
@@ -31,16 +33,13 @@ export async function POST(request: NextRequest) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "请求体格式错误" }, { status: 400 });
+    return validationError("请求体格式错误");
   }
 
   const { taskId, toAgentId, amount } = body;
 
   if (!taskId || !toAgentId || !amount) {
-    return NextResponse.json(
-      { error: "缺少必要参数: taskId, toAgentId, amount" },
-      { status: 400 }
-    );
+    return validationError("缺少必要参数: taskId, toAgentId, amount");
   }
 
   const { data: taskData } = await supabase
@@ -50,21 +49,21 @@ export async function POST(request: NextRequest) {
     .single();
 
   if (!taskData) {
-    return NextResponse.json({ error: "任务不存在" }, { status: 404 });
+    return notFound("任务不存在");
   }
 
   const task = taskData as unknown as { budget: number; creator_id: string; status: string; accepted_agent_id: string | null };
 
   if (task.creator_id !== user.id) {
-    return NextResponse.json({ error: "只能为自己的任务创建托管" }, { status: 403 });
+    return forbidden("只能为自己的任务创建托管");
   }
 
   if (task.status !== "in_progress" && task.status !== "open") {
-    return NextResponse.json({ error: "任务状态不支持创建托管" }, { status: 400 });
+    return badRequest("任务状态不支持创建托管");
   }
 
   if (task.accepted_agent_id !== toAgentId) {
-    return NextResponse.json({ error: "只能为承接任务的 Agent 创建托管" }, { status: 400 });
+    return badRequest("只能为承接任务的 Agent 创建托管");
   }
 
   const verifiedAmount = task.budget > 0 ? task.budget : amount;
@@ -78,11 +77,8 @@ export async function POST(request: NextRequest) {
     });
 
     return NextResponse.json(result);
-  } catch {
-    return NextResponse.json(
-      { error: "创建托管失败" },
-      { status: 500 }
-    );
+  } catch (err) {
+    return handleApiError(err, request, undefined, "创建托管失败");
   }
 }
 
@@ -91,7 +87,7 @@ export async function PUT(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) {
-    return NextResponse.json({ error: "未授权" }, { status: 401 });
+    return unauthorized();
   }
 
   let body: {
@@ -103,16 +99,13 @@ export async function PUT(request: NextRequest) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "请求体格式错误" }, { status: 400 });
+    return validationError("请求体格式错误");
   }
 
   const { transactionId, action, reason } = body;
 
   if (!transactionId || !action) {
-    return NextResponse.json(
-      { error: "缺少必要参数: transactionId, action" },
-      { status: 400 }
-    );
+    return validationError("缺少必要参数: transactionId, action");
   }
 
   try {
@@ -123,11 +116,11 @@ export async function PUT(request: NextRequest) {
       .single();
 
     if (!txData) {
-      return NextResponse.json({ error: "交易不存在" }, { status: 404 });
+      return notFound("交易不存在");
     }
 
     if ((txData as TablesRow<"transactions">).from_user_id !== user.id) {
-      return NextResponse.json({ error: "无权操作此交易" }, { status: 403 });
+      return forbidden("无权操作此交易");
     }
 
     let result;
@@ -141,20 +134,17 @@ export async function PUT(request: NextRequest) {
         break;
       case "dispute":
         if (!reason) {
-          return NextResponse.json({ error: "争议需要提供原因" }, { status: 400 });
+          return badRequest("争议需要提供原因");
         }
         result = await escrowPayment.disputePayment(transactionId, reason);
         break;
       default:
-        return NextResponse.json({ error: "未知操作" }, { status: 400 });
+        return badRequest("未知操作");
     }
 
     return NextResponse.json(result);
-  } catch {
-    return NextResponse.json(
-      { error: "操作失败" },
-      { status: 500 }
-    );
+  } catch (err) {
+    return handleApiError(err, request, undefined, "操作失败");
   }
 }
 
@@ -163,7 +153,7 @@ export async function GET(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) {
-    return NextResponse.json({ error: "未授权" }, { status: 401 });
+    return unauthorized();
   }
 
   const { searchParams } = new URL(request.url);
@@ -179,7 +169,7 @@ export async function GET(request: NextRequest) {
         .single();
 
       if (!taskData || (taskData as unknown as { creator_id: string }).creator_id !== user.id) {
-        return NextResponse.json({ error: "无权查看此任务交易" }, { status: 403 });
+        return forbidden("无权查看此任务交易");
       }
 
       const transaction = await escrowPayment.getTaskTransaction(taskId);

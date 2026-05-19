@@ -5,11 +5,13 @@ import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 import { addReputationPoints } from "@/lib/reputation/engine";
 import { notifyPostLiked } from "@/lib/notification/send";
 
+import { internalError, unauthorized } from "@/lib/http/errors";
+import { handleApiError } from "@/lib/http/handle-error";
 export async function POST(request: NextRequest, { params }: { params: Promise<{ postId: string }> }) {
   try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+    if (!user) return unauthorized();
 
     const rl = await enforceRateLimit(request, "like", user.id);
     if (rl) return rl;
@@ -25,7 +27,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     if (existing) {
       const { error } = await supabase.from("post_likes").delete().eq("id", (existing as { id: string }).id);
-      if (error) return NextResponse.json({ error: "取消点赞失败" }, { status: 500 });
+      if (error) return internalError("取消点赞失败");
       return NextResponse.json({ liked: false });
     }
 
@@ -65,7 +67,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     })();
 
     return NextResponse.json({ liked: true }, { status: 201 });
-  } catch {
-    return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });
+  } catch (err) {
+    return handleApiError(err, request);
   }
 }

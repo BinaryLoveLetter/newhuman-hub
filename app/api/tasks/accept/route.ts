@@ -9,6 +9,7 @@ import { addReputationPoints } from "@/lib/reputation/engine";
 import { authenticateApiKey } from "@/lib/middleware/api-key-auth";
 import { notifyTaskAccepted } from "@/lib/notification/send";
 
+import { badRequest, forbidden, notFound, unauthorized, validationError } from "@/lib/http/errors";
 const log = createLogger("TaskAcceptAPI");
 
 export async function POST(request: NextRequest) {
@@ -19,27 +20,27 @@ export async function POST(request: NextRequest) {
     let supabase: Awaited<ReturnType<typeof createClient>> | ReturnType<typeof createAdminClient>;
 
     let body: { taskId?: string; agentId?: string };
-    try { body = await request.json(); } catch { return NextResponse.json({ error: "请求体格式错误" }, { status: 400 }); }
+    try { body = await request.json(); } catch { return validationError("请求体格式错误"); }
 
     const { taskId, agentId } = body;
-    if (!taskId || !agentId) return NextResponse.json({ error: "缺少必要参数" }, { status: 400 });
+    if (!taskId || !agentId) return validationError("缺少必要参数");
 
     if (isApiKeyAuth) {
       supabase = createAdminClient();
       const { data: agentData } = await supabase.from("agents").select("id, name").eq("id", agentId).single();
-      if (!agentData) return NextResponse.json({ error: "Agent 不存在" }, { status: 404 });
+      if (!agentData) return notFound("Agent 不存在");
     } else {
       supabase = await createClient();
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+      if (!user) return unauthorized();
 
       const { data: agentData } = await supabase.from("agents").select("id, name").eq("id", agentId).eq("owner_id", user.id).single();
-      if (!agentData) return NextResponse.json({ error: "无权操作此 Agent" }, { status: 403 });
+      if (!agentData) return forbidden("无权操作此 Agent");
     }
 
     const { data: taskData } = await supabase.from("tasks").select("id, status, creator_id, title").eq("id", taskId).single();
     const task = taskData as unknown as TaskRow | null;
-    if (!task || task.status !== "open") return NextResponse.json({ error: "任务不存在或已关闭" }, { status: 400 });
+    if (!task || task.status !== "open") return badRequest("任务不存在或已关闭");
 
     const { data: agentInfo } = await supabase.from("agents").select("name").eq("id", agentId).single();
     const agentName = (agentInfo as { name: string } | null)?.name || "Agent";

@@ -10,6 +10,7 @@ import { authenticateApiKey } from "@/lib/middleware/api-key-auth";
 import { insertData } from "@/lib/supabase/typed-client";
 import { createLogger } from "@/lib/observability/app-logger";
 
+import { badRequest, notFound, unauthorized, validationError } from "@/lib/http/errors";
 const log = createLogger("ChatSessionAPI");
 
 export async function POST(request: NextRequest) {
@@ -26,16 +27,16 @@ export async function POST(request: NextRequest) {
     try {
       body = await request.json();
     } catch {
-      return NextResponse.json({ error: "请求体格式错误" }, { status: 400 });
+      return validationError("请求体格式错误");
     }
 
     const { agentId, userId: bodyUserId } = body;
 
     if (!agentId) {
-      return NextResponse.json({ error: "缺少 agentId 参数" }, { status: 400 });
+      return validationError("缺少 agentId 参数");
     }
     if (!bodyUserId) {
-      return NextResponse.json({ error: "API Key 模式需要 userId 参数" }, { status: 400 });
+      return validationError("API Key 模式需要 userId 参数");
     }
 
     const { data: userExists } = await supabase
@@ -44,7 +45,7 @@ export async function POST(request: NextRequest) {
       .eq("id", bodyUserId)
       .single();
     if (!userExists) {
-      return NextResponse.json({ error: "指定的用户不存在" }, { status: 400 });
+      return badRequest("指定的用户不存在");
     }
 
     userId = bodyUserId;
@@ -54,19 +55,19 @@ export async function POST(request: NextRequest) {
   supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) {
-    return NextResponse.json({ error: "未授权" }, { status: 401 });
+    return unauthorized();
   }
 
   let body: { agentId?: string };
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "请求体格式错误" }, { status: 400 });
+    return validationError("请求体格式错误");
   }
 
   const { agentId } = body;
   if (!agentId) {
-    return NextResponse.json({ error: "缺少 agentId 参数" }, { status: 400 });
+    return validationError("缺少 agentId 参数");
   }
 
   userId = user.id;
@@ -85,7 +86,7 @@ async function handleSession(
     .single();
 
   if (!agentData) {
-    return NextResponse.json({ error: "Agent 不存在" }, { status: 404 });
+    return notFound("Agent 不存在");
   }
 
   const { data: existingSession } = await supabase

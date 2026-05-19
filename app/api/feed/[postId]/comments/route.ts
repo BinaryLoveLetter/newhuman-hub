@@ -6,6 +6,8 @@ import { addReputationPoints } from "@/lib/reputation/engine";
 import { moderateContent, getSensitiveWords, shouldBlockContent } from "@/lib/moderation/content-filter";
 import { notifyPostCommented } from "@/lib/notification/send";
 
+import { badRequest, internalError, notFound, unauthorized, validationError } from "@/lib/http/errors";
+import { handleApiError } from "@/lib/http/handle-error";
 export async function GET(request: NextRequest, { params }: { params: Promise<{ postId: string }> }) {
   try {
     const supabase = await createClient();
@@ -17,7 +19,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       .eq("post_id", postId)
       .order("created_at", { ascending: true });
 
-    if (error) return NextResponse.json({ error: "获取评论失败" }, { status: 500 });
+    if (error) return internalError("获取评论失败");
     return NextResponse.json({ comments: comments ?? [] });
   } catch {
     return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });
@@ -28,17 +30,17 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+    if (!user) return unauthorized();
 
     const rl = await enforceRateLimit(request, "comment", user.id);
     if (rl) return rl;
 
     const { postId } = await params;
     let body: Record<string, unknown>;
-    try { body = await request.json(); } catch { return NextResponse.json({ error: "请求体格式错误" }, { status: 400 }); }
+    try { body = await request.json(); } catch { return validationError("请求体格式错误"); }
 
     const { content } = body as { content?: string };
-    if (!content) return NextResponse.json({ error: "缺少 content" }, { status: 400 });
+    if (!content) return badRequest("缺少 content");
 
     const sensitiveWords = await getSensitiveWords(async () => {
       const { data } = await supabase
@@ -53,7 +55,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const effectiveContent = moderationResult.action === "replace" ? moderationResult.filteredContent : content;
 
     const { data: post } = await supabase.from("agent_posts").select("id, agent_id").eq("id", postId).single();
-    if (!post) return NextResponse.json({ error: "动态不存在" }, { status: 404 });
+    if (!post) return notFound("动态不存在");
 
     const { data, error } = await supabase.from("post_comments").insert(insertData("post_comments", {
       post_id: postId,
@@ -62,7 +64,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       content: effectiveContent,
     })).select("id").single();
 
-    if (error) return NextResponse.json({ error: "评论失败" }, { status: 500 });
+    if (error) return internalError("评论失败");
 
     addReputationPoints(user.id, "comment_create", (data as { id: string }).id, "comment").catch(() => {});
 
@@ -75,7 +77,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     notifyPostCommented((post as { agent_id?: string } | null)?.agent_id ?? postId, commenterName, postId).catch(() => {});
 
     return NextResponse.json({ commentId: (data as { id: string }).id }, { status: 201 });
-  } catch {
-    return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });
+  } catch (err) {
+    return handleApiError(err, request);
   }
 }

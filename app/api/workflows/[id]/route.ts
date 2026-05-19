@@ -10,6 +10,8 @@ import { workflowEngine } from "@/lib/workflow/engine";
 import { stepExecutor } from "@/lib/workflow/executor";
 import { recoveryManager } from "@/lib/workflow/recovery";
 
+import { badRequest, forbidden, notFound, unauthorized, validationError } from "@/lib/http/errors";
+import { handleApiError } from "@/lib/http/handle-error";
 export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -19,13 +21,13 @@ export async function GET(
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) {
-    return NextResponse.json({ error: "未授权" }, { status: 401 });
+    return unauthorized();
   }
 
   try {
     const execution = await workflowEngine.getExecution(id);
     if (!execution) {
-      return NextResponse.json({ error: "执行实例不存在" }, { status: 404 });
+      return notFound("执行实例不存在");
     }
 
     const { data: workflowDef } = await supabase
@@ -34,15 +36,12 @@ export async function GET(
       .eq("id", execution.workflowId)
       .single();
     if (workflowDef && (workflowDef as unknown as { created_by: string }).created_by !== user.id) {
-      return NextResponse.json({ error: "无权查看此工作流执行" }, { status: 403 });
+      return forbidden("无权查看此工作流执行");
     }
 
     return NextResponse.json(execution);
-  } catch {
-    return NextResponse.json(
-      { error: "查询失败" },
-      { status: 500 }
-    );
+  } catch (err) {
+    return handleApiError(err, _request, undefined, "查询失败");
   }
 }
 
@@ -55,14 +54,14 @@ export async function POST(
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) {
-    return NextResponse.json({ error: "未授权" }, { status: 401 });
+    return unauthorized();
   }
 
   let body: { action?: string; context?: Record<string, string> };
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "请求体格式错误" }, { status: 400 });
+    return validationError("请求体格式错误");
   }
 
   const { action, context } = body;
@@ -75,7 +74,7 @@ export async function POST(
   if (executionCheck) {
     const wfOwner = ((executionCheck as Record<string, unknown>).workflows as { created_by: string } | null)?.created_by;
     if (wfOwner && wfOwner !== user.id) {
-      return NextResponse.json({ error: "无权操作此工作流执行" }, { status: 403 });
+      return forbidden("无权操作此工作流执行");
     }
   }
 
@@ -116,14 +115,14 @@ export async function POST(
         }
 
         if (!execution.currentStep) {
-          return NextResponse.json({ error: "没有当前步骤可执行" }, { status: 400 });
+          return badRequest("没有当前步骤可执行");
         }
 
         const workflow = await workflowEngine.getWorkflowDefinition(execution.workflowId);
         const currentStepDef = workflow.steps.find((s) => s.id === execution.currentStep);
 
         if (!currentStepDef) {
-          return NextResponse.json({ error: "步骤定义不存在" }, { status: 404 });
+          return notFound("步骤定义不存在");
         }
 
         const stepResult = await stepExecutor.execute(currentStepDef, execution, context);
@@ -158,12 +157,9 @@ export async function POST(
       }
 
       default:
-        return NextResponse.json({ error: "未知操作" }, { status: 400 });
+        return badRequest("未知操作");
     }
-  } catch {
-    return NextResponse.json(
-      { error: "操作失败" },
-      { status: 500 }
-    );
+  } catch (err) {
+    return handleApiError(err, request, undefined, "操作失败");
   }
 }

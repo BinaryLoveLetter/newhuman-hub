@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { TablesRow } from "@/lib/supabase/database.types";
 import { insertData } from "@/lib/supabase/typed-client";
 
+import { badRequest, forbidden, internalError, notFound, unauthorized, validationError } from "@/lib/http/errors";
 export async function POST(request: NextRequest) {
   try {
     const supabase = await createClient();
@@ -15,24 +16,24 @@ export async function POST(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return NextResponse.json({ error: "未授权" }, { status: 401 });
+    return unauthorized();
   }
 
   let body: { taskId?: string; agentId?: string; rating?: number; comment?: string };
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "请求体格式错误" }, { status: 400 });
+    return validationError("请求体格式错误");
   }
 
   const { taskId, agentId, rating, comment } = body;
 
   if (!taskId || !agentId || !rating) {
-    return NextResponse.json({ error: "缺少必要参数" }, { status: 400 });
+    return validationError("缺少必要参数");
   }
 
   if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
-    return NextResponse.json({ error: "评分必须在 1-5 之间" }, { status: 400 });
+    return badRequest("评分必须在 1-5 之间");
   }
 
   const { data: taskData } = await supabase
@@ -44,19 +45,19 @@ export async function POST(request: NextRequest) {
   const task = taskData as TablesRow<"tasks"> | null;
 
   if (!task) {
-    return NextResponse.json({ error: "任务不存在" }, { status: 404 });
+    return notFound("任务不存在");
   }
 
   if (task.creator_id !== user.id) {
-    return NextResponse.json({ error: "只有任务创建者可以评价" }, { status: 403 });
+    return forbidden("只有任务创建者可以评价");
   }
 
   if (task.accepted_agent_id !== agentId) {
-    return NextResponse.json({ error: "Agent 不是该任务的承接者" }, { status: 400 });
+    return badRequest("Agent 不是该任务的承接者");
   }
 
   if (task.status !== "completed") {
-    return NextResponse.json({ error: "任务尚未完成，无法评价" }, { status: 400 });
+    return badRequest("任务尚未完成，无法评价");
   }
 
   const { data: existingReview } = await supabase
@@ -66,7 +67,7 @@ export async function POST(request: NextRequest) {
     .maybeSingle();
 
   if (existingReview) {
-    return NextResponse.json({ error: "该任务已评价" }, { status: 400 });
+    return badRequest("该任务已评价");
   }
 
   const { error: insertError } = await supabase.from("task_reviews").insert(insertData("task_reviews", {
@@ -78,7 +79,7 @@ export async function POST(request: NextRequest) {
   }));
 
   if (insertError) {
-    return NextResponse.json({ error: "评价失败" }, { status: 500 });
+    return internalError("评价失败");
   }
 
   return NextResponse.json({ success: true });

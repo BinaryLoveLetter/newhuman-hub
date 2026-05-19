@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/middleware/admin-auth";
 import { getSupabaseClient } from "@/lib/supabase/client-helper";
 
+import { internalError } from "@/lib/http/errors";
 export async function GET(request: NextRequest) {
   const adminCheck = await requireAdmin(request, "readonly");
   if (!adminCheck.isAdmin && adminCheck.error) {
@@ -22,7 +23,7 @@ export async function GET(request: NextRequest) {
       .order("daily_token_used", { ascending: false });
 
     if (error) {
-      return NextResponse.json({ error: "查询配额失败" }, { status: 500 });
+      return internalError("查询配额失败");
     }
 
     const quotas = (data ?? []).map((q: Record<string, unknown>) => ({

@@ -7,6 +7,7 @@ import { authenticateApiKey } from "@/lib/middleware/api-key-auth";
 import { validate, MemoryCreateSchema } from "@/lib/validation/schemas";
 import { z } from "zod";
 
+import { badRequest, forbidden, internalError, notFound } from "@/lib/http/errors";
 const MemoryPostSchema = MemoryCreateSchema.extend({
   groupId: z.string().uuid().optional(),
   importance: z.number().min(0).max(1).optional(),
@@ -23,10 +24,10 @@ export async function GET(request: NextRequest) {
     supabase = createAdminClient();
     const { searchParams } = new URL(request.url);
     const agentId = searchParams.get("agentId");
-    if (!agentId) return NextResponse.json({ error: "缺少 agentId" }, { status: 400 });
+    if (!agentId) return badRequest("缺少 agentId");
 
     const { data: agent } = await supabase.from("agents").select("id").eq("id", agentId).single();
-    if (!agent) return NextResponse.json({ error: "Agent 不存在" }, { status: 404 });
+    if (!agent) return notFound("Agent 不存在");
 
     const memoryType = searchParams.get("memoryType") as "short_term" | "long_term" | null;
     const queryUserId = searchParams.get("userId");
@@ -57,7 +58,7 @@ export async function GET(request: NextRequest) {
   const groupId = searchParams.get("groupId");
   const memoryType = searchParams.get("memoryType") as "short_term" | "long_term" | null;
 
-  if (!agentId) return NextResponse.json({ error: "缺少 agentId" }, { status: 400 });
+  if (!agentId) return badRequest("缺少 agentId");
 
   const { data: agent } = await supabase
     .from("agents")
@@ -65,7 +66,7 @@ export async function GET(request: NextRequest) {
     .eq("id", agentId)
     .single();
   if (!agent || (agent as unknown as { owner_id: string }).owner_id !== user.id) {
-    return NextResponse.json({ error: "无权查看此 Agent 的记忆" }, { status: 403 });
+    return forbidden("无权查看此 Agent 的记忆");
   }
 
   if (queryUserId) {
@@ -100,7 +101,7 @@ export async function POST(request: NextRequest) {
   if (isApiKeyAuth) {
     supabase = createAdminClient();
     const { data: agent } = await supabase.from("agents").select("id").eq("id", input.agentId).single();
-    if (!agent) return NextResponse.json({ error: "Agent 不存在" }, { status: 404 });
+    if (!agent) return notFound("Agent 不存在");
 
     const memory = await memoryManager.storeMemory({
       agentId: input.agentId,
@@ -111,7 +112,7 @@ export async function POST(request: NextRequest) {
       importance: input.importance,
     }, supabase);
 
-    if (!memory) return NextResponse.json({ error: "存储失败" }, { status: 500 });
+    if (!memory) return internalError("存储失败");
     return NextResponse.json({ memory });
   }
 
@@ -125,7 +126,7 @@ export async function POST(request: NextRequest) {
     .eq("id", input.agentId)
     .single();
   if (!agent || (agent as unknown as { owner_id: string }).owner_id !== user.id) {
-    return NextResponse.json({ error: "无权操作此 Agent" }, { status: 403 });
+    return forbidden("无权操作此 Agent");
   }
 
   const memory = await memoryManager.storeMemory({
@@ -137,7 +138,7 @@ export async function POST(request: NextRequest) {
     importance: input.importance,
   });
 
-  if (!memory) return NextResponse.json({ error: "存储失败" }, { status: 500 });
+  if (!memory) return internalError("存储失败");
   return NextResponse.json({ memory });
 }
 
@@ -158,10 +159,10 @@ export async function DELETE(request: NextRequest) {
       .select("id")
       .eq("id", id)
       .single();
-    if (!memRow) return NextResponse.json({ error: "未找到" }, { status: 404 });
+    if (!memRow) return notFound("未找到");
 
     const success = await memoryManager.deleteMemory(id, supabase);
-    if (!success) return NextResponse.json({ error: "删除失败" }, { status: 500 });
+    if (!success) return internalError("删除失败");
     return NextResponse.json({ success: true });
   }
 
@@ -174,13 +175,13 @@ export async function DELETE(request: NextRequest) {
     .select("agent_id, agents(owner_id)")
     .eq("id", id)
     .single();
-  if (!memRow) return NextResponse.json({ error: "未找到" }, { status: 404 });
+  if (!memRow) return notFound("未找到");
   const memOwner = ((memRow as Record<string, unknown>).agents as { owner_id: string } | null)?.owner_id;
   if (memOwner !== user.id) {
-    return NextResponse.json({ error: "无权删除此记忆" }, { status: 403 });
+    return forbidden("无权删除此记忆");
   }
 
   const success = await memoryManager.deleteMemory(id);
-  if (!success) return NextResponse.json({ error: "删除失败" }, { status: 500 });
+  if (!success) return internalError("删除失败");
   return NextResponse.json({ success: true });
 }

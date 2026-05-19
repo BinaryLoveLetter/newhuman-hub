@@ -3,6 +3,9 @@ import { Redis } from "@upstash/redis/cloudflare";
 import { RATE_LIMIT_RULES, type RateLimitRuleName } from "./config";
 import { getRateLimitMultiplier, type TrustLevelName } from "@/lib/reputation/trust-levels";
 import { memoryRateLimit } from "./memory-limiter";
+import { createLogger } from "@/lib/observability/app-logger";
+
+const log = createLogger("RateLimit");
 
 export interface RateLimitResult {
   success: boolean;
@@ -12,8 +15,53 @@ export interface RateLimitResult {
 }
 
 let _redis: Redis | null = null;
+let _startupChecked = false;
+
+/**
+ * Detect deployment targets where multiple instances of this process likely
+ * run concurrently. In any of these, the in-memory fallback is unsafe because
+ * each instance keeps independent counters.
+ */
+function isLikelyMultiInstance(): boolean {
+  // Vercel serverless / Edge: every region/cold-start is a separate instance.
+  if (process.env.VERCEL === "1" || process.env.VERCEL_ENV) return true;
+  // Kubernetes: pods are independent processes.
+  if (process.env.KUBERNETES_SERVICE_HOST) return true;
+  // Explicit override (Docker swarm, multi-node, etc.).
+  if (process.env.MULTI_INSTANCE === "1") return true;
+  return false;
+}
+
+function checkStartupConfig() {
+  if (_startupChecked) return;
+  _startupChecked = true;
+
+  const hasRedis = !!process.env.UPSTASH_REDIS_REST_URL && !!process.env.UPSTASH_REDIS_REST_TOKEN;
+  if (hasRedis) return;
+
+  const isProd = process.env.NODE_ENV === "production";
+  const multiInstance = isLikelyMultiInstance();
+
+  if (isProd && multiInstance) {
+    // Loud warning rather than throw: a hard throw would take down the app
+    // for a known-degraded but still-functional state. Ops should fix the
+    // env vars; Sentry/structured logs will surface this.
+    log.error(
+      "Upstash Redis not configured in a multi-instance production deployment — " +
+      "rate limits are PER-INSTANCE and effectively multiplied by replica count. " +
+      "Set UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN.",
+      { env: process.env.NODE_ENV, vercel: process.env.VERCEL, kubernetes: !!process.env.KUBERNETES_SERVICE_HOST }
+    );
+  } else if (isProd) {
+    log.warn(
+      "Upstash Redis not configured — using in-memory rate limit fallback. " +
+      "OK for single-instance deployments only."
+    );
+  }
+}
 
 function getRedis(): Redis | null {
+  checkStartupConfig();
   if (_redis) return _redis;
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
@@ -61,6 +109,18 @@ function parseWindowToMs(window: `${number} ${"s" | "m" | "h" | "d"}`): number {
   }
 }
 
+// Sentry-grade alerting on Redis errors should not spam: log at most once per
+// minute per error message.
+const _errorLogCooldown = new Map<string, number>();
+function logRedisErrorThrottled(err: unknown) {
+  const message = err instanceof Error ? err.message : String(err);
+  const now = Date.now();
+  const last = _errorLogCooldown.get(message) ?? 0;
+  if (now - last < 60_000) return;
+  _errorLogCooldown.set(message, now);
+  log.error("Upstash Redis 调用失败，降级到 in-memory rate limit", { message });
+}
+
 export async function checkRateLimit(
   ruleName: RateLimitRuleName,
   identifier: string,
@@ -98,7 +158,8 @@ export async function checkRateLimit(
       remaining: result.remaining,
       reset: result.reset,
     };
-  } catch {
+  } catch (err) {
+    logRedisErrorThrottled(err);
     const windowMs = parseWindowToMs(window);
     return memoryRateLimit(rule.key, effectiveLimit, windowMs, identifier);
   }

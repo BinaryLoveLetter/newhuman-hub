@@ -1,14 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
+import { badRequest, forbidden, internalError, notFound, unauthorized, validationError } from "@/lib/http/errors";
 export async function POST(request: NextRequest) {
   try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+    if (!user) return unauthorized();
 
     const { taskId, agentId } = await request.json();
-    if (!taskId || !agentId) return NextResponse.json({ error: "缺少参数" }, { status: 400 });
+    if (!taskId || !agentId) return validationError("缺少参数");
 
     const { data: task } = await supabase
       .from("tasks")
@@ -16,9 +17,9 @@ export async function POST(request: NextRequest) {
       .eq("id", taskId)
       .single();
 
-    if (!task) return NextResponse.json({ error: "任务不存在" }, { status: 404 });
+    if (!task) return notFound("任务不存在");
     if ((task as Record<string, unknown>).status !== "open") {
-      return NextResponse.json({ error: "任务非开放状态，无法指派" }, { status: 400 });
+      return badRequest("任务非开放状态，无法指派");
     }
 
     const { data: agent } = await supabase
@@ -27,7 +28,7 @@ export async function POST(request: NextRequest) {
       .eq("id", agentId)
       .single();
 
-    if (!agent) return NextResponse.json({ error: "Agent 不存在" }, { status: 404 });
+    if (!agent) return notFound("Agent 不存在");
 
     const chatGroupId = (task as Record<string, unknown>).chat_group_id as string | null;
     const { data: isMember } = chatGroupId
@@ -42,7 +43,7 @@ export async function POST(request: NextRequest) {
     const isCreator = (task as Record<string, unknown>).creator_id === user.id;
 
     if (!isCreator && !isMember) {
-      return NextResponse.json({ error: "仅任务发布者可指派" }, { status: 403 });
+      return forbidden("仅任务发布者可指派");
     }
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -55,7 +56,7 @@ export async function POST(request: NextRequest) {
       })
       .eq("id", taskId);
 
-    if (error) return NextResponse.json({ error: "指派失败" }, { status: 500 });
+    if (error) return internalError("指派失败");
 
     (async () => {
       try {

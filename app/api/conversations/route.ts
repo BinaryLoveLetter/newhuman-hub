@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { rpcParams } from "@/lib/supabase/typed-client";
 import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 
+import { unauthorized } from "@/lib/http/errors";
 interface GroupInfo {
   id: string;
   name: string;
@@ -25,7 +26,7 @@ export async function GET(_request: NextRequest) {
 
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+    if (!user) return unauthorized();
 
     const { data: groupMembers, error: gmError } = await supabase
       .from("group_members")

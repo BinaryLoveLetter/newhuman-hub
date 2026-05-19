@@ -9,12 +9,14 @@ import { createClient } from "@/lib/supabase/server";
 import { revenueDistribution } from "@/lib/economy/distribution";
 import { requireAdmin } from "@/lib/middleware/admin-auth";
 
+import { badRequest, unauthorized, validationError } from "@/lib/http/errors";
+import { handleApiError } from "@/lib/http/handle-error";
 export async function GET(request: NextRequest) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) {
-    return NextResponse.json({ error: "未授权" }, { status: 401 });
+    return unauthorized();
   }
 
   const { searchParams } = new URL(request.url);
@@ -46,20 +48,17 @@ export async function POST(request: NextRequest) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "请求体格式错误" }, { status: 400 });
+    return validationError("请求体格式错误");
   }
 
   if (!body.transactionId) {
-    return NextResponse.json({ error: "缺少 transactionId" }, { status: 400 });
+    return badRequest("缺少 transactionId");
   }
 
   try {
     const result = await revenueDistribution.distribute(body.transactionId);
     return NextResponse.json(result);
-  } catch {
-    return NextResponse.json(
-      { error: "分配失败" },
-      { status: 500 }
-    );
+  } catch (err) {
+    return handleApiError(err, request, undefined, "分配失败");
   }
 }

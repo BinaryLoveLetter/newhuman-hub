@@ -5,6 +5,8 @@ import type { TablesRow, Json } from "@/lib/supabase/database.types";
 import { insertData } from "@/lib/supabase/typed-client";
 import { authenticateApiKey } from "@/lib/middleware/api-key-auth";
 
+import { badRequest, internalError, unauthorized, validationError } from "@/lib/http/errors";
+import { handleApiError } from "@/lib/http/handle-error";
 type WorkflowRow = TablesRow<"workflows">;
 
 export async function POST(request: NextRequest) {
@@ -24,9 +26,9 @@ export async function POST(request: NextRequest) {
       userId?: string;
     };
 
-    try { body = await request.json(); } catch { return NextResponse.json({ error: "请求体格式错误" }, { status: 400 }); }
+    try { body = await request.json(); } catch { return validationError("请求体格式错误"); }
 
-    if (!body.name) return NextResponse.json({ error: "缺少工作流名称" }, { status: 400 });
+    if (!body.name) return badRequest("缺少工作流名称");
 
     if (isApiKeyAuth) {
       supabase = createAdminClient();
@@ -34,7 +36,7 @@ export async function POST(request: NextRequest) {
     } else {
       supabase = await createClient();
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+      if (!user) return unauthorized();
       userId = user.id;
     }
 
@@ -54,11 +56,11 @@ export async function POST(request: NextRequest) {
       .select()
       .single();
 
-    if (error) return NextResponse.json({ error: "创建工作流失败" }, { status: 500 });
+    if (error) return internalError("创建工作流失败");
 
     return NextResponse.json({ workflow: data as WorkflowRow }, { status: 201 });
-  } catch {
-    return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });
+  } catch (err) {
+    return handleApiError(err, request);
   }
 }
 
@@ -74,7 +76,7 @@ export async function GET(request: NextRequest) {
     } else {
       supabase = await createClient();
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+      if (!user) return unauthorized();
     }
 
     const { searchParams } = new URL(request.url);
@@ -94,7 +96,7 @@ export async function GET(request: NextRequest) {
 
     const { data, error } = await query;
 
-    if (error) return NextResponse.json({ error: "查询工作流失败" }, { status: 500 });
+    if (error) return internalError("查询工作流失败");
 
     return NextResponse.json({ workflows: (data ?? []) as WorkflowRow[] });
   } catch {

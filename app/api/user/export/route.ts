@@ -2,13 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 
+import { unauthorized } from "@/lib/http/errors";
+import { handleApiError } from "@/lib/http/handle-error";
 export async function GET(request: NextRequest) {
   try {
     const rl = await enforceRateLimit(request, "data_export");
     if (rl) return rl;
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+    if (!user) return unauthorized();
 
     const userId = user.id;
 
@@ -71,7 +73,7 @@ export async function GET(request: NextRequest) {
         "X-Content-Type-Options": "nosniff",
       },
     });
-  } catch {
-    return NextResponse.json({ error: "数据导出失败" }, { status: 500 });
+  } catch (err) {
+    return handleApiError(err, request, undefined, "数据导出失败");
   }
 }

@@ -191,6 +191,7 @@ export interface Database {
           tags: string[];
           greeting: string;
           capabilities: Json;
+          api_key_hash: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -208,6 +209,7 @@ export interface Database {
           tags?: string[];
           greeting?: string;
           capabilities?: Json;
+          api_key_hash?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -225,6 +227,7 @@ export interface Database {
           tags?: string[];
           greeting?: string;
           capabilities?: Json;
+          api_key_hash?: string | null;
           created_at?: string;
           updated_at?: string;
         };

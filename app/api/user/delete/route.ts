@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createLogger } from "@/lib/observability/app-logger";
 import { enforceRateLimit } from "@/lib/rate-limit/middleware-helper";
 
+import { badRequest, unauthorized, validationError } from "@/lib/http/errors";
 const log = createLogger("AccountDeleteAPI");
 
 export async function POST(request: NextRequest) {
@@ -13,14 +14,14 @@ export async function POST(request: NextRequest) {
 
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+    if (!user) return unauthorized();
 
     let body: Record<string, unknown>;
-    try { body = await request.json(); } catch { return NextResponse.json({ error: "请求体格式错误" }, { status: 400 }); }
+    try { body = await request.json(); } catch { return validationError("请求体格式错误"); }
 
     const { confirmation } = body as { confirmation?: string };
     if (confirmation !== "DELETE_MY_ACCOUNT") {
-      return NextResponse.json({ error: "请输入确认码 DELETE_MY_ACCOUNT 以确认删除" }, { status: 400 });
+      return badRequest("请输入确认码 DELETE_MY_ACCOUNT 以确认删除");
     }
 
     const userId = user.id;

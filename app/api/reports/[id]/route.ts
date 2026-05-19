@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/middleware/admin-auth";
 import { updateData } from "@/lib/supabase/typed-client";
 
+import { badRequest, internalError, validationError } from "@/lib/http/errors";
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_NOTE_LENGTH = 2000;
 
@@ -19,11 +20,11 @@ export async function PATCH(
 
     const { id } = await params;
     if (!UUID_REGEX.test(id)) {
-      return NextResponse.json({ error: "无效的举报ID" }, { status: 400 });
+      return validationError("无效的举报ID");
     }
 
     let body: Record<string, unknown>;
-    try { body = await request.json(); } catch { return NextResponse.json({ error: "请求体格式错误" }, { status: 400 }); }
+    try { body = await request.json(); } catch { return validationError("请求体格式错误"); }
 
     const { status, resolutionNote } = body as {
       status?: string;
@@ -32,10 +33,10 @@ export async function PATCH(
 
     const validStatuses = ["reviewing", "resolved", "dismissed"];
     if (!status || !validStatuses.includes(status)) {
-      return NextResponse.json({ error: "无效的状态" }, { status: 400 });
+      return validationError("无效的状态");
     }
     if (resolutionNote && resolutionNote.length > MAX_NOTE_LENGTH) {
-      return NextResponse.json({ error: "处理备注过长" }, { status: 400 });
+      return badRequest("处理备注过长");
     }
 
     const { error } = await supabase
@@ -48,7 +49,7 @@ export async function PATCH(
       .eq("id", id);
 
     if (error) {
-      return NextResponse.json({ error: "更新举报状态失败" }, { status: 500 });
+      return internalError("更新举报状态失败");
     }
 
     return NextResponse.json({ message: "举报状态已更新" });

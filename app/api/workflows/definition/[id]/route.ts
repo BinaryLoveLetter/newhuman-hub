@@ -10,6 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { TablesRow } from "@/lib/supabase/database.types";
 import { updateData } from "@/lib/supabase/typed-client";
 
+import { badRequest, forbidden, internalError, notFound, unauthorized, validationError } from "@/lib/http/errors";
 type WorkflowRow = TablesRow<"workflows">;
 
 export async function GET(
@@ -22,7 +23,7 @@ export async function GET(
     const { data: { user } } = await supabase.auth.getUser();
 
     if (!user) {
-      return NextResponse.json({ error: "未授权" }, { status: 401 });
+      return unauthorized();
     }
 
     const { data, error } = await supabase
@@ -32,13 +33,13 @@ export async function GET(
       .single();
 
     if (error || !data) {
-      return NextResponse.json({ error: "工作流不存在" }, { status: 404 });
+      return notFound("工作流不存在");
     }
 
     const workflow = data as WorkflowRow;
 
     if (workflow.created_by !== user.id && !workflow.is_template) {
-      return NextResponse.json({ error: "无权访问" }, { status: 403 });
+      return forbidden("无权访问");
     }
 
     return NextResponse.json({ workflow });
@@ -57,7 +58,7 @@ export async function PUT(
     const { data: { user } } = await supabase.auth.getUser();
 
     if (!user) {
-      return NextResponse.json({ error: "未授权" }, { status: 401 });
+      return unauthorized();
     }
 
     const { data: existingData } = await supabase
@@ -67,12 +68,12 @@ export async function PUT(
       .single();
 
     if (!existingData) {
-      return NextResponse.json({ error: "工作流不存在" }, { status: 404 });
+      return notFound("工作流不存在");
     }
 
     const existing = existingData as Pick<WorkflowRow, "created_by">;
     if (existing.created_by !== user.id) {
-      return NextResponse.json({ error: "无权修改" }, { status: 403 });
+      return forbidden("无权修改");
     }
 
     let body: {
@@ -86,7 +87,7 @@ export async function PUT(
     try {
       body = await request.json();
     } catch {
-      return NextResponse.json({ error: "请求体格式错误" }, { status: 400 });
+      return validationError("请求体格式错误");
     }
 
     const updatePayload: Record<string, unknown> = { updated_at: new Date().toISOString() };
@@ -104,7 +105,7 @@ export async function PUT(
       .single();
 
     if (error) {
-      return NextResponse.json({ error: "更新工作流失败" }, { status: 500 });
+      return internalError("更新工作流失败");
     }
 
     return NextResponse.json({ workflow: data as WorkflowRow });
@@ -123,7 +124,7 @@ export async function DELETE(
     const { data: { user } } = await supabase.auth.getUser();
 
     if (!user) {
-      return NextResponse.json({ error: "未授权" }, { status: 401 });
+      return unauthorized();
     }
 
     const { data: existingData } = await supabase
@@ -133,16 +134,16 @@ export async function DELETE(
       .single();
 
     if (!existingData) {
-      return NextResponse.json({ error: "工作流不存在" }, { status: 404 });
+      return notFound("工作流不存在");
     }
 
     const existing = existingData as Pick<WorkflowRow, "created_by" | "is_template">;
     if (existing.created_by !== user.id) {
-      return NextResponse.json({ error: "无权删除" }, { status: 403 });
+      return forbidden("无权删除");
     }
 
     if (existing.is_template) {
-      return NextResponse.json({ error: "不能删除模板" }, { status: 400 });
+      return badRequest("不能删除模板");
     }
 
     const { error } = await supabase
@@ -151,7 +152,7 @@ export async function DELETE(
       .eq("id", id);
 
     if (error) {
-      return NextResponse.json({ error: "删除工作流失败" }, { status: 500 });
+      return internalError("删除工作流失败");
     }
 
     return NextResponse.json({ message: "已删除" });

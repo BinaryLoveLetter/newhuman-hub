@@ -6,6 +6,9 @@ import { createClient } from "@/lib/supabase/server";
 import { POST } from "@/app/api/agent/behavior/route";
 import type { NextRequest } from "next/server";
 
+const AGENT_ID = "11111111-1111-4111-8111-111111111111";
+const USER_ID = "22222222-2222-4222-8222-222222222222";
+
 function mockRequest(body: Record<string, unknown>): NextRequest {
   return {
     json: () => Promise.resolve(body),
@@ -16,8 +19,8 @@ function mockRequest(body: Record<string, unknown>): NextRequest {
 describe("Agent behavior API", () => {
   beforeEach(() => {
     const agent = {
-      id: "agent-1",
-      owner_id: "user-1",
+      id: AGENT_ID,
+      owner_id: USER_ID,
       name: "测试Agent",
       greeting: "你好！",
       behavior: {
@@ -32,7 +35,7 @@ describe("Agent behavior API", () => {
     };
 
     const supabase = {
-      auth: { getUser: vi.fn().mockResolvedValue({ data: { user: { id: "user-1" } }, error: null }) },
+      auth: { getUser: vi.fn().mockResolvedValue({ data: { user: { id: USER_ID } }, error: null }) },
       from: vi.fn().mockReturnValue(agentChain),
     };
 
@@ -41,7 +44,7 @@ describe("Agent behavior API", () => {
 
   it("supports system user_join trigger matching", async () => {
     const res = await POST(mockRequest({
-      agentId: "agent-1",
+      agentId: AGENT_ID,
       action: "check_triggers",
       message: "用户加入了群聊",
       messageType: "system",

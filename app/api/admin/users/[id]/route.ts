@@ -8,6 +8,7 @@ import { requireAdmin } from "@/lib/middleware/admin-auth";
 import { updateData } from "@/lib/supabase/typed-client";
 import { getSupabaseClient } from "@/lib/supabase/client-helper";
 
+import { internalError, validationError } from "@/lib/http/errors";
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -24,11 +25,11 @@ export async function PATCH(
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "请求体格式错误" }, { status: 400 });
+    return validationError("请求体格式错误");
   }
 
   if (!body.role || !["admin", "user"].includes(body.role)) {
-    return NextResponse.json({ error: "无效的角色值" }, { status: 400 });
+    return validationError("无效的角色值");
   }
 
   try {
@@ -40,7 +41,7 @@ export async function PATCH(
       .single();
 
     if (error) {
-      return NextResponse.json({ error: "更新用户角色失败" }, { status: 500 });
+      return internalError("更新用户角色失败");
     }
 
     return NextResponse.json({ user: data });

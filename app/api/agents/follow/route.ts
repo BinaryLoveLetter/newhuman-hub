@@ -4,6 +4,8 @@ import type { TablesRow } from "@/lib/supabase/database.types";
 import { insertData } from "@/lib/supabase/typed-client";
 import { notifyAgentFollowed } from "@/lib/notification/send";
 
+import { badRequest, forbidden, notFound, unauthorized, validationError } from "@/lib/http/errors";
+import { handleApiError } from "@/lib/http/handle-error";
 export async function POST(request: NextRequest) {
   try {
     const supabase = await createClient();
@@ -13,19 +15,19 @@ export async function POST(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return NextResponse.json({ error: "未授权" }, { status: 401 });
+    return unauthorized();
   }
 
   let body: Record<string, unknown>;
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "请求体格式错误" }, { status: 400 });
+    return validationError("请求体格式错误");
   }
   const { agentId, action } = body as { agentId?: string; action?: string };
 
   if (!agentId) {
-    return NextResponse.json({ error: "缺少 agentId" }, { status: 400 });
+    return badRequest("缺少 agentId");
   }
 
   const { data: agentData } = await supabase
@@ -37,11 +39,11 @@ export async function POST(request: NextRequest) {
   const agent = agentData as TablesRow<"agents"> | null;
 
   if (!agent) {
-    return NextResponse.json({ error: "Agent 不存在" }, { status: 404 });
+    return notFound("Agent 不存在");
   }
 
   if (!agent.is_public && agent.owner_id !== user.id) {
-    return NextResponse.json({ error: "无权操作此 Agent" }, { status: 403 });
+    return forbidden("无权操作此 Agent");
   }
 
   if (action === "follow") {
@@ -87,7 +89,7 @@ export async function POST(request: NextRequest) {
   }
 
   return NextResponse.json({ error: "无效操作，请使用 follow 或 unfollow" }, { status: 400 });
-  } catch {
-    return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });
+  } catch (err) {
+    return handleApiError(err, request);
   }
 }

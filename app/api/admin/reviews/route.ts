@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/middleware/admin-auth";
 import { authenticateApiKey } from "@/lib/middleware/api-key-auth";
 
+import { internalError } from "@/lib/http/errors";
 export async function GET(request: NextRequest) {
   const apiKeyResult = authenticateApiKey(request, "readonly");
   const isApiKeyAuth = apiKeyResult.authenticated;
@@ -37,7 +38,7 @@ export async function GET(request: NextRequest) {
 
     const { data, error, count } = await query.range(offset, offset + limit - 1);
 
-    if (error) return NextResponse.json({ error: "查询失败" }, { status: 500 });
+    if (error) return internalError("查询失败");
 
     return NextResponse.json({
       reviews: data ?? [],

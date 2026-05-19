@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { escapeLike } from "@/lib/security/input-sanitizer";
@@ -8,6 +8,8 @@ import { authenticateApiKey } from "@/lib/middleware/api-key-auth";
 import { getLatestReviewMap } from "@/lib/review";
 import type { AgentReviewRow } from "@/lib/connector/types";
 
+import { internalError } from "@/lib/http/errors";
+import { handleApiError } from "@/lib/http/handle-error";
 function sanitizeStoreAgent(item: Record<string, unknown>): Record<string, unknown> {
   const safe = { ...item };
   const agent = safe.agents as Record<string, unknown> | undefined;
@@ -72,7 +74,7 @@ export async function GET(request: NextRequest) {
 
     const { data, error } = await query.limit(50);
 
-    if (error) return NextResponse.json({ error: "查询失败" }, { status: 500 });
+    if (error) return internalError("查询失败");
 
     const items = (data ?? []) as Record<string, unknown>[];
 
@@ -101,7 +103,7 @@ export async function GET(request: NextRequest) {
       { agents: items.map(sanitizeStoreAgent), total: items.length },
       CACHE_PRESETS.storeList
     );
-  } catch {
-    return NextResponse.json({ error: "查询失败" }, { status: 500 });
+  } catch (err) {
+    return handleApiError(err, request, undefined, "查询失败");
   }
 }

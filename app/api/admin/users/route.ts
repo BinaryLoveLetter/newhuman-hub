@@ -8,6 +8,7 @@ import { requireAdmin } from "@/lib/middleware/admin-auth";
 import type { TablesRow } from "@/lib/supabase/database.types";
 import { getSupabaseClient } from "@/lib/supabase/client-helper";
 
+import { internalError } from "@/lib/http/errors";
 type UserRow = TablesRow<"users">;
 
 export async function GET(request: NextRequest) {
@@ -41,7 +42,7 @@ export async function GET(request: NextRequest) {
     const { data, count, error } = await query;
 
     if (error) {
-      return NextResponse.json({ error: "查询用户列表失败" }, { status: 500 });
+      return internalError("查询用户列表失败");
     }
 
     return NextResponse.json({

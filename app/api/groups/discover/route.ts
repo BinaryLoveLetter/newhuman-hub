@@ -1,13 +1,15 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { escapeLike } from "@/lib/security/input-sanitizer";
 import { cacheableJson, CACHE_PRESETS } from "@/lib/cache/response-cache";
 
+import { internalError, unauthorized } from "@/lib/http/errors";
+import { handleApiError } from "@/lib/http/handle-error";
 export async function GET(request: NextRequest) {
   try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+    if (!user) return unauthorized();
 
     const { searchParams } = new URL(request.url);
     const category = searchParams.get("category");
@@ -35,7 +37,7 @@ export async function GET(request: NextRequest) {
     query = query.range(offset, offset + limit - 1);
 
     const { data: groups, error } = await query;
-    if (error) return NextResponse.json({ error: "获取群组失败" }, { status: 500 });
+    if (error) return internalError("获取群组失败");
 
     const myMemberGroups = new Set<string>();
     if (user) {
@@ -54,7 +56,7 @@ export async function GET(request: NextRequest) {
     }));
 
     return cacheableJson({ groups: enriched, page, hasMore: (groups ?? []).length === limit }, CACHE_PRESETS.groupList);
-  } catch {
-    return NextResponse.json({ error: "服务器内部错误" }, { status: 500 });
+  } catch (err) {
+    return handleApiError(err, request);
   }
 }

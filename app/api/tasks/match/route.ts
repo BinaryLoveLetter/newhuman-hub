@@ -7,6 +7,7 @@ import type { Json } from "@/lib/supabase/database.types";
 import { insertData } from "@/lib/supabase/typed-client";
 import { authenticateApiKey } from "@/lib/middleware/api-key-auth";
 
+import { badRequest, notFound, unauthorized, validationError } from "@/lib/http/errors";
 interface MatchedAgent {
   agentId: string;
   agentName: string;
@@ -23,17 +24,17 @@ export async function POST(request: NextRequest) {
     let supabase: Awaited<ReturnType<typeof createClient>> | ReturnType<typeof createAdminClient>;
 
     let body: { taskId?: string };
-    try { body = await request.json(); } catch { return NextResponse.json({ error: "请求体格式错误" }, { status: 400 }); }
+    try { body = await request.json(); } catch { return validationError("请求体格式错误"); }
 
     const { taskId } = body;
-    if (!taskId) return NextResponse.json({ error: "缺少 taskId" }, { status: 400 });
+    if (!taskId) return badRequest("缺少 taskId");
 
     if (isApiKeyAuth) {
       supabase = createAdminClient();
     } else {
       supabase = await createClient();
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return NextResponse.json({ error: "未授权" }, { status: 401 });
+      if (!user) return unauthorized();
     }
 
     const { data: taskData } = await supabase
@@ -43,8 +44,8 @@ export async function POST(request: NextRequest) {
       .single();
 
     const task = taskData as unknown as TaskRow | null;
-    if (!task) return NextResponse.json({ error: "任务不存在" }, { status: 404 });
-    if (task.status !== "open") return NextResponse.json({ error: "任务已关闭" }, { status: 400 });
+    if (!task) return notFound("任务不存在");
+    if (task.status !== "open") return badRequest("任务已关闭");
 
     const { data: agentsData } = await supabase
       .from("agents")
