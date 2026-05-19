@@ -1,9 +1,29 @@
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 import type { TablesRow } from "@/lib/supabase/database.types";
+import { updateData } from "@/lib/supabase/typed-client";
 import { hashAgentApiKey } from "@/lib/crypto/agent-key";
+import { createLogger } from "@/lib/observability/app-logger";
 
 import { unauthorized } from "@/lib/http/errors";
+
+const log = createLogger("AgentAuth");
+
+// Counters scoped to this module instance. Production runs many instances so
+// the absolute number is meaningless — what matters is "is it 0 or non-zero
+// across the fleet". Surfaced via the structured log message below so it can
+// be aggregated in Sentry/Datadog.
+let _fallbackHits = 0;
+
+/** Test-only helper to reset the counter between cases. */
+export function _resetAgentAuthFallbackCounter() {
+  _fallbackHits = 0;
+}
+
+/** Test-only helper to read the counter. */
+export function _getAgentAuthFallbackCounter() {
+  return _fallbackHits;
+}
 
 // Tolerate "Bearer ", "bearer ", or surrounding whitespace — RFC 6750 says
 // the scheme is case-insensitive. The old `.replace("Bearer ", "")` silently
@@ -34,6 +54,12 @@ export interface AgentAuthResult {
  *      pre-migration after a backup restore), fall back to the legacy
  *      plaintext lookup. The fallback will be removed in a follow-up
  *      migration that drops `config.agent_api_key` entirely.
+ *
+ * Phase-2 readiness signal: every fallback-path hit logs at WARN with the
+ * agent id and a running counter. **The rollout gate for migration 038 is:
+ * zero fallback hits across the fleet for one full week.** If you see this
+ * log line in production after that point, something is writing agents
+ * without backfilling — investigate before dropping the plaintext column.
  */
 export async function authenticateAgent(
   request: NextRequest
@@ -61,6 +87,7 @@ export async function authenticateAgent(
     .maybeSingle();
 
   let data = hashData;
+  let viaFallback = false;
 
   if (!data) {
     // Fallback: legacy plaintext lookup. This path will be removed once
@@ -71,6 +98,7 @@ export async function authenticateAgent(
       .eq("config->>agent_api_key", apiKey)
       .maybeSingle();
     data = legacy.data;
+    if (data) viaFallback = true;
   }
 
   if (!data) {
@@ -84,6 +112,38 @@ export async function authenticateAgent(
   }
 
   const agent = data as TablesRow<"agents">;
+
+  if (viaFallback) {
+    _fallbackHits++;
+    // WARN, not ERROR, because the request itself is legitimate — but every
+    // hit blocks the phase-2 cutover, so it needs visibility.
+    log.warn(
+      "agent_api_key authenticated via legacy plaintext fallback — migration 037 backfill missed this row",
+      {
+        agentId: agent.id,
+        fallbackHits: _fallbackHits,
+        // Intentionally NOT logging the key hash here: even though it's
+        // SHA-256, putting it in logs makes it easier for an attacker who
+        // has log access to enumerate agents.
+      },
+    );
+
+    // Self-heal: backfill the hash so the next request takes the fast path.
+    // Best-effort — if the update fails the next request will simply hit
+    // the fallback again and we'll re-log.
+    void supabase
+      .from("agents")
+      .update(updateData("agents", { api_key_hash: keyHash }))
+      .eq("id", agent.id)
+      .then(({ error }) => {
+        if (error) {
+          log.warn("Failed to backfill api_key_hash on the fly", {
+            agentId: agent.id,
+            error: error.message,
+          });
+        }
+      });
+  }
 
   return {
     authenticated: true,
