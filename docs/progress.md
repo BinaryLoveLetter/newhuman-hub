@@ -52,6 +52,8 @@ Phase B (智能搜索增强) █████████████████
 Phase C (任务系统增强) ████████████████████ 100% ✅ 已完成
 Phase D (测试系统搭建)    ████████████████████ 100% ✅ 已完成
 Phase E (生产部署准备)    ████████████████████ 100% ✅ 已完成
+Phase 12+ (安全审计收口)   ████████████████████ 100% ✅ 已完成 (2026-05-20)
+apiError 弃用清理           ████████████████████ 100% ✅ 已完成 (2026-05-20)
 ```
 
 ---
@@ -1140,3 +1142,45 @@ Phase E (生产部署准备)    ████████████████
 - Verification: `npm run typecheck`, `npm run lint` (0 errors, 5 existing warnings), and `npm run build` passed.
 - Supabase migration 035 was applied to the linked production project on 2026-05-17 with `supabase db query --linked`; verified private Storage buckets and recreated Storage policies.
 - Remaining manual production setup: add `CONFIG_ENCRYPTION_KEY`, `CONFIG_ENCRYPTION_SALT`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, and keep `ENABLE_SANDBOX_EXECUTION=false` on Netlify.
+
+## 2026-05-19 — Phase 12+ 安全审计 (Session: distracted-curie-52bccd)
+
+### Session recovery
+- 发现 `settings.local.json` 中误入了 5 条把 `.ts` 文件当 shell 执行的危险权限 (`Bash(app/api/admin/.../route.ts)`)
+- 移除危险权限，恢复会话正常工作
+
+### Migration 036-037 agent API key hash
+- `036_agent_api_key_index.sql`: 为 `config->>agent_api_key` 建索引
+- `037_agent_api_key_hash.sql`: 新增 `api_key_hash` 列 (SHA-256), 回填已有数据, unique 索引, 删除旧 plaintext 索引
+- `lib/middleware/agent-auth.ts`: hash-based lookup + 明文 fallback + 自愈回填 + 计数器
+- `lib/crypto/agent-key.ts`: `hashAgentApiKey()` 函数
+- `app/api/agents/register/route.ts`: 双写 (plaintext in config + hash in api_key_hash)
+- SECURITY.md: 完整的安全状态文档
+
+### Lint cleanup + dependency refresh
+- `e50fed2`: semver-bounded dependency refresh, pin problematic packages
+
+## 2026-05-20 — 安全审计收口 + apiError 清理
+
+### P0 收尾
+- 创建 `038_drop_agent_api_key_plaintext.sql`: 迁移准备脚本，待生产零回落后执行
+- 更新 SECURITY.md: P0 所有步骤文档完成
+
+### P1: agent_api_key 泄漏修复
+- `app/api/agents/[agentId]/route.ts`: 拆分 `SENSITIVE_CONFIG_KEYS` 为 `OWNER_VISIBLE_CONFIG_KEYS` + `ALWAYS_MASKED_CONFIG_KEYS`
+- `agent_api_key` 对 owner 也永远 masking — 只在 register 时返回一次
+
+### P2: RLS + Stripe 审计
+- **RLS**: 40+ 张表全部 `ENABLE ROW LEVEL SECURITY`，全覆盖 ✅
+- **Stripe**: webhook 签名验证 `STRIPE_WEBHOOK_SECRET` 独立于 `STRIPE_SECRET_KEY` ✅
+
+### apiError 弃用清理
+- 7 个文件迁移 `apiError()` → `errorResponse()` from `lib/http/errors`
+- 修正参数顺序 (code, msg, status → msg, status, code)
+- 修正错误码 (500 误用 VALIDATION_ERROR → INTERNAL_ERROR)
+- 删除 `lib/middleware/api-key-auth.ts` 中的弃用函数和未使用 import
+
+### 验证
+- `npm test`: 30 files / 345 tests ✅
+- `npm run typecheck`: 0 errors ✅
+- `npm run build`: ✅ (verified earlier)

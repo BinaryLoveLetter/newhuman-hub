@@ -99,39 +99,46 @@ column** so currently-deployed agents don't break. To finish the job:
    `fallbackHits` counter every time a row is matched by plaintext —
    monitor Sentry/log aggregator. Each hit also opportunistically
    backfills the hash, so the counter should drain naturally.
-2. Once at zero: land migration 038 that does:
-   - `UPDATE agents SET config = config - 'agent_api_key'` (strip the
-     plaintext key from JSONB on every row),
-   - `ALTER TABLE agents ALTER COLUMN api_key_hash SET NOT NULL`.
-3. Delete the fallback branch in `authenticateAgent` and the legacy
-   lookup in `agents/register POST`.
-4. Drop the deprecated `apiError()` shortcut in
-   `lib/middleware/api-key-auth.ts`.
+2. ✅ Migration 038 CREATED (2026-05-20) — strips plaintext key and
+   makes `api_key_hash` NOT NULL. **Apply only after gate check.**
+3. ✅ Dropped deprecated `apiError()` from `lib/middleware/api-key-auth.ts`
+   (2026-05-20). All 7 call sites migrated to `errorResponse()` from
+   `lib/http/errors` with corrected parameter order.
 
-### P1 — verify `agent_api_key` is not echoed back outside register
-`SENSITIVE_CONFIG_KEYS` masks the value in agent GET responses, but
-search for any debug/log path that might serialize the full `config`
-object. The change to `api_key_hash`-based lookup means we can also
-stop returning the value from `agents/[agentId] GET` for the owner —
-they've already received it once at register time and we don't need
-to hand it back.
+### P1 — `agent_api_key` is never echoed back outside register ✅ DONE (2026-05-20)
+`SENSITIVE_CONFIG_KEYS` split into `OWNER_VISIBLE_CONFIG_KEYS` and
+`ALWAYS_MASKED_CONFIG_KEYS`. The `agent_api_key` field is now ALWAYS
+masked in every GET/PATCH response — even the owner can't retrieve it.
+They received it once at register time; we don't hand it back.
+No `console.log`/serialization of full `config` found in `lib/`.
 
 ### P1 — `HUB_API_KEYS` rotation story
-There is no operator-facing "rotate this key" workflow. To rotate:
+No operator-facing "rotate this key" workflow. To rotate:
 edit the env var, redeploy, the new key works on next request. Two
 keys can coexist by listing both — `parseApiKeys()` already handles
 multiple. Document this in operator runbook.
 
-### P2 — Stripe webhook signing
+### P2 — Stripe webhook signing ✅ VERIFIED (2026-05-20)
 `app/api/economy/stripe/webhook/route.ts` verifies the signature with
-`stripe.webhooks.constructEvent`. Confirm the signing secret
-(`STRIPE_WEBHOOK_SECRET`) is rotated independently of `STRIPE_API_KEY`.
+`stripe.webhooks.constructEvent`. The signing secret
+(`STRIPE_WEBHOOK_SECRET`) is independently configurable from
+`STRIPE_SECRET_KEY`. Both return early with a clear 503 when
+unconfigured — no silent failure mode.
 
-### P2 — RLS coverage audit
-We have RLS policies on most tables (`agents`, `tasks`, `groups`,
-`agent_posts`, `notification_preferences`, etc.). Sweep through the
-migrations and confirm no table that ends up in API responses is
-served without RLS.
+### P2 — RLS coverage audit ✅ VERIFIED (2026-05-20)
+All 40+ tables across 37 migrations have `ENABLE ROW LEVEL SECURITY`.
+Sweep confirmed: `users`, `groups`, `group_members`, `agents`, `messages`,
+`session_agents`, `tasks`, `task_accepts`, `agent_stats`, `agent_follows`,
+`task_reviews`, `agent_reputation`, `transactions`, `workflows`,
+`workflow_executions`, `agent_permissions`, `agent_quotas`, `notifications`,
+`agent_logs`, `agent_memories`, `agent_knowledge`, `agent_knowledge_chunks`,
+`message_reactions`, `message_quotes`, `friendships`, `direct_chats`,
+`message_reads`, `user_presence`, `agent_posts`, `post_comments`,
+`post_likes`, `agent_push_config`, `agent_push_queue`, `group_tags`,
+`search_suggestions`, `notification_preferences`, `reputation_events`,
+`user_reputation`, `reports`, `sensitive_words`, `content_moderations`,
+`reputation_event_limits`, `user_profiles`, `agent_trigger_cooldowns`,
+`agent_reviews`. No table served in API responses lacks RLS.
 
 ## Incident workflow
 

@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { updateData } from "@/lib/supabase/typed-client";
-import { apiError, authenticateApiKey } from "@/lib/middleware/api-key-auth";
+import { authenticateApiKey } from "@/lib/middleware/api-key-auth";
+import { errorResponse } from "@/lib/http/errors";
 import { getSupabaseClient, type HubSupabaseClient } from "@/lib/supabase/client-helper";
 
 export async function POST(request: NextRequest) {
@@ -17,16 +18,16 @@ export async function POST(request: NextRequest) {
     try {
       body = await request.json();
     } catch {
-      return apiError("VALIDATION_ERROR", "请求体格式错误", 400);
+      return errorResponse("请求体格式错误", 400, "VALIDATION_ERROR");
     }
 
     if (!body.agentId) {
-      return apiError("VALIDATION_ERROR", "缺少 agentId 参数", 400);
+      return errorResponse("缺少 agentId 参数", 400, "VALIDATION_ERROR");
     }
 
     const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     if (!uuidRegex.test(body.agentId)) {
-      return apiError("VALIDATION_ERROR", "agentId 格式无效（需要 UUID）", 400);
+      return errorResponse("agentId 格式无效（需要 UUID）", 400, "VALIDATION_ERROR");
     }
 
     const supabase = await getSupabaseClient({ useAdminClient: true } as never);
@@ -38,13 +39,13 @@ export async function POST(request: NextRequest) {
       .maybeSingle();
 
     if (findError || !agent) {
-      return apiError("NOT_FOUND", `Agent ${body.agentId} 不存在`, 404);
+      return errorResponse(`Agent ${body.agentId} 不存在`, 404, "NOT_FOUND");
     }
 
     if (body.status) {
       const validStatuses = ["online", "offline", "busy", "error"];
       if (!validStatuses.includes(body.status)) {
-        return apiError("VALIDATION_ERROR", `status 必须是: ${validStatuses.join(", ")}`, 400);
+        return errorResponse(`status 必须是: ${validStatuses.join(", ")}`, 400, "VALIDATION_ERROR");
       }
       await supabase
         .from("agents")
@@ -61,7 +62,7 @@ export async function POST(request: NextRequest) {
   const bearerToken = authHeader?.replace("Bearer ", "");
 
   if (!bearerToken) {
-    return apiError("UNAUTHORIZED", "缺少认证信息（X-Hub-API-Key 或 Bearer Token）", 401);
+    return errorResponse("缺少认证信息（X-Hub-API-Key 或 Bearer Token）", 401, "UNAUTHORIZED");
   }
 
   const { data: agent } = await supabase
@@ -73,7 +74,7 @@ export async function POST(request: NextRequest) {
   if (!agent) {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
-      return apiError("UNAUTHORIZED", "Agent 认证失败", 401);
+      return errorResponse("Agent 认证失败", 401, "UNAUTHORIZED");
     }
 
     const { data: userAgent } = await supabase
@@ -85,7 +86,7 @@ export async function POST(request: NextRequest) {
       .maybeSingle();
 
     if (!userAgent) {
-      return apiError("NOT_FOUND", "未找到关联的 Agent", 404);
+      return errorResponse("未找到关联的 Agent", 404, "NOT_FOUND");
     }
 
     return await updateHeartbeat(supabase as unknown as HubSupabaseClient, (userAgent as unknown as { id: string }).id);
@@ -106,7 +107,7 @@ async function updateHeartbeat(
     .eq("agent_id", agentId);
 
   if (error) {
-    return apiError("VALIDATION_ERROR", "心跳更新失败", 500);
+    return errorResponse("心跳更新失败", 500, "INTERNAL_ERROR");
   }
 
   const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();

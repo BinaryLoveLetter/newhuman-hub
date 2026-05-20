@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { errorResponse, unauthorized, forbidden } from "@/lib/http/errors";
+import { unauthorized, forbidden } from "@/lib/http/errors";
 import { createLogger } from "@/lib/observability/app-logger";
 
 const log = createLogger("ApiKeyAuth");
@@ -106,15 +106,6 @@ export function authenticateApiKey(
   }
 
   return { authenticated: true, permission };
-}
-
-/**
- * @deprecated Use `errorResponse(message, status, code)` from `lib/http/errors`
- * directly, or the named shortcuts. Retained for back-compat — produces the
- * unified flat shape now.
- */
-export function apiError(code: string, message: string, status: number): NextResponse {
-  return errorResponse(message, status, code);
 }
 
 /** Test/dev only: clear the cached key map so a new env value is picked up. */
