@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin, type AdminCheckResult } from "@/lib/middleware/admin-auth";
-import { apiError } from "@/lib/middleware/api-key-auth";
+import { errorResponse } from "@/lib/http/errors";
 import { insertData, updateData } from "@/lib/supabase/typed-client";
 import { getSupabaseClient } from "@/lib/supabase/client-helper";
 
@@ -38,22 +38,22 @@ export async function POST(request: NextRequest) {
   try {
     body = await request.json();
   } catch {
-    return apiError("VALIDATION_ERROR", "请求体格式错误", 400);
+    return errorResponse("请求体格式错误", 400, "VALIDATION_ERROR");
   }
 
   const { action, items } = body;
 
   if (!action || !items || !Array.isArray(items)) {
-    return apiError("VALIDATION_ERROR", "缺少 action 或 items 参数", 400);
+    return errorResponse("缺少 action 或 items 参数", 400, "VALIDATION_ERROR");
   }
 
   const validActions: BatchAction[] = ["register", "start", "stop", "assign_group"];
   if (!validActions.includes(action)) {
-    return apiError("VALIDATION_ERROR", `无效的 action，可选: ${validActions.join(", ")}`, 400);
+    return errorResponse(`无效的 action，可选: ${validActions.join(", ")}`, 400, "VALIDATION_ERROR");
   }
 
   if (items.length > BATCH_LIMIT) {
-    return apiError("VALIDATION_ERROR", `单次最多 ${BATCH_LIMIT} 个操作`, 400);
+    return errorResponse(`单次最多 ${BATCH_LIMIT} 个操作`, 400, "VALIDATION_ERROR");
   }
 
   const supabase = await getSupabaseClient(adminCheck);

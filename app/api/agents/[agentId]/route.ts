@@ -23,16 +23,24 @@ const AgentPatchSchema = z.object({
   avatar_url: z.string().url().nullable().optional(),
 });
 
-const SENSITIVE_CONFIG_KEYS = ["apiKey", "gatewayToken", "agent_api_key", "wsUrl"];
+// agent_api_key is returned exactly once at register time and never again —
+// even the owner doesn't get it back. Keep it masked in every response.
+const OWNER_VISIBLE_CONFIG_KEYS = ["apiKey", "gatewayToken", "wsUrl"];
+const ALWAYS_MASKED_CONFIG_KEYS = ["agent_api_key"];
 
 function maskSensitiveConfig(
   config: Record<string, unknown>,
   isFullAccess: boolean
 ): Record<string, unknown> {
   const safeConfig = { ...config };
-  for (const key of SENSITIVE_CONFIG_KEYS) {
+  for (const key of OWNER_VISIBLE_CONFIG_KEYS) {
     if (typeof safeConfig[key] === "string") {
       safeConfig[key] = isFullAccess ? safeConfig[key] : maskKey(safeConfig[key] as string);
+    }
+  }
+  for (const key of ALWAYS_MASKED_CONFIG_KEYS) {
+    if (typeof safeConfig[key] === "string") {
+      safeConfig[key] = maskKey(safeConfig[key] as string);
     }
   }
   return safeConfig;

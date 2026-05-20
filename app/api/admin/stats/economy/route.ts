@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/middleware/admin-auth";
-import { apiError } from "@/lib/middleware/api-key-auth";
+import { errorResponse } from "@/lib/http/errors";
 import { getSupabaseClient } from "@/lib/supabase/client-helper";
 
 export async function GET(request: NextRequest) {
@@ -71,6 +71,6 @@ export async function GET(request: NextRequest) {
       agentRanking,
     });
   } catch {
-    return apiError("VALIDATION_ERROR", "获取经济统计失败", 500);
+    return errorResponse("获取经济统计失败", 500, "INTERNAL_ERROR");
   }
 }

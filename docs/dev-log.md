@@ -1,7 +1,37 @@
 # AgentHub 开发记录
 
 > 记录每天的开发工作内容，方便回溯和交接
-> 最后更新：2026-05-09（🚀 Phase E — 生产环境部署与上线质量保障）
+> 最后更新：2026-05-20（安全审计收口 + 全部代码级待办清零）
+
+## 2026-05-20 — 安全审计收口 + 代码级待办清零
+
+### Session 恢复
+- 工作树 `distracted-curie-52bccd` 上次会话因 settings.local.json 中 5 条危险 Bash 权限（把 .ts 当 shell 执行）导致扫描任务失败未回复
+- 移除危险权限，验证 345 tests 正常
+
+### P0: agent API key plaintext 收尾
+- Migration 037 已实现 hash-based lookup + 明文 fallback + 自愈
+- 创建 Migration 038 准备脚本（待生产零回落 gate check 后执行）
+
+### P1: agent_api_key 不再返回
+- `agents/[agentId] GET` 对 owner 也 masking agent_api_key
+- 全库搜索无 console.log/config 泄漏
+
+### P2: RLS + Stripe 审计通过
+- 40+ 张表全部 RLS 覆盖
+- Stripe webhook 签名独立配置
+
+### apiError 弃用清理
+- 7 文件 / 24 处调用迁移到 `errorResponse()`，参数顺序修正
+- 废弃函数已删除
+
+### 结果
+- 30 files / 345 tests ✅
+- tsc 0 errors ✅
+- 代码级待办: 0 项
+
+### 剩余
+全部是用户手动操作 (Sentry/OAuth/npm/PyPI)，不影响功能。
 
 ## 2026-05-09 — 🚀 Phase E — 生产环境部署与上线质量保障
 

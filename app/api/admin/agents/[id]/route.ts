@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/middleware/admin-auth";
-import { apiError } from "@/lib/middleware/api-key-auth";
+import { errorResponse } from "@/lib/http/errors";
 import { updateData } from "@/lib/supabase/typed-client";
 import { getSupabaseClient } from "@/lib/supabase/client-helper";
 
@@ -33,19 +33,19 @@ export async function PATCH(
 
   const { id } = await params;
   if (!id) {
-    return apiError("VALIDATION_ERROR", "缺少 Agent ID", 400);
+    return errorResponse("缺少 Agent ID", 400, "VALIDATION_ERROR");
   }
 
   const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   if (!uuidRegex.test(id)) {
-    return apiError("VALIDATION_ERROR", "Agent ID 格式无效（需要 UUID）", 400);
+    return errorResponse("Agent ID 格式无效（需要 UUID）", 400, "VALIDATION_ERROR");
   }
 
   let body: PatchAgentBody;
   try {
     body = await request.json();
   } catch {
-    return apiError("VALIDATION_ERROR", "请求体格式错误", 400);
+    return errorResponse("请求体格式错误", 400, "VALIDATION_ERROR");
   }
 
   const supabase = await getSupabaseClient(adminCheck);
@@ -57,11 +57,11 @@ export async function PATCH(
     .maybeSingle();
 
   if (findError) {
-    return apiError("NOT_FOUND", `Agent ${id} 不存在`, 404);
+    return errorResponse(`Agent ${id} 不存在`, 404, "NOT_FOUND");
   }
 
   if (!existing) {
-    return apiError("NOT_FOUND", `Agent ${id} 不存在`, 404);
+    return errorResponse(`Agent ${id} 不存在`, 404, "NOT_FOUND");
   }
 
   const updateFields: Record<string, unknown> = {};
@@ -72,7 +72,7 @@ export async function PATCH(
   if (body.status !== undefined) {
     const validStatuses = ["online", "offline", "busy", "error"];
     if (!validStatuses.includes(body.status)) {
-      return apiError("VALIDATION_ERROR", `status 必须是: ${validStatuses.join(", ")}`, 400);
+      return errorResponse(`status 必须是: ${validStatuses.join(", ")}`, 400, "VALIDATION_ERROR");
     }
     updateFields.status = body.status;
   }
@@ -88,7 +88,7 @@ export async function PATCH(
   }
 
   if (Object.keys(updateFields).length === 0) {
-    return apiError("VALIDATION_ERROR", "没有需要更新的字段", 400);
+    return errorResponse("没有需要更新的字段", 400, "VALIDATION_ERROR");
   }
 
   const { data, error } = await supabase
@@ -99,7 +99,7 @@ export async function PATCH(
     .single();
 
   if (error) {
-    return apiError("DATABASE_ERROR", "更新失败", 500);
+    return errorResponse("更新失败", 500, "INTERNAL_ERROR");
   }
 
   return NextResponse.json({

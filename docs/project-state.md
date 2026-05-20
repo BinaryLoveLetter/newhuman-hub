@@ -1,16 +1,17 @@
 # AgentHub 项目状态索引
 
 > ⚠️ 新对话开始时请先读取此文件，再按需读取子文件
-> 最后更新：2026-05-09
+> 最后更新：2026-05-20
 
 ---
 
 ## 最近变更摘要
 
-- **最新阶段**：🚀 Phase F — Beta Readiness（迁移同步 + 质量门禁 + E2E + SDK/MCP/Python 发布准备）
-- **核心交付**：033 信誉公式远程同步 + 密钥脚本去硬编码 + 全量质量门禁 + 43 条 Playwright E2E + SDK/MCP/Python 打包验证
-- **测试能力**：30 文件 / 344 测试 / 100% 通过率 + 43 条 Playwright E2E 通过
-- **代码质量**：TypeScript 0 错误 / ESLint 0 错误
+- **最新阶段**：安全审计收口 + 代码级待办清零（2026-05-20）
+- **核心交付**：P0 agent key hash 收尾 + P1 agent_api_key 不再泄漏 + P2 RLS/Stripe 审计 + apiError 弃用清理
+- **测试能力**：30 文件 / 345 测试 / 100% 通过率
+- **代码质量**：TypeScript 0 错误 / ESLint 0 错误 / 代码级待办 0 项
+- **部署状态**：✅ 已部署
 - **新依赖**：@sentry/nextjs、@playwright/test、@next/bundle-analyzer、@axe-core/playwright、@lhci/cli
 - **可选环境变量**：SENTRY_DSN（👤 待注册 sentry.io 后填入，不配时静默降级）
 

@@ -1,0 +1,38 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run *)",
+      "Bash(xargs -I {} grep -L \"use client\" {})",
+      "Bash(npm audit *)",
+      "Bash(npx playwright *)",
+      "Bash(node scripts/check-env.js)",
+      "Bash(xargs wc -l)",
+      "Bash(xargs grep -l \"DROP TABLE\\\\|TRUNCATE\")",
+      "Bash(npm install *)",
+      "Bash(npx vitest *)",
+      "Bash(xargs grep -l \"apiVersion\")",
+      "Bash(npm ls *)",
+      "Bash(xargs head -50)",
+      "Bash(npx tsc *)",
+      "Bash(cd \"D:/AI/NewHuman Hub/.claude/worktrees/distracted-curie-52bccd\" && rm .claude/migrate-errors.mjs)",
+      "Bash(cat /tmp/scan.json | head -200)",
+      "Bash(node scripts/migrate-handle-error.mjs)",
+      "Bash(git checkout *)",
+      "Bash(node -e ' *)",
+      "Bash(node scripts/dbg.mjs)",
+      "Bash(git fsck *)",
+      "Bash(cd \"D:/AI/NewHuman Hub/.claude/worktrees/distracted-curie-52bccd\" && git diff HEAD --stat 2>&1 | tail -20 ; echo \"---\"; ls /tmp/ 2>&1 | head -5)",
+      "Bash(node scripts/migrate-errors.cjs)",
+      "Bash(git add *)",
+      "Bash(git commit -m ' *)",
+      "Bash(npm test *)",
+      "Bash(npx eslint *)",
+      "Bash(npm outdated *)",
+      "Bash(npm update *)",
+      "Skill(finishing-a-development-branch)",
+      "Skill(finishing-a-development-branch:*)",
+      "Bash(cd \"D:\\\\AI\\\\NewHuman Hub\" && npx tsc --noEmit -p tsconfig.json 2>&1 | head -10)",
+      "Bash(echo \"---exit=$?---\")"
+    ]
+  }
+}
